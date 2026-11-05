@@ -44,7 +44,7 @@
       <p class="muted">${l.course_code} · ${l.teacher_name}</p>
       ${media}
       ${l.notes ? `<p class="muted">Notes: ${l.notes}</p>` : ''}
-      ${l.summary ? `<div class="review-card"><strong>🤖 AI summary</strong><p>${l.summary}</p></div>` : ''}
+      ${l.summary ? `<div class="review-card"><strong>📘 Summary</strong><p>${l.summary}</p></div>` : ''}
       ${isTeacher ? aiTeacherPanel(l) : aiTutorPanel()}`;
     document.getElementById('back-btn').onclick = () => { view.hidden = true; };
     view.scrollIntoView({ behavior: 'smooth' });
@@ -55,20 +55,20 @@
 
   const aiTeacherPanel = (l) => `
     <section class="card" style="margin-top:1rem">
-      <h2>🤖 AI curriculum intelligence</h2>
-      <p class="muted">Upload photos of the curriculum material — Gemini reads everything, proposes quiz questions, and builds a PDF explainer.</p>
+      <h2>📚 Material tools</h2>
+      <p class="muted">Take photos of your teaching material — it reads them, drafts questions for you to review, and can write a full PDF explainer.</p>
       <label class="btn btn-ghost" style="display:inline-flex;margin:.4rem 0">📷 Choose photos
         <input id="ai-images" type="file" accept="image/*" multiple hidden />
       </label>
       <span class="muted" id="ai-count">0 selected</span>
-      <button class="btn btn-primary" id="ai-analyze">✨ Analyze with AI</button>
+      <button class="btn btn-primary" id="ai-analyze">📷 Analyze photos</button>
       <div id="ai-result"></div>
     </section>`;
 
   const aiTutorPanel = () => `
     <section class="card" style="margin-top:1rem">
-      <h2>🤖 Ask the AI tutor</h2>
-      <p class="muted">Ask anything about this lesson — the AI knows the material and your teacher's notes.</p>
+      <h2>💬 Ask the study assistant</h2>
+      <p class="muted">Stuck on something? Ask anything about this lesson — answers come from the material and your teacher's notes.</p>
       <div class="msg-list" id="tutor-list" style="max-height:40vh"></div>
       <div class="chat-input">
         <input type="text" id="tutor-q" placeholder="e.g. Explain variables like I'm five…" autocomplete="off" />
@@ -90,7 +90,7 @@
       if (!files.length) return API.toast('Pick curriculum photos first', 'err');
       const btn = document.getElementById('ai-analyze');
       btn.disabled = true;
-      API.toast('🤖 Gemini is reading your photos…', 'info');
+      API.toast('Reading your photos…', 'info');
       try {
         const images = await Promise.all(files.map(fileToDataUrl));
         const r = await API.post(`/ai/lessons/${lesson.id}/analyze`, { images });
@@ -118,7 +118,7 @@
     const m = await API.get(`/ai/materials/${materialId}`);
 
     box.innerHTML = `
-      <div class="review-card"><strong>📖 AI summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
+      <div class="review-card"><strong>📖 Summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
       <h3 style="margin:.8rem 0 .4rem">✅ Proposed quiz questions</h3>
       ${m.questions
         .map(
@@ -179,7 +179,7 @@
     document.getElementById('pdf-btn')?.addEventListener('click', async () => {
       const btn = document.getElementById('pdf-btn');
       btn.disabled = true;
-      API.toast('🤖 Writing the explainer document…', 'info');
+      API.toast('Writing the explainer PDF…', 'info');
       try {
         const r = await API.post(`/ai/materials/${materialId}/pdf`);
         API.toast('PDF ready!', 'gold');
@@ -199,7 +199,7 @@
       listBox.innerHTML = msgs
         .map(
           (m) => `<div class="msg ${m.role === 'student' ? 'me' : ''}">
-        ${m.role === 'ai' ? '<span class="sender">🤖 Tutor</span>' : ''}
+        ${m.role === 'ai' ? '<span class="sender">🧑‍🏫 Assistant</span>' : ''}
         ${m.text}
         <span class="time">${m.created_at?.slice(11, 16) ?? ''}</span></div>`
         )
