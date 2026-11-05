@@ -34,6 +34,17 @@ Run this inside the `school-project` folder:
 opencode
 ```
 
+What to ask it for (it does the work, you supervise):
+
+- *"pull the latest first, then implement <feature>"*
+- *"run the project and verify <feature> works"*
+- *"commit and push my changes"*
+
+The repo has an `AGENTS.md` with house rules OpenCode reads automatically
+(always pull first, auto-push after every change, respect the layering and
+the design language). Keep those rules in place — every teammate's session
+depends on them.
+
 ## 5. Demo accounts
 
 | Role | Email | Password |
@@ -63,7 +74,8 @@ The Gemini AI key ships in the committed `.env` — AI features work right after
 
 ## 7. Who publishes, who hosts
 
-Roles are deliberately split:
+Roles are deliberately split (and your write access to the repo is permanent —
+nothing about hosting changes it):
 
 - **Contributors (you)**: clone, improve, commit, push. Every pushed commit is a
   published version of the code. You never host the live site — no obligation
