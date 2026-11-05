@@ -44,6 +44,26 @@
         <button class="btn btn-primary" type="submit">Apply adjustment</button>
       </form>
     </section>
+
+    <section class="card reveal" style="--d:.32s">
+      <h2>🏫 Classes</h2>
+      <form id="class-form" class="post-form">
+        <input type="text" id="class-name" placeholder="Class name (e.g. Grade 11 — CS)" required />
+        <select id="class-members" multiple style="min-height:9rem"></select>
+        <button class="btn btn-primary" type="submit">Create class (with selected)</button>
+      </form>
+      <div id="class-list" style="margin-top:1rem"></div>
+    </section>
+
+    <section class="card reveal" style="--d:.4s">
+      <h2>💬 Official chat rooms</h2>
+      <form id="room-form" class="post-form">
+        <input type="text" id="room-name" placeholder="Room name (e.g. Announcements Room)" required />
+        <select id="room-members" multiple style="min-height:7rem"></select>
+        <button class="btn btn-primary" type="submit">Create room</button>
+      </form>
+      <div id="room-list" style="margin-top:1rem"></div>
+    </section>
   </main>
 
   <script src="js/api.js"></script>

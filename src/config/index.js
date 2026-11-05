@@ -1,5 +1,5 @@
 // Central configuration — reads environment variables once.
-// Teammates: copy .env.example to .env to customize locally.
+// Teammates: the .env file is committed (private repo); copy .env.example for a fresh machine.
 require('dotenv').config();
 
 const config = {
@@ -12,6 +12,12 @@ const config = {
   },
   seed: {
     onStart: process.env.SEED_ON_START !== 'false',
+  },
+  ai: {
+    geminiKey: process.env.GEMINI_API_KEY || '',
+    // gemini-1.5-* is retired on new Google accounts; 3.5-flash is the fast current-gen default
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
+    uploadsDir: 'data/uploads',
   },
 };
 

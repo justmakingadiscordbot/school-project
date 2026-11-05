@@ -8,7 +8,9 @@ function isMember(groupId, userId) {
 }
 
 function createGroup(user, { name, members = [] }) {
-  if (user.role !== 'student') throw new ApiError(403, 'Only students create group chats');
+  if (!['student', 'admin'].includes(user.role)) {
+    throw new ApiError(403, 'Only students create study groups — admins create official rooms');
+  }
   requireFields({ name }, ['name']);
   const tx = db.transaction(() => {
     const info = db.prepare('INSERT INTO chat_groups (name, owner_id) VALUES (?, ?)').run(name, user.id);
@@ -26,6 +28,55 @@ function createGroup(user, { name, members = [] }) {
     return info.lastInsertRowid;
   });
   return { groupId: tx(), name };
+}
+
+// Admin power tool: add members to ANY room (official chat rooms)
+function addMembers(admin, groupId, userIds = []) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Only admins add members to rooms');
+  const group = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(groupId);
+  if (!group) throw new ApiError(404, 'Room not found');
+  const ins = db.prepare('INSERT OR IGNORE INTO chat_members (group_id, user_id) VALUES (?,?)');
+  let added = 0;
+  for (const uid of Array.isArray(userIds) ? userIds : []) {
+    const id = Number(uid);
+    if (db.prepare('SELECT id FROM users WHERE id = ?').get(id)) {
+      ins.run(group.id, id);
+      added++;
+    }
+  }
+  return { added };
+}
+
+function removeMember(admin, groupId, userId) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Only admins remove members');
+  const group = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(groupId);
+  if (!group) throw new ApiError(404, 'Room not found');
+  const info = db.prepare('DELETE FROM chat_members WHERE group_id = ? AND user_id = ?').run(groupId, userId);
+  if (!info.changes) throw new ApiError(404, 'Member not found');
+  return { removed: info.changes };
+}
+
+// All rooms (for the admin manager)
+function allGroups(admin) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+  return db
+    .prepare(
+      `SELECT g.id, g.name, g.owner_id, u2.name AS owner_name,
+              (SELECT COUNT(*) FROM chat_members m WHERE m.group_id = g.id) AS member_count
+         FROM chat_groups g LEFT JOIN users u2 ON u2.id = g.owner_id
+        ORDER BY g.name`
+    )
+    .all();
+}
+
+function groupMembers(admin, groupId) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+  return db
+    .prepare(
+      `SELECT u.id, u.name, u.role, u.email FROM chat_members m JOIN users u ON u.id = m.user_id
+        WHERE m.group_id = ? ORDER BY u.role, u.name`
+    )
+    .all(groupId);
 }
 
 function listGroups(userId) {
@@ -122,6 +173,6 @@ function contacts(userId) {
 }
 
 module.exports = {
-  createGroup, listGroups, groupMessages, sendGroup,
-  startDm, dmMessages, sendDm, dmPeers, contacts,
+  createGroup, addMembers, removeMember, allGroups, groupMembers,
+  listGroups, groupMessages, sendGroup, startDm, dmMessages, sendDm, dmPeers, contacts,
 };

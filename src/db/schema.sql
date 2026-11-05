@@ -185,3 +185,63 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- ===================== AI modules =====================
+
+-- Curriculum material analyzed by Gemini (photos of the curriculum)
+CREATE TABLE IF NOT EXISTS ai_materials (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  lesson_id   INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  course_id   INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  images      TEXT NOT NULL DEFAULT '[]', -- JSON array of upload file paths
+  extracted   TEXT NOT NULL DEFAULT '',   -- what Gemini read from the photos
+  summary     TEXT NOT NULL DEFAULT '',   -- Gemini's full explanation
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- AI-proposed quiz questions awaiting teacher review
+CREATE TABLE IF NOT EXISTS ai_questions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
+  course_id  INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  quiz_id    INTEGER REFERENCES quizzes(id) ON DELETE SET NULL,
+  prompt     TEXT NOT NULL,
+  answer     TEXT NOT NULL,
+  points     INTEGER NOT NULL DEFAULT 1,
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'published')),
+  created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Student Q&A transcript with the AI tutor (per lesson)
+CREATE TABLE IF NOT EXISTS ai_tutor (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('student', 'ai')),
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Generated PDF documents
+CREATE TABLE IF NOT EXISTS ai_docs (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL DEFAULT 'curriculum_explainer',
+  file       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Classes (admin-managed rosters)
+CREATE TABLE IF NOT EXISTS classes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL,
+  created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS class_members (
+  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (class_id, user_id)
+);
+

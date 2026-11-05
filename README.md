@@ -51,7 +51,22 @@ npm run dev     # same, with auto-restart on file changes
 | POST/DELETE | `/api/grades…` | staff |
 | GET | `/api/announcements` | logged in |
 | POST/DELETE | `/api/announcements…` | staff |
-| GET | `/api/dashboard/stats` | logged in |
+| GET | `/api/lessons` `…/:id` | logged in (enrolled) |
+| GET/POST/DELETE | `/api/notes` `…` | student + own teacher |
+| GET/POST/PATCH | `/api/quizzes` `…` | student takes / staff publishes |
+| GET | `/api/points/me` `/market/…` `/gifts/…` | logged in |
+| GET/POST | `/api/messages/…` | logged in (rooms/DMs) |
+| GET/POST/DELETE | `/api/admin/…` | admin |
+| POST | `/api/ai/lessons/:id/analyze` | teacher/admin (photo upload) |
+| POST | `/api/ai/materials/:id/publish` `/pdf` | teacher/admin |
+| POST/GET | `/api/ai/lessons/:id/tutor` | student |
+| GET/POST/DELETE | `/api/classes…` | admin (+ `/mine` for everyone) |
+
+## AI features (Gemini)
+
+- **Teacher flow:** on a lesson, upload curriculum **photos** → Gemini reads them, writes a summary, proposes quiz questions → teacher approves → "publish" creates a real quiz students take (auto-graded, point rewards). One click also generates a **PDF explainer** of the material.
+- **Student flow:** every lesson has an **"Ask the AI tutor"** chat — answers are grounded in the lesson text, teacher notes, and the uploaded curriculum.
+- The Gemini key/model live in `.env` (committed for the team). If a model is busy (503), fallback models are tried automatically (`GEMINI_FALLBACKS`).
 
 ## Team members
 

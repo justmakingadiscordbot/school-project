@@ -1,0 +1,90 @@
+// gemini.js — thin client for the Google Generative Language API.
+// NOTE: gemini-1.5-* is retired on new Google accounts; the model comes from .env
+// (default gemini-3.5-flash — vision-capable, current generation).
+const config = require('../config');
+const ApiError = require('./ApiError');
+
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+// Fallback chain: if the primary model is overloaded (503), these run instead.
+const FALLBACKS = (process.env.GEMINI_FALLBACKS || 'gemini-3.1-flash-lite,gemini-3.8-flash')
+  .split(',').map((m) => m.trim()).filter(Boolean);
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function raw(parts, { json = false, system } = {}) {
+  if (!config.ai.geminiKey) {
+    throw new ApiError(503, 'AI is not configured yet — GEMINI_API_KEY missing from .env');
+  }
+
+  const body = {
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      temperature: json ? 0.2 : 0.55,
+      ...(json ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+  if (system) {
+    body.systemInstruction = { parts: [{ text: system }] };
+  }
+
+  const models = [config.ai.geminiModel, ...FALLBACKS.filter((m) => m !== config.ai.geminiModel)];
+  let lastErr;
+
+  for (let attempt = 0; attempt < models.length; attempt++) {
+    let res;
+    try {
+      res = await fetch(`${API_BASE}/${models[attempt]}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.ai.geminiKey },
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      throw new ApiError(502, `Gemini API unreachable: ${err.message}`);
+    }
+
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      lastErr = new ApiError(res.status === 503 ? 503 : 502, `Gemini error: ${data?.error?.message || res.statusText}`);
+      const busy = res.status === 503 || res.status === 429;
+      if (busy && attempt < models.length - 1) {
+        await sleep(1200);
+        continue; // try the next model in the chain
+      }
+      throw lastErr;
+    }
+
+    // Join only real answer parts (skip the model's private "thought" summaries)
+    const text = (data?.candidates?.[0]?.content?.parts || [])
+      .filter((p) => !p.thought && p.text)
+      .map((p) => p.text)
+      .join('')
+      .trim();
+
+    if (!text) {
+      throw new ApiError(502, 'Gemini returned an empty response — try again');
+    }
+    return text;
+  }
+
+  throw lastErr || new ApiError(502, 'Gemini is busy — try again shortly');
+}
+
+// Convenience: JSON-mode call with tolerant parsing (strips code fences etc.)
+async function generateJson(parts, opts = {}) {
+  const text = await raw(parts, { ...opts, json: true });
+  try {
+    return JSON.parse(text);
+  } catch {
+    const match = text.match(/[[{][\s\S]*[\]}]/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch { /* fall through */ }
+    }
+    throw new ApiError(502, 'Gemini returned malformed JSON — try again');
+  }
+}
+
+module.exports = { generate: raw, generateJson };

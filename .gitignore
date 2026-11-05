@@ -1,5 +1,5 @@
 # --- App ---
-.env
+# NOTE: .env IS committed intentionally so teammates get the Gemini key too.
 data/
 *.sqlite
 *.sqlite-journal
