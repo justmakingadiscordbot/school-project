@@ -1,0 +1,19 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+.vscode/*
+!.vscode/settings.json
+.idea/
+
+# Dependencies
+node_modules/
+
+# Logs
+*.log
+
+# Environment / secrets
+.env
+.env.*
