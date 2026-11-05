@@ -14,18 +14,30 @@
   <div class="aurora"><span></span><span></span><span></span></div>
 
   <main class="auth-card">
-    <img src="assets/logo.svg" alt="" class="auth-logo" />
-    <h1>Create your <span class="grad-text">student account</span></h1>
-    <form id="register-form">
-      <label>Full name <input type="text" id="name" required autocomplete="name" /></label>
-      <label>Email <input type="email" id="email" required autocomplete="email" /></label>
-      <label>Password (6+ characters)
-        <input type="password" id="password" required minlength="6" autocomplete="new-password" />
-      </label>
-      <p id="error" class="form-error" hidden></p>
-      <button class="btn btn-primary btn-block" type="submit">Create account</button>
-    </form>
-    <p class="auth-alt">Already registered? <a href="login.html">Log in</a></p>
+    <aside class="auth-side">
+      <span class="stamp stamp-lg">SP</span>
+      <span class="side-kicker">School Portal · 2026</span>
+      <h1>Create your <span class="grad-text">account</span></h1>
+      <ul class="side-list">
+        <li>Your grades and wallet in one ledger</li>
+        <li>Homework with real due dates</li>
+        <li>No spam, no feed — just school</li>
+      </ul>
+      <span class="side-foot">Student-built · Node · SQLite</span>
+    </aside>
+    <section class="auth-main">
+      <form id="register-form">
+        <label>Full name <input type="text" id="name" required autocomplete="name" /></label>
+        <label>Email <input type="email" id="email" required autocomplete="email" /></label>
+        <label>Password (6+ characters)
+          <input type="password" id="password" required minlength="6" autocomplete="new-password" />
+        </label>
+        <p id="error" class="form-error" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit">Create account</button>
+      </form>
+      <p class="auth-alt">Already registered? <a href="login.html">Log in</a></p>
+      <p class="auth-hint">You must use a school email to get staff access. Students register with <code>student.edu</code> addresses.</p>
+    </section>
   </main>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
