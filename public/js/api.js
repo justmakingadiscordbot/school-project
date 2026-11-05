@@ -64,7 +64,7 @@ const API = (() => {
    ===================================================================== */
 function UI() {
   // ---- Toasts (autoshow container) ----
-  const ICONS = { ok: '✔', err: '✖', gold: '★', info: 'ℹ' };
+  const ICONS = { ok: '', err: '', gold: '', info: '' };
   function ensureRoot() {
     let root = document.getElementById('toast-root');
     if (!root) {

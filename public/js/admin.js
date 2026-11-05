@@ -16,8 +16,8 @@
           <p>Reason: ${g.reason}</p>
           <p class="proof">Proof: ${g.proof}</p>
           <div class="review-actions">
-            <button class="btn btn-primary btn-sm" data-g="${g.id}" data-d="approved">✅ Approve transfer</button>
-            <button class="btn btn-ghost btn-sm" data-g="${g.id}" data-d="rejected">❌ Reject</button>
+            <button class="btn btn-primary btn-sm" data-g="${g.id}" data-d="approved">Approve transfer</button>
+            <button class="btn btn-ghost btn-sm" data-g="${g.id}" data-d="rejected">Reject</button>
           </div></div>`
           )
           .join('')
@@ -42,7 +42,7 @@
           .map(
             (p) => `<div class="review-card">
           <strong>${p.buyer_name}</strong> (${p.buyer_role}) — ${p.qty}× ${p.item_name} — ${p.cost_total} pts · ${p.created_at?.slice(0, 10)}
-          <div class="review-actions"><button class="btn btn-primary btn-sm" data-p="${p.id}">✔ Mark fulfilled</button></div>
+          <div class="review-actions"><button class="btn btn-primary btn-sm" data-p="${p.id}">Mark fulfilled</button></div>
         </div>`
           )
           .join('')
@@ -105,7 +105,7 @@
     }
   });
 
-  // ================= Classes 🏫 =================
+  // ================= Classes =================
   let allUsers = [];
 
   function memberPickerSelect(el, userIds = []) {
@@ -121,10 +121,10 @@
     box.innerHTML = classes
       .map(
         (c) => `<div class="review-card">
-      <div class="review-actions"><strong>🏫 ${c.name}</strong><span class="muted">${c.member_count} members · by ${c.created_by_name}</span></div>
+      <div class="review-actions"><strong>${c.name}</strong><span class="muted">${c.member_count} members · by ${c.created_by_name}</span></div>
       <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost btn-sm" data-view="${c.id}">👥 Members</button>
-        <button class="btn btn-ghost btn-sm" data-del="${c.id}">🗑 Delete</button>
+        <button class="btn btn-ghost btn-sm" data-view="${c.id}">Members</button>
+        <button class="btn btn-ghost btn-sm" data-del="${c.id}">Delete</button>
       </div>
       <div id="class-detail-${c.id}"></div>
     </div>`
@@ -140,7 +140,7 @@
             <p><strong>Members:</strong> ${cls.members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
             <select id="${pickerId}" multiple style="min-height:6rem"></select>
             <div class="review-actions" style="margin-top:.4rem">
-              <button class="btn btn-primary btn-sm" data-add="${cls.id}">➕ Add selected</button>
+              <button class="btn btn-primary btn-sm" data-add="${cls.id}">Add selected</button>
             </div>
           </div>`;
         memberPickerSelect(document.getElementById(pickerId));
@@ -177,7 +177,7 @@
     } catch (err) { API.toast(err.message, 'err'); }
   });
 
-  // ================= Official chat rooms 💬 =================
+  // ================= Official chat rooms =================
   async function loadRooms() {
     const rooms = await API.get('/messages/admin/rooms');
     const box = document.getElementById('room-list');
@@ -185,9 +185,9 @@
     box.innerHTML = rooms
       .map(
         (r) => `<div class="review-card">
-      <div class="review-actions"><strong>💬 ${r.name}</strong><span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
+      <div class="review-actions"><strong>${r.name}</strong><span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
       <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost btn-sm" data-rview="${r.id}">👥 Members</button>
+        <button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>
       </div>
       <div id="room-detail-${r.id}"></div>
     </div>`
@@ -202,13 +202,13 @@
         document.getElementById(`room-detail-${rid}`).innerHTML = `
           <div class="review-card">
             <p><strong>Members:</strong> ${members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
-            <p class="muted">✘ click a name to remove · then ➕ adds new ones</p>
+            <p class="muted">Click a name to remove it; use Add selected to add new ones</p>
             <div class="review-actions">${members
-              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">✘ ${m.name}</button>`)
+              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">Remove ${m.name}</button>`)
               .join('')}</div>
             <select id="${pickerId}" multiple style="min-height:6rem"></select>
             <div class="review-actions" style="margin-top:.4rem">
-              <button class="btn btn-primary btn-sm" data-radd="${rid}">➕ Add selected</button>
+              <button class="btn btn-primary btn-sm" data-radd="${rid}">Add selected</button>
             </div>
           </div>`;
         memberPickerSelect(document.getElementById(pickerId));

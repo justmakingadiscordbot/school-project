@@ -70,7 +70,7 @@
   async function openGroup(id, name) {
     state.group = Number(id);
     state.peer = null;
-    document.getElementById('chat-title').innerHTML = `<h2>👥 ${name}</h2>`;
+    document.getElementById('chat-title').innerHTML = `<h2>${name}</h2>`; // group
     chatForm.hidden = false;
     renderMsgs(await API.get(`/messages/groups/${id}/messages`));
   }
@@ -78,7 +78,7 @@
   async function openDm(id, name) {
     state.peer = Number(id);
     state.group = null;
-    document.getElementById('chat-title').innerHTML = `<h2>💬 ${name}</h2>`;
+    document.getElementById('chat-title').innerHTML = `<h2>${name}</h2>`; // DM
     chatForm.hidden = false;
     renderMsgs(await API.get(`/messages/dm/${id}/messages`));
   }

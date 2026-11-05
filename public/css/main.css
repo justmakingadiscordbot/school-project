@@ -131,7 +131,6 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
   padding: 0.5rem 0.65rem; border-radius: 11px;
   transition: background var(--speed), color var(--speed), transform var(--speed);
 }
-.rail-links a .ico { font-size: 1.02rem; width: 1.4rem; text-align: center; }
 .rail-links a:hover { color: var(--heading); background: var(--surface-2); transform: translateX(-2px); }
 .rail-links a.active {
   color: var(--accent-hover); font-weight: 600;
@@ -212,11 +211,6 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
   transition: box-shadow var(--speed), border-color var(--speed), transform var(--speed);
 }
 .feature-card:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); border-color: #dcd5c5; }
-.feature-card .ico {
-  width: 2.7rem; height: 2.7rem; display: grid; place-items: center;
-  font-size: 1.35rem; border-radius: 12px; background: var(--accent-soft);
-  border: 1px solid #d7e7dc; margin-bottom: 0.75rem;
-}
 .feature-card h3 { color: var(--heading); margin-bottom: 0.4rem; font-size: 1rem; font-weight: 650; }
 .feature-card p { color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
 

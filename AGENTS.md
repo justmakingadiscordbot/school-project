@@ -32,7 +32,7 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 - Design system v4 lives in `public/css/main.css` (`:root` palette: warm paper `#f7f5ef`, green accent `#1f7a48`, amber `#b45309` for points) plus `public/css/app.css` (chat + phone layers).
 - `public/js/nav.js` renders the slim top bar and a **sections rail on the right**; on phones (≤960px) it becomes a slide-in drawer with a scrim. It adds `body.has-rail`. Teacher Zone link is staff-only, right after Lessons.
-- Design language: professional, optimistic, human copy — avoid AI-slop phrasing (real labels like "📷 Analyze photos", "💬 Ask the study assistant", not "AI-powered magic").
+- Design language: professional, plain text, human copy — no emojis anywhere in the UI (nav, buttons, headings, toasts, options). Avoid AI-slop phrasing (real labels like "Analyze photos", "Ask the study assistant", not "AI-powered magic").
 - Every page must work at 320px–1440px; tables collapse to cards at ≤640px and `.chat-layout` stacks at ≤960px.
 - Toasts/errors surface the backend `ApiError` message verbatim.
 

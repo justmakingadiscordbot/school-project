@@ -17,7 +17,7 @@
     list.innerHTML = lessons
       .map(
         (l, i) => `<article class="card ann-card reveal" data-id="${l.id}" style="cursor:pointer;--d:${(i * 0.07).toFixed(2)}s">
-        <h3>${l.type === 'video' ? '🎬' : '📄'} ${l.title}</h3>
+        <h3>${l.title}</h3>
         <p class="muted">${l.course_code} · ${l.course_title} · ${l.teacher_name}</p>
       </article>`
       )
@@ -34,7 +34,7 @@
     const l = await API.get(`/lessons/${id}`);
 
     const media = l.type === 'video'
-      ? `<p>▶ Watch: <a href="${l.content}" target="_blank" rel="noopener">${l.content}</a></p>`
+      ? `<p>Watch: <a href="${l.content}" target="_blank" rel="noopener">${l.content}</a></p>`
       : `<p style="white-space:pre-wrap">${l.content}</p>`;
 
     view.innerHTML = `
@@ -43,7 +43,7 @@
       <p class="muted">${l.course_code} · ${l.teacher_name}</p>
       ${media}
       ${l.notes ? `<p class="muted">Notes: ${l.notes}</p>` : ''}
-      ${l.summary ? `<div class="review-card"><strong>📘 Summary</strong><p>${l.summary}</p></div>` : ''}
+      ${l.summary ? `<div class="review-card"><strong>Summary</strong><p>${l.summary}</p></div>` : ''}
       ${!isTeacher ? aiTutorPanel() : ''}`;
     document.getElementById('back-btn').onclick = () => { view.hidden = true; };
     view.scrollIntoView({ behavior: 'smooth' });
@@ -53,7 +53,7 @@
 
   const aiTutorPanel = () => `
     <section class="card" style="margin-top:1rem">
-      <h2>💬 Ask the study assistant</h2>
+      <h2>Study assistant</h2>
       <p class="muted">Stuck on something? Ask anything about this lesson — answers come from the material and your teacher's notes.</p>
       <div class="msg-list" id="tutor-list" style="max-height:40vh"></div>
       <div class="chat-input">
@@ -69,7 +69,7 @@
       listBox.innerHTML = msgs
         .map(
           (m) => `<div class="msg ${m.role === 'student' ? 'me' : ''}">
-        ${m.role === 'ai' ? '<span class="sender">🧑‍🏫 Assistant</span>' : ''}
+        ${m.role === 'ai' ? '<span class="sender">Assistant</span>' : ''}
         ${m.text}
         <span class="time">${m.created_at?.slice(11, 16) ?? ''}</span></div>`
         )

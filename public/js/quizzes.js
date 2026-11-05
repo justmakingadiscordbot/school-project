@@ -15,9 +15,9 @@
           <h3>${q.title}</h3>
           ${q.kind !== 'quiz' ? `<span class="tag">${q.kind}</span>` : ''}
         </div>
-        <p class="muted">${q.course_code} · ${q.question_count} questions · reward: ${q.reward_points} pts ${q.attempted ? '· ✅ completed' : ''}</p>
-        ${isTeacher ? `<button type="button" class="btn btn-ghost btn-sm boost-btn" data-id="${q.id}">⚡ Boost reward</button>
-          <button type="button" class="btn btn-ghost btn-sm keys-btn" data-id="${q.id}">🔑 Answer keys</button>` : ''}
+        <p class="muted">${q.course_code} · ${q.question_count} questions · reward: ${q.reward_points} pts ${q.attempted ? '· completed' : ''}</p>
+        ${isTeacher ? `<button type="button" class="btn btn-ghost btn-sm boost-btn" data-id="${q.id}">Boost reward</button>
+          <button type="button" class="btn btn-ghost btn-sm keys-btn" data-id="${q.id}">Answer keys</button>` : ''}
       </article>`
       )
       .join('');
@@ -52,7 +52,7 @@
   function viewKeys(quiz) {
     quizView.hidden = false;
     quizView.innerHTML = `
-      <h2>🔑 ${quiz.title} — answer keys</h2>
+      <h2>${quiz.title} — answer keys</h2>
       ${(quiz.questions || [])
         .map((q, i) => `<p>${i + 1}. ${q.prompt}<br><code>${q.answer}</code> (${q.points} pts) — <span class="muted">| separates accepted answers</span></p>`)
         .join('')}`;
@@ -87,14 +87,14 @@
         const result = document.getElementById('attempt-result');
         result.innerHTML = `
           <div class="card">
-            <h3>${r.fullMarks ? '🏆 Full marks!' : 'Keep practicing'}</h3>
+            <h3>${r.fullMarks ? 'Full marks' : 'Keep practicing'}</h3>
             <p>Score: ${r.score}/${r.maxScore} · <span class="${r.fullMarks ? 'badge-pass' : 'badge-fail'}">${r.fullMarks ? `+${r.earnedPoints} points earned! Balance: ${r.balance}` : 'no points — full marks required'}</span></p>
-            ${r.learningTip ? `<div class="review-card"><strong>📌 Tailored by your teacher:</strong><p>${r.learningTip}</p></div>` : ''}
+            ${r.learningTip ? `<div class="review-card"><strong>Tailored by your teacher:</strong><p>${r.learningTip}</p></div>` : ''}
             ${r.results
-              .map((x, i) => `<p class="${x.correct ? 'result-ok' : 'result-bad'}">${x.correct ? '✔' : '✘'} Q${i + 1}${x.correct ? '' : ` — accepted answer: <code>${x.key}</code>`}</p>`)
+              .map((x, i) => `<p class="${x.correct ? 'result-ok' : 'result-bad'}">${x.correct ? 'Correct' : 'Incorrect'} · Q${i + 1}${x.correct ? '' : ` — accepted answer: <code>${x.key}</code>`}</p>`)
               .join('')}
           </div>`;
-        if (r.fullMarks) API.toast(`🏆 Full marks! +${r.earnedPoints} points`, 'gold');
+        if (r.fullMarks) API.toast(`Full marks! +${r.earnedPoints} points`, 'gold');
         else API.toast(`Scored ${r.score}/${r.maxScore}`, 'err');
         await loadList();
       } catch (err) {

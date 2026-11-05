@@ -7,21 +7,21 @@
   if (!user) location.href = 'login.html'; // guard: kick out visitors without a session
 
   const links = [
-    ['dashboard.html', '🏠', 'Dashboard'],
-    ['courses.html', '📚', 'Courses'],
-    ['lessons.html', '🎬', 'Lessons'],
-    ['quizzes.html', '🎯', 'Quizzes'],
-    ['homework.html', '📝', 'Homework'],
-    ['wallet.html', '🪙', 'Wallet'],
-    ['market.html', '🛍', 'Market'],
-    ['chats.html', '💬', 'Chats'],
-    ['announcements.html', '📢', 'News'],
+    ['dashboard.html', 'Dashboard'],
+    ['courses.html', 'Courses'],
+    ['lessons.html', 'Lessons'],
+    ['quizzes.html', 'Quizzes'],
+    ['homework.html', 'Homework'],
+    ['wallet.html', 'Wallet'],
+    ['market.html', 'Market'],
+    ['chats.html', 'Chats'],
+    ['announcements.html', 'News'],
   ];
   if (['admin', 'teacher'].includes(user?.role)) {
-    links.splice(3, 0, ['teacher.html', '📤', 'Teacher Zone']); // right after Lessons
-    links.push(['students.html', '👥', 'Students']);
+    links.splice(3, 0, ['teacher.html', 'Teacher Zone']); // right after Lessons
+    links.push(['students.html', 'Students']);
   }
-  if (user?.role === 'admin') links.push(['admin.html', '🛠', 'Admin']);
+  if (user?.role === 'admin') links.push(['admin.html', 'Admin']);
 
   const initials = (user?.name || '?')
     .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
@@ -47,7 +47,7 @@
       <nav class="rail-links">
         ${links
           .map(([href, icon, label]) =>
-            `<a href="${href}" ${activePath.endsWith(href) ? 'class="active"' : ''}><span class="ico">${icon}</span>${label}</a>`)
+            `<a href="${href}" ${activePath.endsWith(href) ? 'class="active"' : ''}>${label}</a>`)
           .join('')}
       </nav>
       <div class="rail-foot">

@@ -11,7 +11,7 @@
     list.innerHTML = items
       .map(
         (a, i) => `<article class="card ann-card reveal" style="--d:${(i * 0.06).toFixed(2)}s">
-          <h3>📢 ${a.title}</h3>
+          <h3>${a.title}</h3>
           <p>${a.body}</p>
           <footer>— ${a.author_name ?? 'School'} · ${a.created_at?.slice(0, 10) ?? ''}</footer>
         </article>`

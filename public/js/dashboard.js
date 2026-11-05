@@ -20,7 +20,7 @@
       .slice(0, 4)
       .map(
         (l, i) => `<a href="lessons.html" class="review-card" style="display:flex;justify-content:space-between;gap:.7rem;text-decoration:none;--d:${(i * 0.08).toFixed(2)}s">
-        <span><strong>${l.type === 'video' ? '🎬' : '📄'} ${l.title}</strong><br><span class="muted" style="font-size:.86rem">${l.course_code} · ${l.teacher_name}</span></span>
+        <span><strong>${l.title}</strong><br><span class="muted" style="font-size:.86rem">${l.course_code} · ${l.teacher_name}</span></span>
       </a>`
       )
       .join('') || '<p class="muted">No lessons yet.</p>';

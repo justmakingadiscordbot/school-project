@@ -28,7 +28,7 @@
   function fillLessons() {
     const courses = byCourse.get(courseSel.value);
     lessonSel.innerHTML = (courses?.lessons || [])
-      .map((l) => `<option value="${l.id}">${l.type === 'video' ? '🎬' : '📄'} ${l.title}</option>`)
+      .map((l) => `<option value="${l.id}">${l.title}</option>`)
       .join('');
   }
   courseSel.addEventListener('change', fillLessons);
@@ -81,7 +81,7 @@
     try { topics = (JSON.parse(m.extracted || '{}').keyTopics || []).slice(0, 8); } catch { /* ignore */ }
 
     document.getElementById('tz-summary').innerHTML = `
-      <div class="review-card"><strong>📖 Summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
+      <div class="review-card"><strong>Summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
       ${topics.length ? `<div class="review-actions">${topics.map((t) => `<span class="tag">${t}</span>`).join('')}</div>` : ''}`;
 
     document.getElementById('tz-questions').innerHTML = m.questions
@@ -90,14 +90,14 @@
         <div>
           <div class="q-prompt">${q.prompt}</div>
           <div class="q-key">answer key: <code>${q.answer}</code> · ${q.points} pt
-            ${q.status === 'published' ? ' · <span class="badge-pass">published ✓</span>' : ''}</div>
+            ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
         </div>
         ${q.status === 'published'
           ? '<a class="btn btn-ghost btn-sm" href="/quizzes.html">view</a>'
           : `<select data-qid="${q.id}" data-qkey="${q.answer}">
-              <option value="homework">📒 homework</option>
-              <option value="test">📝 test</option>
-              <option value="off">✖ left out</option>
+              <option value="homework">homework</option>
+              <option value="test">test</option>
+              <option value="off">left out</option>
             </select>`}
       </div>`
       )
@@ -116,7 +116,7 @@
     syncPanels(m.questions);
 
     document.getElementById('tz-docs').innerHTML = (m.docs || [])
-      .map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">⬇ PDF</a>`)
+      .map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">Download PDF</a>`)
       .join('');
   }
 
@@ -137,7 +137,7 @@
 
   function syncPanels(questions) {
     const hw = pick('homework'), test = pick('test');
-    const lessonTitle = lessonSel.selectedOptions[0]?.textContent.replace(/^[^\s]+\s/, '') || 'this lesson';
+    const lessonTitle = lessonSel.selectedOptions[0]?.textContent || 'this lesson';
     const hwT = document.getElementById('tz-hw-title');
     const teT = document.getElementById('tz-test-title');
     if (!hwT.value) hwT.value = `${lessonTitle} — Homework`;

@@ -25,14 +25,14 @@
       .map(
         (q, i) => `<article class="card reveal ann-card" style="cursor:${isTeacher ? 'default' : 'pointer'};--d:${(i * 0.06).toFixed(2)}s" data-id="${q.id}">
         <div class="review-actions">
-          <h3>${q.kind === 'exam' ? '📝' : '📒'} ${q.title}</h3>
+          <h3>${q.title}</h3>
           <span class="tag">${q.kind}</span>
         </div>
         <p class="muted">${q.course_code} · ${q.question_count} questions · due ${fmtDue(q.due_at)}
-          ${q.attempted ? ' · ✅ submitted' : ''}
-          ${isOverdue(q) ? ' · ⛔ closed' : ''}</p>
+          ${q.attempted ? ' · submitted' : ''}
+          ${isOverdue(q) ? ' · closed' : ''}</p>
         <p class="muted">${q.kind === 'exam' ? `Exam — pass at 80% to earn ${q.reward_points} pts · grade recorded` : `Full marks earn ${q.reward_points} pts`}</p>
-        ${isTeacher ? '<div class="review-actions" style="margin-top:.5rem"><button type="button" class="btn btn-ghost btn-sm keys-btn" data-id="' + q.id + '">🔑 Answer keys</button></div>' : ''}
+        ${isTeacher ? '<div class="review-actions" style="margin-top:.5rem"><button type="button" class="btn btn-ghost btn-sm keys-btn" data-id="' + q.id + '">Answer keys</button></div>' : ''}
       </article>`
       )
       .join('');
@@ -54,7 +54,7 @@
     hwView.hidden = false;
     hwView.innerHTML = `
       <button class="btn btn-ghost btn-sm back-row" id="hw-back">← All homework</button>
-      <h2>🔑 ${q.title} — answer keys</h2>
+      <h2>${q.title} — answer keys</h2>
       ${(q.questions || [])
         .map((qq, i) => `<p>${i + 1}. ${qq.prompt}<br><code>${qq.answer}</code> (${qq.points} pts) · <span class="muted">| separates accepted answers</span></p>`)
         .join('')}`;
@@ -67,9 +67,9 @@
     hwView.hidden = false;
     hwView.innerHTML = `
       <button class="btn btn-ghost btn-sm back-row" id="hw-back">← All homework</button>
-      <h2>${q.kind === 'exam' ? '📝' : '📒'} ${q.title}</h2>
+      <h2>${q.title}</h2>
       <p class="muted">${q.course_code} · ${q.kind} · due ${fmtDue(q.due_at)}</p>
-      ${closed ? `<div class="form-error">⛔ Closed on ${fmtDue(q.due_at)} — talk to your teacher if you missed it.</div>` : `
+      ${closed ? `<div class="form-error">Closed on ${fmtDue(q.due_at)} — talk to your teacher if you missed it.</div>` : `
       <form id="attempt-form">
         ${q.questions
           .map(
@@ -90,16 +90,16 @@
         const r = await API.post(`/quizzes/${id}/attempts`, { answers });
         const result = document.getElementById('attempt-result');
         const headline = q.kind === 'exam'
-          ? r.passed ? `🎉 Passed — ${r.percent}% (grade recorded ✓)` : `${r.percent}% — below the 80% pass mark`
-          : r.fullMarks ? '🏆 Full marks!' : 'Keep practicing';
+          ? r.passed ? `Passed — ${r.percent}% (grade recorded)` : `${r.percent}% — below the 80% pass mark`
+          : r.fullMarks ? 'Full marks' : 'Keep practicing';
         result.innerHTML = `
           <div class="card">
             <h3>${headline}</h3>
             <p>Score: ${r.score}/${r.maxScore} ·
               <span class="${r.passed ? 'badge-pass' : 'badge-fail'}">${r.passed ? `+${r.earnedPoints} points earned! Balance: ${r.balance}` : 'no points this time'}</span></p>
-            ${r.learningTip ? `<div class="review-card"><strong>📌 Tailored by your teacher:</strong><p>${r.learningTip}</p></div>` : ''}
+            ${r.learningTip ? `<div class="review-card"><strong>Tailored by your teacher:</strong><p>${r.learningTip}</p></div>` : ''}
             ${r.results
-              .map((x, i) => `<p class="${x.correct ? 'result-ok' : 'result-bad'}">${x.correct ? '✔' : '✘'} Q${i + 1}${x.correct ? '' : ` — accepted answer: <code>${x.key}</code>`}</p>`)
+              .map((x, i) => `<p class="${x.correct ? 'result-ok' : 'result-bad'}">${x.correct ? 'Correct' : 'Incorrect'} · Q${i + 1}${x.correct ? '' : ` — accepted answer: <code>${x.key}</code>`}</p>`)
               .join('')}
           </div>`;
         if (r.passed) API.toast(`${q.kind === 'exam' ? 'Exam passed' : 'Full marks'}! +${r.earnedPoints} points`, 'gold');
