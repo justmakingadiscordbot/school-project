@@ -4,41 +4,54 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1d50a2" />
-  <title>School Portal — Learn. Win. Earn.</title>
+  <title>School Portal — your classes, your points, one place</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
 </head>
 <body>
-  <div class="aurora"><span></span><span></span><span></span></div>
 
   <nav class="nav">
-    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" /> School<span class="grad-text">Portal</span></a>
+    <a class="brand" href="index.html"><span class="stamp">SP</span><span>School<span class="grad-text">Portal</span></span></a>
     <div class="nav-links">
       <a href="login.html" class="btn btn-ghost btn-sm">Log in</a>
       <a href="register.html" class="btn btn-primary btn-sm">Create account</a>
     </div>
   </nav>
 
-  <header class="hero">
-    <span class="hero-badge">Earn points · lessons · homework · exams</span>
-    <h1>Learn.<br />Win <span class="grad-text">full marks</span>.<br />Earn points.</h1>
-    <p>One portal for lessons, quizzes, rewards and the marketplace — built from scratch by students on our team.</p>
-    <div class="hero-actions">
-      <a class="btn btn-primary" href="login.html">Log in</a>
-      <a class="btn btn-ghost" href="register.html">Sign up</a>
-    </div>
-  </header>
+  <main class="container">
+    <header class="hero">
+      <span class="hero-badge">School Portal · internal release</span>
+      <h1>Every class, every point,<br />one <span class="grad-text">ledger</span>.</h1>
+      <p>Lessons, homework and exams with strict marking. A wallet that pays out for real work. Rooms for every class. Built by students, for our school — not bought from a vendor.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="login.html">Log in</a>
+        <a class="btn btn-ghost" href="register.html">Sign up</a>
+      </div>
+    </header>
 
-  <main class="features container">
-    <section class="feature-card"><h3>Dashboard</h3><p>Live school stats with animated counters as soon as you log in.</p></section>
-    <section class="feature-card"><h3>Lessons</h3><p>Video & written lessons with clear summaries you can revisit any time.</p></section>
-    <section class="feature-card"><h3>Quizzes</h3><p>Strict answer-key grading — instant, objective, no false positives.</p></section>
-    <section class="feature-card"><h3>Point economy</h3><p>Full marks earn points. Gift with proof, or spend in the market.</p></section>
-    <section class="feature-card"><h3>Marketplace</h3><p>Snacks, supplies, premium notes — and teacher rewards with salary conversion.</p></section>
-    <section class="feature-card"><h3>Chats & DMs</h3><p>Group chats with classmates and direct messages with friends.</p></section>
+    <section class="spec-band">
+      <div><strong>3 roles</strong><span>Students · Teachers · Admin</span></div>
+      <div><strong>80% to pass</strong><span>Every exam, marked strictly</span></div>
+      <div><strong>1 wallet</strong><span>Points you can actually spend</span></div>
+    </section>
+
+    <section class="features">
+      <div class="feature-card"><h3>Lessons</h3><p>Video and written lessons, each with a working summary so you can revise in minutes.</p></div>
+      <div class="feature-card"><h3>Homework & exams</h3><p>Due dates that are enforced. Exams mark instantly and write straight into the gradebook.</p></div>
+      <div class="feature-card"><h3>Teacher tools</h3><p>Upload a photo of the course material and get usable homework, tests and a printable explainer out the other side.</p></div>
+      <div class="feature-card"><h3>Point wallet</h3><p>Full marks pay out. Every point movement is logged in a ledger anyone can audit.</p></div>
+      <div class="feature-card"><h3>Market</h3><p>Spend points on supplies or premium notes. Physical rewards are filled by hand, with proof.</p></div>
+      <div class="feature-card"><h3>Rooms that matter</h3><p>Class rooms run by teachers, direct messages for everyone. No public feed.</p></div>
+    </section>
   </main>
 
-  <footer class="footer">Multi-module school app · Node.js + SQLite · Team project</footer>
+  <footer class="footer">
+    <span>School Portal · 2026</span>
+    <span>Node · SQLite · Student-built</span>
+  </footer>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
 </body>
 </html>

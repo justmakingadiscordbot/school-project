@@ -30,10 +30,12 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 ## UI conventions
 
-- Design system v6 lives in `public/css/main.css` (`:root` palette: cool paper `#f5f6f9`, blue primary `#1d50a2`, gold `#b48a1c` for points/highlights) plus `public/css/app.css` (chat + phone layers).
-- `public/js/nav.js` renders the slim top bar and a **sections rail on the right**; on phones (≤960px) it becomes a slide-in drawer with a scrim. It adds `body.has-rail`. Teacher Zone link is staff-only, right after Lessons.
-- Design language: professional, plain text, human copy — no emojis anywhere in the UI (nav, buttons, headings, toasts, options). Avoid AI-slop phrasing (real labels like "Analyze photos", "Ask the study assistant", not "AI-powered magic").
-- Every page must work at 320px–1440px; tables collapse to cards at ≤640px and `.chat-layout` stacks at ≤960px.
+- Design language: the "ledger" look — a from-scratch editorial school-paper style, NOT a SaaS template. Tokens in `public/css/main.css`: warm paper `#f0ede3`, ink `#191510` borders (`1.5px`–`2px`), sharp `2px` corners, Georgia serif for headings/numbers, hard offset shadows on hover (`4px 4px 0`), uppercase letterspaced micro-labels and buttons, blue `#1d50a2` accent / gold `#b48a1c` for points.
+- Forbidden (they read as AI-generated): soft card grids with blur shadows, gradient/glass hero effects, pill badges, glow, emojis anywhere in the UI, centered marketing-template layout.
+- `public/js/nav.js` renders the top bar and a **left sidebar rail with numbered sections** (01, 02 …) plus a square "SP" stamp brand block; phones (≤960px) get a slide-in drawer from the left with a scrim. It adds `body.has-rail`.
+- `public/css/app.css` holds chat styles + the phone layer (tables collapse to cards ≤640px, chats stack ≤960px); `public/css/auth.css` tweaks the login/register pages.
+- Every page must work at 320px–1440px with no overflow or overlapping elements.
+- Landing page (`index.html`) is a hand-set editorial page (badge stamp, big serif hero, spec band, numbered feature sheet, ink footer) — keep it that way.
 - Toasts/errors surface the backend `ApiError` message verbatim.
 
 ## Conventions

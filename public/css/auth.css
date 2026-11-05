@@ -1,6 +1,6 @@
-/* auth.css — small tweaks on top of the v2 auth styles already in main.css */
+/* auth.css */
 .auth-hint code { display: inline-block; margin: 0.1rem 0; }
 .auth-card .btn { margin-top: 0.2rem; }
 @media (max-width: 640px) {
-  .auth-card { padding: 1.8rem 1.5rem; border-radius: 18px; }
+  .auth-card { padding: 1.8rem 1.5rem; }
 }

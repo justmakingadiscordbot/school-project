@@ -1,10 +1,10 @@
-// slim top bar + sections rail (right side), phone drawer, login guard, logout.
+// top bar, side nav, phone drawer, login guard, logout.
 (() => {
   const host = document.getElementById('navbar');
   if (!host) return;
 
   const user = API.user();
-  if (!user) location.href = 'login.html'; // guard: kick out visitors without a session
+  if (!user) location.href = 'login.html'; // no session, no page
 
   const links = [
     ['dashboard.html', 'Dashboard'],
@@ -29,11 +29,11 @@
 
   host.innerHTML = `
     <nav class="nav">
-      <a class="brand" href="dashboard.html"><img src="assets/logo.svg" alt="" /> School<span class="grad-text">Portal</span></a>
+      <a class="brand" href="dashboard.html"><span class="stamp">SP</span><span>School<span class="grad-text">Portal</span></span></a>
       <div class="nav-right">
-        <span class="nav-user">${initials} · ${user?.name}</span>
+        <span class="nav-user">${user?.name}</span>
         <button class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
-        <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
+        <button class="nav-toggle" id="nav-toggle" aria-label="Menu">Menu</button>
       </div>
     </nav>
     <aside class="rail" id="rail" aria-label="Sections">
@@ -44,6 +44,7 @@
           <small>${user?.role}</small>
         </span>
       </div>
+      <span class="rail-label">Sections</span>
       <nav class="rail-links">
         ${links
           .map(([href, label]) =>
@@ -70,7 +71,7 @@
 
   const logout = () => {
     API.clearSession();
-    API.toast('Logged out — see you soon!', 'ok');
+    API.toast('Logged out', 'ok');
     setTimeout(() => (location.href = 'login.html'), 350);
   };
   host.querySelector('#logout-btn').addEventListener('click', logout);
