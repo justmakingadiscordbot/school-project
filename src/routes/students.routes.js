@@ -8,7 +8,12 @@ const staffOnly = [authRequired, requireRole('admin', 'teacher')];
 
 router.get('/', ...staffOnly, (_req, res) => res.json(service.list()));
 
-router.get('/:id', ...staffOnly, (req, res) => res.json(service.get(req.params.id)));
+router.get('/:id', ...staffOnly, (req, res) => {
+  const student = service.get(req.params.id);
+  // Privacy rule: teachers get class averages only — strip individual grades
+  if (req.user.role === 'teacher') delete student.grades;
+  res.json(student);
+});
 
 router.delete('/:id', authRequired, requireRole('admin'), (req, res) => {
   res.json(service.remove(req.params.id));

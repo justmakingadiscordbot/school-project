@@ -41,8 +41,7 @@ function create(body) {
 
 function update(id, body) {
   const course = db.prepare('SELECT * FROM courses WHERE id = ?').get(id);
-  if (!course) throw new ApiError(404, 'Course not found');
-  const next = {
+  if (!course) throw new ApiError(404, 'Course not found');  const next = {
     code: body.code ?? course.code,
     title: body.title ?? course.title,
     credits: body.credits ?? course.credits,

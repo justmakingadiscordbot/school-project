@@ -1,7 +1,7 @@
 // JWT authentication middleware.
 // Usage:  router.get('/secret', authRequired, requireRole('admin'), handler)
 const jwt = require('jsonwebtoken');
-const { ApiError } = require('../utils/ApiError');
+const ApiError = require('../utils/ApiError'); // class export — no destructuring
 const config = require('../config');
 
 function authRequired(req, _res, next) {

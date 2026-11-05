@@ -123,6 +123,9 @@ a { color: var(--accent); }
 
 .tag { background: #164e63; color: #a5f3fc; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; }
 
+.muted { color: var(--muted); }
+code { background: var(--panel-2); padding: 0.1rem 0.35rem; border-radius: 5px; color: var(--accent); font-size: 0.9em; }
+
 .ann-list { display: grid; gap: 1rem; }
 .ann-card footer { color: var(--muted); font-size: 0.85rem; margin-top: 0.6rem; }
 

@@ -39,4 +39,17 @@ function remove(id) {
   return { removed: info.changes };
 }
 
-module.exports = { listForStudent, create, remove };
+function classAverage(courseId) {
+  // Courses key is `title` (not `name`)
+  const row = db
+    .prepare(
+      `SELECT AVG(g.score * 100.0 / g.max_score) AS average, COUNT(*) AS grade_count,
+              (SELECT title FROM courses WHERE id = ?) AS course
+         FROM grades g WHERE g.course_id = ?`
+    )
+    .get(courseId, courseId);
+  if (!row || row.grade_count === 0) throw new ApiError(404, 'No grades recorded for this course yet');
+  return { course: row.course, average: Number(Number(row.average).toFixed(2)), gradeCount: row.grade_count };
+}
+
+module.exports = { listForStudent, create, remove, classAverage };

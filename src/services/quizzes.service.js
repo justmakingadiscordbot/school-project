@@ -1,0 +1,163 @@
+// quizzes.service — teacher-built quizzes with strict answer keys,
+// AI-free deterministic grading, reward boosts, and students attempts.
+const db = require('../db');
+const ApiError = require('../utils/ApiError');
+const { requireFields } = require('../utils/validators');
+const { gradeAttempt } = require('../utils/grading');
+const points = require('./points.service');
+const { FULL_MARK_STUDENT_REWARD, TEACHER_FULLMARK_BONUS } = require('../config/economy');
+
+function assertOwnsCourse(teacher, courseId) {
+  const course = db.prepare('SELECT id, teacher_id FROM courses WHERE id = ?').get(courseId);
+  if (!course) throw new ApiError(404, 'Course not found');
+  if (teacher.role !== 'admin' && course.teacher_id !== teacher.id) {
+    throw new ApiError(403, 'You can only manage quizzes for your own courses');
+  }
+  return course;
+}
+
+function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_REWARD, questions }) {
+  requireFields({ course_id, title, questions }, ['course_id', 'title', 'questions']);
+  if (!Array.isArray(questions) || questions.length === 0) {
+    throw new ApiError(400, 'Add at least one question with its answer key');
+  }
+  assertOwnsCourse(teacher, course_id);
+
+  const tx = db.transaction(() => {
+    const info = db
+      .prepare('INSERT INTO quizzes (course_id, teacher_id, title, reward_points) VALUES (?, ?, ?, ?)')
+      .run(course_id, teacher.id, title, reward_points);
+    const qIns = db.prepare('INSERT INTO quiz_questions (quiz_id, prompt, answer, points) VALUES (?, ?, ?, ?)');
+    for (const q of questions) {
+      requireFields({ prompt: q.prompt, answer: q.answer }, ['prompt', 'answer']);
+      qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.points || 1);
+    }
+    return info.lastInsertRowid;
+  });
+
+  const quizId = tx();
+  return get(quizId);
+}
+
+function get(id) {
+  const quiz = db
+    .prepare('SELECT q.*, c.code AS course_code, u.name AS teacher_name FROM quizzes q JOIN courses c ON c.id = q.course_id JOIN users u ON u.id = q.teacher_id WHERE q.id = ?')
+    .get(id);
+  if (!quiz) throw new ApiError(404, 'Quiz not found');
+  return quiz;
+}
+
+// For students: questions without the answer keys
+function questionsForStudent(quizId) {
+  return db
+    .prepare('SELECT id, prompt, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
+    .all(quizId);
+}
+
+// For the quiz's author/admin: includes answer keys
+function questionsWithKeys(quizId) {
+  return db.prepare('SELECT id, prompt, answer, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+}
+
+// Teacher spends their own points to raise this quiz's student reward pool.
+function boost(teacher, quizId, extra) {
+  if (!Number.isInteger(extra) || extra <= 0) throw new ApiError(400, 'Boost must be a positive number of points');
+  const quiz = get(quizId);
+  assertOwnsCourse(teacher, quiz.course_id);
+
+  const spend = db.transaction(() => {
+    points.spend(teacher.id, extra, 'boost_spent', `Boosted quiz #${quizId} (+${extra} reward for students)`);
+    const newBalance = points.balance(teacher.id);
+    db.prepare('UPDATE quizzes SET reward_points = reward_points + ? WHERE id = ?').run(extra, quizId);
+    return newBalance;
+  });
+
+  const newBalance = spend();
+  const updated = get(quizId);
+  return {
+    newRewardPoints: updated.reward_points,
+    message: `Boost applied! Students now earn ${updated.reward_points} points here.`,
+    teacherBalance: newBalance,
+  };
+}
+
+// The strict-marking attempt engine — instant result, zero subjectivity.
+function take(student, quizId, answers) {
+  const quiz = get(quizId);
+  const enrolled = db
+    .prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
+    .get(student.id, quiz.course_id);
+  if (!enrolled) throw new ApiError(403, 'Enroll in this course before taking its quizzes');
+  const already = db.prepare('SELECT id FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(quizId, student.id);
+  if (already) throw new ApiError(409, 'You already completed this quiz');
+
+  const questions = questionsWithKeys(quizId);
+  const { score, maxScore, results, fullMarks } = gradeAttempt(questions, answers);
+
+  let earned = 0;
+  if (fullMarks) {
+    // Student base/boosted reward + the teacher's performance bonus
+    earned = quiz.reward_points;
+    points.grant(student.id, earned, 'exam_reward', `Full marks: ${quiz.title}`);
+    points.grant(quiz.teacher_id, TEACHER_FULLMARK_BONUS, 'teacher_bonus', `Student full marks: ${quiz.title}`);
+  }
+
+  const info = db
+    .prepare('INSERT INTO quiz_attempts (quiz_id, student_id, score, max_score, full_marks, earned_points, detail) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(quizId, student.id, score, maxScore, fullMarks ? 1 : 0, earned, JSON.stringify(results));
+
+  // Learning-preference note from the teacher (helps tailor feedback per student)
+  const learningNote = db
+    .prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1')
+    .get(student.id);
+
+  return {
+    attemptId: info.lastInsertRowid,
+    score,
+    maxScore,
+    fullMarks,
+    earnedPoints: earned,
+    balance: points.balance(student.id),
+    results,
+    learningTip: learningNote?.note || null,
+  };
+}
+
+function listByCourse(courseId) {
+  return db
+    .prepare(
+      `SELECT q.*, c.code AS course_code,
+              (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count
+         FROM quizzes q JOIN courses c ON c.id = q.course_id
+        WHERE q.course_id = ? ORDER BY q.created_at DESC`
+    )
+    .all(courseId);
+}
+
+function listAll(student) {
+  // Students only see quizzes for courses they're enrolled in
+  const rows = db
+    .prepare(
+      `SELECT q.id, q.title, q.reward_points, q.created_at, c.code AS course_code,
+              (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count,
+              (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.student_id = ?) AS attempted
+         FROM quizzes q JOIN courses c ON c.id = q.course_id
+        WHERE (? = 'admin' OR ? = 'teacher'
+               OR q.course_id IN (SELECT course_id FROM enrollments WHERE student_id = ?))
+        ORDER BY q.created_at DESC`
+    )
+    .all(student.id, student.role, student.role, student.id);
+  return rows;
+}
+
+function attempts(studentId) {
+  return db
+    .prepare(
+      `SELECT a.*, q.title AS quiz_title, c.code AS course_code FROM quiz_attempts a
+         JOIN quizzes q ON q.id = a.quiz_id JOIN courses c ON c.id = q.course_id
+        WHERE a.student_id = ? ORDER BY a.created_at DESC`
+    )
+    .all(studentId);
+}
+
+module.exports = { create, get, questionsForStudent, questionsWithKeys, boost, take, listByCourse, listAll, attempts };

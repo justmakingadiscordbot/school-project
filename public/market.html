@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Marketplace — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Marketplace</h1>
+      <p>Spend your points — balance is shown live on every purchase.</p>
+    </header>
+
+    <section class="stat-grid">
+      <div class="stat-card accent-card"><span class="stat-num" id="balance">—</span><span class="stat-label">Points</span></div>
+    </section>
+
+    <form id="item-form" class="card" hidden>
+      <h2>Add inventory item (admin)</h2>
+      <input type="text" id="item-name" placeholder="Item name" required />
+      <select id="item-category">
+        <option value="snack">Snack</option>
+        <option value="supply">Supply</option>
+        <option value="digital">Digital asset</option>
+        <option value="salary">Salary conversion</option>
+      </select>
+      <select id="item-audience">
+        <option value="student">Students</option>
+        <option value="teacher">Teachers</option>
+      </select>
+      <input type="number" id="item-cost" min="1" placeholder="Cost in points" required />
+      <input type="number" id="item-stock" placeholder="Stock (empty = unlimited)" />
+      <input type="text" id="item-desc" placeholder="Description (optional)" />
+      <button class="btn btn-primary" type="submit">Add item</button>
+    </form>
+
+    <div class="market-grid" id="market-grid"></div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/market.js"></script>
+</body>
+</html>

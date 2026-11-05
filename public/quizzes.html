@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Quizzes — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Quizzes</h1>
+      <p>Strict answer-key grading — instant, objective results.</p>
+    </header>
+
+    <form id="quiz-form" class="card" hidden>
+      <h2>Create a quiz</h2>
+      <select id="qz-course" required></select>
+      <input type="text" id="qz-title" placeholder="Quiz title" required />
+      <input type="number" id="qz-reward" min="2" placeholder="Student reward for full marks (default 2)" />
+      <div id="qz-questions"></div>
+      <button type="button" class="btn btn-ghost" id="add-question">+ Add question</button>
+      <button class="btn btn-primary" type="submit">Publish quiz</button>
+    </form>
+
+    <section id="quiz-view" class="card" hidden></section>
+    <section id="quiz-list"></section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/quizzes.js"></script>
+</body>
+</html>

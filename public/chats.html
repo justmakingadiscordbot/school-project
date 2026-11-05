@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Chats — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Chats</h1>
+      <p>Group chats and direct messages.</p>
+    </header>
+
+    <section class="chat-layout">
+      <aside class="card" id="conv-side">
+        <h2>Conversations</h2>
+        <div id="group-list"></div>
+        <button type="button" class="btn btn-ghost" id="new-group-btn">+ New group</button>
+        <h2 style="margin-top:1rem">Direct messages</h2>
+        <div id="dm-list"><p class="muted">Start a DM from Contacts below.</p></div>
+        <details>
+          <summary class="btn btn-ghost" style="list-style:none;margin-top:.7rem">Contacts</summary>
+          <div id="contact-list" style="margin-top:.6rem"></div>
+        </details>
+
+        <form id="group-form" class="post-form" hidden style="margin-top:1rem">
+          <input type="text" id="group-name" placeholder="Group name" required />
+          <button class="btn btn-primary" type="submit">Create group</button>
+        </form>
+      </aside>
+
+      <section class="card" id="chat-panel">
+        <div id="chat-title"><h2>Select a conversation</h2></div>
+        <div class="msg-list" id="msg-list"></div>
+        <form id="chat-form" class="chat-input" hidden>
+          <input type="text" id="chat-body" placeholder="Type a message…" autocomplete="off" />
+          <button class="btn btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/chats.js"></script>
+</body>
+</html>

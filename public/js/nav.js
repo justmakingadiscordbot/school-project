@@ -1,22 +1,30 @@
-// nav.js — injects the shared navbar into every app page and handles logout.
+// nav.js — injects the shared navbar (with phone hamburger menu), guards login, handles logout.
 (() => {
   const host = document.getElementById('navbar');
   if (!host) return;
 
   const user = API.user();
+  if (!user) location.href = 'login.html'; // guard: kick out visitors without a session
+
   const isStaff = user?.role === 'admin' || user?.role === 'teacher';
 
   const links = [
     ['dashboard.html', 'Dashboard'],
     ['courses.html', 'Courses'],
-    ['grades.html', 'My Grades'],
-    ['announcements.html', 'Announcements'],
+    ['lessons.html', 'Lessons'],
+    ['quizzes.html', 'Quizzes'],
+    ['wallet.html', 'Wallet 🔵'],
+    ['market.html', 'Market'],
+    ['chats.html', 'Chats'],
+    ['announcements.html', 'News'],
   ];
   if (isStaff) links.push(['students.html', 'Students']);
+  if (user?.role === 'admin') links.push(['admin.html', 'Admin 🛠']);
 
   host.innerHTML = `
     <nav class="nav">
       <a class="brand" href="dashboard.html"><img src="assets/logo.svg" alt="" /> School Portal</a>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
       <div class="nav-links">
         ${links.map(([href, label]) => `<a href="${href}" ${location.pathname.endsWith(href) ? 'class="active"' : ''}>${label}</a>`).join('')}
         <span class="nav-user">${user?.name} <small>(${user?.role})</small></span>
@@ -24,11 +32,13 @@
       </div>
     </nav>`;
 
+  // Hamburger for phones
+  host.querySelector('#nav-toggle').addEventListener('click', () => {
+    host.querySelector('.nav-links').classList.toggle('open');
+  });
+
   host.querySelector('#logout-btn').addEventListener('click', () => {
     API.clearSession();
     location.href = 'login.html';
   });
-
-  // Guard: kick out visitors without a session
-  if (!user) location.href = 'login.html';
 })();

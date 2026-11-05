@@ -18,11 +18,20 @@ router.delete('/:id', authRequired, requireRole('admin', 'teacher'), (req, res) 
   res.json(service.remove(req.params.id));
 });
 
+// grades.routes — students see their own grades; TEACHERS see class averages only
+// (anti-bias privacy rule: no individual student grades for teachers).
 router.get('/student/:studentId', authRequired, (req, res) => {
+  if (req.user.role === 'teacher') {
+    throw new ApiError(403, 'Privacy rule: teachers see class averages only, not individual grades');
+  }
   if (req.user.role === 'student' && req.user.id !== Number(req.params.studentId)) {
     throw new ApiError(403, 'You can only view your own grades');
   }
   res.json(service.listForStudent(req.params.studentId));
+});
+
+router.get('/class-average/:courseId', authRequired, requireRole('teacher', 'admin'), (req, res) => {
+  res.json(service.classAverage(req.params.courseId));
 });
 
 module.exports = router;

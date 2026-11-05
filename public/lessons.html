@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Lessons — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Lessons</h1>
+      <p>Published video & written lessons. Tap a card to open it.</p>
+    </header>
+
+    <form id="publish-form" class="card" hidden>
+      <h2>Publish a lesson</h2>
+      <select id="pub-course" required></select>
+      <select id="pub-type">
+        <option value="written">Written</option>
+        <option value="video">Video</option>
+      </select>
+      <input type="text" id="pub-title" placeholder="Lesson title" required />
+      <textarea id="pub-content" rows="5" placeholder="Written lesson text — the AI summary is generated from this — or the video URL" required></textarea>
+      <textarea id="pub-notes" rows="2" placeholder="Uploaded notes / extra material (optional)"></textarea>
+      <button class="btn btn-primary" type="submit">Publish lesson</button>
+    </form>
+
+    <section id="lesson-view" class="card" hidden></section>
+    <section id="lesson-list"></section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/lessons.js"></script>
+</body>
+</html>
