@@ -1,33 +1,39 @@
-// market.js — browse, buy, live balance; admins manage inventory.
+﻿// market.js — browse, buy, live balance; admins manage inventory.
 (async () => {
   const me = API.requireLogin();
 
   async function load() {
     const [items, wallet] = await Promise.all([API.get('/market'), API.get('/points/wallet')]);
-    document.getElementById('balance').textContent = wallet.balance;
+    API.countUp(document.getElementById('balance'), wallet.balance);
     const grid = document.getElementById('market-grid');
-    grid.innerHTML = items.map((i) => `<div class="item-card">
+    grid.innerHTML =
+      items
+        .map(
+          (i, idx) => `<div class="item-card reveal" style="--d:${(idx * 0.06).toFixed(2)}s">
         <span class="item-cat">${i.category} ${i.stock !== -1 ? `· stock ${i.stock}` : '· ∞'}</span>
         <strong>${i.name}</strong>
         <span class="muted">${i.description || ''}</span>
         <span class="item-cost">${i.cost_points} pts</span>
         <button class="btn btn-primary" data-id="${i.id}">Buy</button>
-      </div>`)
-      .join('') || '<p class="muted">The market is empty.</p>';
+      </div>`
+        )
+        .join('') || '<p class="muted">The market is empty.</p>';
 
     grid.querySelectorAll('button[data-id]').forEach((btn) =>
       btn.addEventListener('click', async () => {
         try {
           const r = await API.post('/market/buy', { item_id: Number(btn.dataset.id) });
           if (r.convertedToSalary !== undefined) {
-            alert(`Converted ${r.convertedToSalary} points to salary. New balance: ${r.balance}`);
+            API.toast(`Converted ${r.convertedToSalary} points to salary. New balance: ${r.balance}`, 'gold');
+          } else if (r.instantlyDelivered) {
+            API.toast(`Delivered instantly: ${r.purchased}. Balance: ${r.balance}`, 'ok');
           } else {
-            alert(r.instantlyDelivered
-              ? `Delivered instantly: ${r.purchased}. Balance: ${r.balance}`
-              : `Ordered: ${r.purchased} — pick up after admin fulfillment. Balance: ${r.balance}`);
+            API.toast(`Ordered: ${r.purchased} — pick up after admin fulfillment. Balance: ${r.balance}`, 'ok');
           }
           await load();
-        } catch (err) { alert(err.message); }
+        } catch (err) {
+          API.toast(err.message, 'err');
+        }
       })
     );
   }
@@ -45,10 +51,12 @@
           stock: document.getElementById('item-stock').value === '' ? -1 : Number(document.getElementById('item-stock').value),
           description: document.getElementById('item-desc').value,
         });
-        alert('Item added!');
+        API.toast('Item added!', 'ok');
         e.target.reset();
         await load();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
     });
   }
 

@@ -1,4 +1,4 @@
-// nav.js — injects the shared navbar (with phone hamburger menu), guards login, handles logout.
+// nav.js — shared navbar (glass pill style, phone hamburger), login guard, logout.
 (() => {
   const host = document.getElementById('navbar');
   if (!host) return;
@@ -6,28 +6,31 @@
   const user = API.user();
   if (!user) location.href = 'login.html'; // guard: kick out visitors without a session
 
-  const isStaff = user?.role === 'admin' || user?.role === 'teacher';
-
   const links = [
-    ['dashboard.html', 'Dashboard'],
-    ['courses.html', 'Courses'],
-    ['lessons.html', 'Lessons'],
-    ['quizzes.html', 'Quizzes'],
-    ['wallet.html', 'Wallet 🔵'],
-    ['market.html', 'Market'],
-    ['chats.html', 'Chats'],
-    ['announcements.html', 'News'],
+    ['dashboard.html', '🏠', 'Dashboard'],
+    ['courses.html', '📚', 'Courses'],
+    ['lessons.html', '🎬', 'Lessons'],
+    ['quizzes.html', '🎯', 'Quizzes'],
+    ['wallet.html', '🔵', 'Wallet'],
+    ['market.html', '🛍', 'Market'],
+    ['chats.html', '💬', 'Chats'],
+    ['announcements.html', '📢', 'News'],
   ];
-  if (isStaff) links.push(['students.html', 'Students']);
-  if (user?.role === 'admin') links.push(['admin.html', 'Admin 🛠']);
+  if (['admin', 'teacher'].includes(user?.role)) links.push(['students.html', '👥', 'Students']);
+  if (user?.role === 'admin') links.push(['admin.html', '🛠', 'Admin']);
 
   host.innerHTML = `
     <nav class="nav">
-      <a class="brand" href="dashboard.html"><img src="assets/logo.svg" alt="" /> School Portal</a>
+      <a class="brand" href="dashboard.html"><img src="assets/logo.svg" alt="" /> School<span class="grad-text">Portal</span></a>
       <button class="nav-toggle" id="nav-toggle" aria-label="Menu">☰</button>
       <div class="nav-links">
-        ${links.map(([href, label]) => `<a href="${href}" ${location.pathname.endsWith(href) ? 'class="active"' : ''}>${label}</a>`).join('')}
-        <span class="nav-user">${user?.name} <small>(${user?.role})</small></span>
+        ${links
+          .map(
+            ([href, icon, label]) =>
+              `<a href="${href}" ${location.pathname.endsWith(href) ? 'class="active"' : ''}>${icon} ${label}</a>`
+          )
+          .join('')}
+        <span class="nav-user">👤 ${user?.name} · ${user?.role}</span>
         <button class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
       </div>
     </nav>`;
@@ -39,6 +42,7 @@
 
   host.querySelector('#logout-btn').addEventListener('click', () => {
     API.clearSession();
-    location.href = 'login.html';
+    API.toast('Logged out — see you soon!', 'ok');
+    setTimeout(() => (location.href = 'login.html'), 350);
   });
 })();

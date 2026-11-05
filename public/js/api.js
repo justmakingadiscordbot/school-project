@@ -55,5 +55,77 @@ const API = (() => {
   const patch = (p, body) => request(p, { method: 'PATCH', body });
   const del = (p) => request(p, { method: 'DELETE' });
 
-  return { get, post, patch, del, user, token, saveSession, clearSession, requireLogin };
+  return { get, post, patch, del, user, token, saveSession, clearSession, requireLogin, ...UI() };
 })();
+
+/* =====================================================================
+   UI kit — toasts, animated counters, reveal-on-scroll, button ripples.
+   Loaded with api.js so every page gets it automatically.
+   ===================================================================== */
+function UI() {
+  // ---- Toasts (autoshow container) ----
+  const ICONS = { ok: '✔', err: '✖', gold: '★', info: 'ℹ' };
+  function ensureRoot() {
+    let root = document.getElementById('toast-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'toast-root';
+      document.body.appendChild(root);
+    }
+    return root;
+  }
+
+  function toast(message, kind = 'info') {
+    if (!document.body) return setTimeout(() => toast(message, kind), 50);
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.innerHTML = `<i>${ICONS[kind] || ICONS.info}</i><span></span>`;
+    el.querySelector('span').textContent = message;
+    const root = ensureRoot();
+    root.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  // ---- Animated number counter for stat displays ----
+  function countUp(el, target, { suffix = '', duration = 900 } = {}) {
+    const start = performance.now();
+    const from = 0;
+    const to = Number(target);
+    if (Number.isNaN(to)) { el.textContent = target ?? '—'; return; }
+    function frame(now) {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
+      el.textContent = `${Math.round(from + (to - from) * eased)}${suffix}`;
+      if (p < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---- Staggered reveal for children (adds .reveal with incremental delays) ----
+  function reveal(selector, baseDelay = 0.05, step = 0.07) {
+    document.querySelectorAll(selector).forEach((el, i) => {
+      el.classList.add('reveal');
+      el.style.setProperty('--d', `${(baseDelay + i * step).toFixed(2)}s`);
+    });
+  }
+
+  // ---- Ripple on every .btn (event delegation, works for injected buttons) ----
+  function ripples() {
+    document.addEventListener('pointerdown', (e) => {
+      const btn = e.target.closest('.btn');
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ripple = document.createElement('span');
+      ripple.className = 'ripple';
+      ripple.style.width = ripple.style.height = `${size}px`;
+      ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+      ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 650);
+    });
+  }
+
+  ripples();
+  return { toast, countUp, reveal };
+}

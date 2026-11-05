@@ -1,40 +1,43 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b18" />
   <title>Dashboard — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Dashboard</h1>
       <p id="welcome">Live stats for the whole school.</p>
     </header>
 
     <section class="stat-grid" id="stat-grid">
-      <div class="stat-card"><span class="stat-num" id="stat-students">—</span><span class="stat-label">Students</span></div>
-      <div class="stat-card"><span class="stat-num" id="stat-teachers">—</span><span class="stat-label">Teachers</span></div>
-      <div class="stat-card"><span class="stat-num" id="stat-courses">—</span><span class="stat-label">Courses</span></div>
-      <div class="stat-card"><span class="stat-num" id="stat-avg">—</span><span class="stat-label">Avg. grade %</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-students">0</span><span class="stat-label">Students</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-teachers">0</span><span class="stat-label">Teachers</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-courses">0</span><span class="stat-label">Courses</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-avg">0%</span><span class="stat-label">Avg. grade</span></div>
     </section>
 
     <section class="card">
       <h2>Quick links</h2>
       <div class="quick-links">
-        <a class="btn btn-ghost" href="courses.html">Browse courses</a>
-        <a class="btn btn-ghost" href="lessons.html">Lessons</a>
-        <a class="btn btn-ghost" href="quizzes.html">Quizzes</a>
-        <a class="btn btn-ghost" href="wallet.html">Wallet</a>
-        <a class="btn btn-ghost" href="market.html">Marketplace</a>
-        <a class="btn btn-ghost" href="chats.html">Chats</a>
-        <a class="btn btn-ghost" href="announcements.html">Announcements</a>
-        <a class="btn btn-ghost" href="students.html">Students <small>(staff)</small></a>
-        <a class="btn btn-ghost" href="admin.html">Admin</a>
+        <a class="btn btn-ghost" href="courses.html">📚 Courses</a>
+        <a class="btn btn-ghost" href="lessons.html">🎬 Lessons</a>
+        <a class="btn btn-ghost" href="quizzes.html">🎯 Quizzes</a>
+        <a class="btn btn-ghost" href="wallet.html">🔵 Wallet</a>
+        <a class="btn btn-ghost" href="market.html">🛍 Market</a>
+        <a class="btn btn-ghost" href="chats.html">💬 Chats</a>
+        <a class="btn btn-ghost" href="announcements.html">📢 News</a>
+        <a class="btn btn-ghost" href="students.html">👥 Students</a>
       </div>
     </section>
   </main>

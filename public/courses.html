@@ -1,22 +1,26 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b18" />
   <title>Courses — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Course Catalog</h1>
       <p>All courses with teacher, credits, and enrollment count.</p>
     </header>
 
-    <table class="data-table" id="courses-table">
+    <table class="data-table reveal" id="courses-table" style="--d:.15s">
       <thead>
         <tr><th>Code</th><th>Title</th><th>Credits</th><th>Teacher</th><th>Enrolled</th></tr>
       </thead>

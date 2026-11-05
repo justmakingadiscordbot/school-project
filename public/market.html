@@ -1,27 +1,32 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#070b18" />
   <title>Marketplace — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Marketplace</h1>
-      <p>Spend your points — balance is shown live on every purchase.</p>
+      <p>Spend your points — the balance updates live on every purchase.</p>
     </header>
 
     <section class="stat-grid">
-      <div class="stat-card accent-card"><span class="stat-num" id="balance">—</span><span class="stat-label">Points</span></div>
+      <div class="stat-card accent-card reveal">
+        <span class="stat-num" id="balance">0</span><span class="stat-label">Points</span>
+      </div>
     </section>
 
-    <form id="item-form" class="card" hidden>
+    <form id="item-form" class="card post-form reveal" hidden style="--d:.1s">
       <h2>Add inventory item (admin)</h2>
       <input type="text" id="item-name" placeholder="Item name" required />
       <select id="item-category">

@@ -1,38 +1,41 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#070b18" />
   <title>Admin — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Admin</h1>
-      <p>Platform health: gift review, order fulfillment, users & inventory.</p>
+      <p>Platform health: gift review, order fulfillment, users and inventory.</p>
     </header>
 
-    <section class="card">
+    <section class="card reveal">
       <h2>🎁 Gift requests (anti-bribery review)</h2>
       <div id="gift-queue"><p class="muted">Nothing pending.</p></div>
     </section>
 
-    <section class="card">
+    <section class="card reveal" style="--d:.08s">
       <h2>📦 Orders to fulfill</h2>
       <div id="order-queue"><p class="muted">Nothing pending.</p></div>
     </section>
 
-    <section class="card">
+    <section class="card reveal" style="--d:.16s">
       <h2>👥 Users</h2>
       <div id="user-list"></div>
     </section>
 
-    <section class="card">
+    <section class="card reveal" style="--d:.24s">
       <h2>🔵 Point adjustment</h2>
       <form id="adjust-form" class="post-form">
         <input type="number" id="adj-user" placeholder="User ID" required />

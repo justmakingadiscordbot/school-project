@@ -1,23 +1,26 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#070b18" />
   <title>Quizzes — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Quizzes</h1>
       <p>Strict answer-key grading — instant, objective results.</p>
     </header>
 
-    <form id="quiz-form" class="card" hidden>
+    <form id="quiz-form" class="card post-form reveal" hidden>
       <h2>Create a quiz</h2>
       <select id="qz-course" required></select>
       <input type="text" id="qz-title" placeholder="Quiz title" required />

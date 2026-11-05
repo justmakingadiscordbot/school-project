@@ -1,4 +1,4 @@
-// lessons.js — Lesson list, detail view, publishing, follows.
+﻿// lessons.js — list, detail view, publishing, toast flow.
 (async () => {
   const me = API.requireLogin();
   const list = document.getElementById('lesson-list');
@@ -14,13 +14,15 @@
       return;
     }
     list.innerHTML = lessons
-      .map((l) => `<article class="card ann-card" data-id="${l.id}" style="cursor:pointer">
+      .map(
+        (l, i) => `<article class="card ann-card reveal" data-id="${l.id}" style="cursor:pointer;--d:${(i * 0.07).toFixed(2)}s">
         <h3>${l.type === 'video' ? '🎬' : '📄'} ${l.title}</h3>
         <p class="muted">${l.course_code} · ${l.course_title} · ${l.teacher_name}</p>
-      </article>`)
+      </article>`
+      )
       .join('');
     list.querySelectorAll('[data-id]').forEach((el) =>
-      el.addEventListener('click', () => openLesson(el.dataset.id).catch(console.error))
+      el.addEventListener('click', () => openLesson(el.dataset.id).catch((e) => API.toast(e.message, 'err')))
     );
   }
 
@@ -38,13 +40,11 @@
       ${media}
       ${l.notes ? `<p class="muted">Notes: ${l.notes}</p>` : ''}
       ${l.summary ? `<div class="review-card"><strong>🤖 AI summary</strong><p>${l.summary}</p></div>` : ''}
-      ${isTeacher && l.course_id ? `<p><a class="btn btn-ghost btn-sm" href="quizzes.html">Add quiz for ${l.course_code} →</a></p>` : ''}
-    `;
+      ${isTeacher ? `<p><a class="btn btn-ghost btn-sm" href="quizzes.html">Add quiz for ${l.course_code} →</a></p>` : ''}`;
     document.getElementById('back-btn').onclick = () => { view.hidden = true; };
     view.scrollIntoView({ behavior: 'smooth' });
   }
 
-  // Publish form for teachers/admin
   if (isTeacher) {
     pub.hidden = false;
     const courses = await API.get('/courses');
@@ -61,10 +61,13 @@
           content: document.getElementById('pub-content').value,
           notes: document.getElementById('pub-notes').value,
         });
-        alert(`Published! AI summary:\n\n${created.summary || '—'}`);
+        API.toast('Lesson published!', 'gold');
+        if (created.summary) API.toast(`AI summary: ${created.summary}`, 'info');
         pub.reset();
         await loadList();
-      } catch (err) { alert(err.message); }
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
     });
   }
 

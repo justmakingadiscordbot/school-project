@@ -1,12 +1,15 @@
-// auth.js — handles the login & register forms.
+﻿// auth.js — handles the login & register forms with inline error feedback.
 const showError = (msg) => {
   const el = document.getElementById('error');
   el.textContent = msg;
   el.hidden = false;
+  // Re-trigger the shake animation
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
 };
 
-function redirectFor(user) {
-  // Everyone lands on the dashboard after auth
+function redirectFor() {
   location.href = 'dashboard.html';
 }
 
@@ -20,6 +23,7 @@ if (loginForm) {
         password: document.getElementById('password').value,
       });
       API.saveSession(data);
+      API.toast(`Welcome back, ${data.user.name}!`, 'gold');
       redirectFor(data.user);
     } catch (err) {
       showError(err.message);
@@ -38,6 +42,7 @@ if (registerForm) {
         password: document.getElementById('password').value,
       });
       API.saveSession(data);
+      API.toast(`Account created — welcome, ${data.user.name}!`, 'gold');
       redirectFor(data.user);
     } catch (err) {
       showError(err.message);

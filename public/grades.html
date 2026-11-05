@@ -1,28 +1,32 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b18" />
   <title>My Grades — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>My Grades</h1>
       <p>Your scores and running average, per term.</p>
     </header>
 
     <section class="stat-grid">
-      <div class="stat-card accent-card">
-        <span class="stat-num" id="avg">—</span><span class="stat-label">Average %</span>
+      <div class="stat-card accent-card reveal">
+        <span class="stat-num" id="avg">0%</span><span class="stat-label">Average</span>
       </div>
     </section>
 
-    <table class="data-table" id="grades-table">
+    <table class="data-table reveal" id="grades-table" style="--d:.15s">
       <thead><tr><th>Course</th><th>Title</th><th>Score</th><th>Out of</th><th>Term</th></tr></thead>
       <tbody></tbody>
     </table>

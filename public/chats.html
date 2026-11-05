@@ -1,41 +1,43 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#070b18" />
   <title>Chats — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
   <link rel="stylesheet" href="css/app.css" />
 </head>
 <body>
+  <div class="aurora"><span></span><span></span><span></span></div>
   <nav id="navbar"></nav>
 
   <main class="container page">
-    <header class="page-head">
+    <header class="page-head reveal">
       <h1>Chats</h1>
       <p>Group chats and direct messages.</p>
     </header>
 
     <section class="chat-layout">
-      <aside class="card" id="conv-side">
+      <aside class="card reveal">
         <h2>Conversations</h2>
         <div id="group-list"></div>
-        <button type="button" class="btn btn-ghost" id="new-group-btn">+ New group</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="new-group-btn">+ New group</button>
         <h2 style="margin-top:1rem">Direct messages</h2>
         <div id="dm-list"><p class="muted">Start a DM from Contacts below.</p></div>
-        <details>
-          <summary class="btn btn-ghost" style="list-style:none;margin-top:.7rem">Contacts</summary>
-          <div id="contact-list" style="margin-top:.6rem"></div>
+        <details style="margin-top:.5rem">
+          <summary class="btn btn-ghost btn-sm">Contacts</summary>
+          <div id="contact-list" style="margin-top:.5rem"></div>
         </details>
-
         <form id="group-form" class="post-form" hidden style="margin-top:1rem">
           <input type="text" id="group-name" placeholder="Group name" required />
           <button class="btn btn-primary" type="submit">Create group</button>
         </form>
       </aside>
 
-      <section class="card" id="chat-panel">
+      <section class="card reveal" id="chat-panel" style="--d:.1s">
         <div id="chat-title"><h2>Select a conversation</h2></div>
         <div class="msg-list" id="msg-list"></div>
         <form id="chat-form" class="chat-input" hidden>
