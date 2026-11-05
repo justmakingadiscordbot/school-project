@@ -54,7 +54,26 @@ the app. The system back button navigates inside the portal normally.
 
 Notes:
 
+Notes:
+
 - The portal is only reachable while the PC is running `npm start` and the
   phone is on the same network. A different Wi-Fi or mobile data on the phone
   will show an error — return to the home network or change the address in
   the blue bar.
+
+## Going public (HTTPS on the internet, any device)
+
+Friends not on the same Wi-Fi? Double-click `host.bat` in the repo root. It
+keeps the server running and gives a public `https://…trycloudflare.com`
+address with a valid certificate. Anyone on the internet can open that
+address, and the app works at that address too (type it in the blue bar,
+mobile data included) — as long as the PC stays on and the window stays open.
+
+The manual equivalent, with `npm start` already running:
+
+```
+%LOCALAPPDATA%\school-portal\cloudflared.exe tunnel --url http://localhost:3000
+```
+
+The address changes every time the tunnel restarts. A permanent name needs a
+free Cloudflare account and a one-time `cloudflared login` — ask when needed.
