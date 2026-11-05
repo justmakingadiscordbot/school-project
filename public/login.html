@@ -14,27 +14,16 @@
   <div class="aurora"><span></span><span></span><span></span></div>
 
   <main class="auth-card">
-    <aside class="auth-side">
-      <span class="stamp stamp-lg">SP</span>
-      <span class="side-kicker">School Portal · 2026</span>
-      <h1>Welcome <span class="grad-text">back</span></h1>
-      <ul class="side-list">
-        <li>Every exam marked strictly, instantly</li>
-        <li>Points for full marks, spendable in the market</li>
-        <li>Rooms for every class, no public feed</li>
-      </ul>
-      <span class="side-foot">Student-built · Node · SQLite</span>
-    </aside>
-    <section class="auth-main">
-      <form id="login-form">
-        <label>Email <input type="email" id="email" required autocomplete="email" /></label>
-        <label>Password <input type="password" id="password" required autocomplete="current-password" /></label>
-        <p id="error" class="form-error" hidden></p>
-        <button class="btn btn-primary btn-block" type="submit">Log in</button>
-      </form>
-      <p class="auth-alt">No account? <a href="register.html">Create one</a></p>
-      <p class="auth-hint">Demo: <code>admin@school.edu / admin123</code><br /><code>harperr@school.edu / teacher123</code> (teacher)<br /><code>alex@student.edu / student123</code></p>
-    </section>
+    <img src="assets/logo.svg" alt="" class="auth-logo" />
+    <h1>Welcome <span class="grad-text">back</span></h1>
+    <form id="login-form">
+      <label>Email <input type="email" id="email" required autocomplete="email" /></label>
+      <label>Password <input type="password" id="password" required autocomplete="current-password" /></label>
+      <p id="error" class="form-error" hidden></p>
+      <button class="btn btn-primary btn-block" type="submit">Log in</button>
+    </form>
+    <p class="auth-alt">No account? <a href="register.html">Create one</a></p>
+    <p class="auth-hint">Demo: <code>admin@school.edu / admin123</code><br /><code>harperr@school.edu / teacher123</code> (teacher)<br /><code>alex@student.edu / student123</code></p>
   </main>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
