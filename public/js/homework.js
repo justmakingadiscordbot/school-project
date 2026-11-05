@@ -1,11 +1,10 @@
 // homework.js — the Homework & Exams center:
 //   students: see what's due, take interactive assignments, instant grading (exams go to the gradebook)
-//   teachers: build homework/exams manually or publish straight from the AI panel
+//   teachers: everything is built in the Teacher Zone — no manual typing here.
 (async () => {
   const me = API.requireLogin();
   const listView = document.getElementById('hw-list');
   const hwView = document.getElementById('hw-view');
-  const hwForm = document.getElementById('hw-form');
   const isTeacher = ['teacher', 'admin'].includes(me.role);
 
   const fmtDue = (d) => {
@@ -113,53 +112,9 @@
     hwView.scrollIntoView({ behavior: 'smooth' });
   }
 
-  // Teacher build form (homework/exam)
   if (isTeacher) {
-    hwForm.hidden = false;
-    const courses = await API.get('/courses');
-    document.getElementById('hw-course').innerHTML = courses
-      .map((c) => `<option value="${c.id}">${c.code} — ${c.title}</option>`)
-      .join('');
-
-    const wrap = document.getElementById('hw-questions');
-    let qi = 0;
-    const addQ = () => {
-      wrap.insertAdjacentHTML('beforeend', `<div class="card q-card">
-        <input type="text" class="q-prompt" placeholder="Question ${qi + 1}" required />
-        <input type="text" class="q-answer" placeholder="Strict answer key (| = accepted alternatives)" required />
-        <input type="number" class="q-points" min="1" placeholder="Points" /></div>`);
-      qi++;
-    };
-    addQ(); addQ();
-    document.getElementById('hw-add-question').onclick = addQ;
-
-    // Default due date = a week out
-    const due = document.getElementById('hw-due');
-    due.value = new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-
-    hwForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const questions = [...wrap.querySelectorAll('.q-card')].map((c) => ({
-        prompt: c.querySelector('.q-prompt').value,
-        answer: c.querySelector('.q-answer').value,
-        points: Number(c.querySelector('.q-points').value) || 1,
-      }));
-      try {
-        await API.post('/quizzes', {
-          course_id: Number(document.getElementById('hw-course').value),
-          title: document.getElementById('hw-title').value,
-          kind: document.getElementById('hw-kind').value,
-          due_at: due.value ? new Date(due.value).toISOString() : null,
-          reward_points: Number(document.getElementById('hw-reward').value) || 2,
-          questions,
-        });
-        API.toast(`${document.getElementById('hw-kind').value === 'exam' ? 'Exam' : 'Homework'} published!`, 'gold');
-        hwForm.reset();
-        await loadList();
-      } catch (err) {
-        API.toast(err.message, 'err');
-      }
-    });
+    const sub = document.querySelector('.page-head p');
+    if (sub) sub.textContent = 'Homework & tests are built in the Teacher Zone — upload photos, publish drafts. Manage answer keys from the cards below.';
   }
 
   try { await loadList(); } catch (err) { console.error(err); }

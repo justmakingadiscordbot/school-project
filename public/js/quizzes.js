@@ -1,9 +1,8 @@
-﻿// quizzes.js — list quizzes, take with instant strict grading, teachers create & boost.
+﻿// quizzes.js — browse quizzes, take with instant strict grading, teachers manage (boost / keys).
 (async () => {
   const me = API.requireLogin();
   const listView = document.getElementById('quiz-list');
   const quizView = document.getElementById('quiz-view');
-  const quizForm = document.getElementById('quiz-form');
   const isTeacher = ['teacher', 'admin'].includes(me.role);
 
   async function loadList() {
@@ -106,45 +105,8 @@
   }
 
   if (isTeacher) {
-    quizForm.hidden = false;
-    const courses = await API.get('/courses');
-    document.getElementById('qz-course').innerHTML = courses
-      .map((c) => `<option value="${c.id}">${c.code} — ${c.title}</option>`)
-      .join('');
-
-    const wrap = document.getElementById('qz-questions');
-    let qi = 0;
-    const addQ = () => {
-      wrap.insertAdjacentHTML('beforeend', `<div class="card q-card">
-        <input type="text" class="q-prompt" placeholder="Question ${qi + 1}" required />
-        <input type="text" class="q-answer" placeholder="Strict answer key (use | for accepted alternatives)" required />
-        <input type="number" class="q-points" min="1" placeholder="Points" /></div>`);
-      qi++;
-    };
-    addQ(); addQ();
-    document.getElementById('add-question').onclick = addQ;
-
-    quizForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const questions = [...wrap.querySelectorAll('.q-card')].map((c) => ({
-        prompt: c.querySelector('.q-prompt').value,
-        answer: c.querySelector('.q-answer').value,
-        points: Number(c.querySelector('.q-points').value) || 1,
-      }));
-      try {
-        await API.post('/quizzes', {
-          course_id: Number(document.getElementById('qz-course').value),
-          title: document.getElementById('qz-title').value,
-          reward_points: Number(document.getElementById('qz-reward').value) || 2,
-          questions,
-        });
-        API.toast('Quiz published!', 'ok');
-        quizForm.reset();
-        await loadList();
-      } catch (err) {
-        API.toast(err.message, 'err');
-      }
-    });
+    // Material creation happens in the Teacher Zone (teacher.html) — no manual form here.
+    document.getElementById('qz-sub').textContent = 'Strict answer-key grading — instant, objective results. Build material in the Teacher Zone.';
   }
 
   try { await loadList(); } catch (err) { console.error(err); }

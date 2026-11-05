@@ -17,18 +17,8 @@
   <main class="container page">
     <header class="page-head reveal">
       <h1>Quizzes</h1>
-      <p>Strict answer-key grading — instant, objective results.</p>
+      <p id="qz-sub">Browse quizzes. Teachers build their material in the Teacher Zone.</p>
     </header>
-
-    <form id="quiz-form" class="card post-form reveal" hidden>
-      <h2>Create a quiz</h2>
-      <select id="qz-course" required></select>
-      <input type="text" id="qz-title" placeholder="Quiz title" required />
-      <input type="number" id="qz-reward" min="2" placeholder="Student reward for full marks (default 2)" />
-      <div id="qz-questions"></div>
-      <button type="button" class="btn btn-ghost" id="add-question">+ Add question</button>
-      <button class="btn btn-primary" type="submit">Publish quiz</button>
-    </form>
 
     <section id="quiz-view" class="card" hidden></section>
     <section id="quiz-list"></section>

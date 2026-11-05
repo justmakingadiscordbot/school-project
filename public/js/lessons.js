@@ -1,6 +1,5 @@
-﻿// lessons.js — lesson list/detail + the Gemini pipeline:
-//   teacher: upload curriculum photos → AI analyze → review questions → publish quiz → PDF explainer
-//   student: open lesson → chat with the AI tutor (uses lesson + teacher notes as context)
+﻿// lessons.js — lesson list/detail + the per-lesson study assistant for students.
+// Teachers do their material work in the Teacher Zone (teacher.html).
 (async () => {
   const me = API.requireLogin();
   const list = document.getElementById('lesson-list');
@@ -45,25 +44,12 @@
       ${media}
       ${l.notes ? `<p class="muted">Notes: ${l.notes}</p>` : ''}
       ${l.summary ? `<div class="review-card"><strong>📘 Summary</strong><p>${l.summary}</p></div>` : ''}
-      ${isTeacher ? aiTeacherPanel(l) : aiTutorPanel()}`;
+      ${!isTeacher ? aiTutorPanel() : ''}`;
     document.getElementById('back-btn').onclick = () => { view.hidden = true; };
     view.scrollIntoView({ behavior: 'smooth' });
 
-    if (isTeacher) wireTeacherPanel(l);
-    else wireTutor(id);
+    if (!isTeacher) wireTutor(id);
   }
-
-  const aiTeacherPanel = (l) => `
-    <section class="card" style="margin-top:1rem">
-      <h2>📚 Material tools</h2>
-      <p class="muted">Take photos of your teaching material — it reads them, drafts questions for you to review, and can write a full PDF explainer.</p>
-      <label class="btn btn-ghost" style="display:inline-flex;margin:.4rem 0">📷 Choose photos
-        <input id="ai-images" type="file" accept="image/*" multiple hidden />
-      </label>
-      <span class="muted" id="ai-count">0 selected</span>
-      <button class="btn btn-primary" id="ai-analyze">📷 Analyze photos</button>
-      <div id="ai-result"></div>
-    </section>`;
 
   const aiTutorPanel = () => `
     <section class="card" style="margin-top:1rem">
@@ -76,123 +62,7 @@
       </div>
     </section>`;
 
-  // ---------------- Teacher AI panel ----------------
-  function wireTeacherPanel(lesson) {
-    let files = [];
-    const input = document.getElementById('ai-images');
-    const count = document.getElementById('ai-count');
-    input?.addEventListener('change', () => {
-      files = [...input.files];
-      count.textContent = `${files.length} selected`;
-    });
-
-    document.getElementById('ai-analyze')?.addEventListener('click', async () => {
-      if (!files.length) return API.toast('Pick curriculum photos first', 'err');
-      const btn = document.getElementById('ai-analyze');
-      btn.disabled = true;
-      API.toast('Reading your photos…', 'info');
-      try {
-        const images = await Promise.all(files.map(fileToDataUrl));
-        const r = await API.post(`/ai/lessons/${lesson.id}/analyze`, { images });
-        renderMaterial(lesson, r.materialId);
-        API.toast('Analysis complete — review the proposed questions below!', 'ok');
-      } catch (err) {
-        API.toast(err.message, 'err');
-      }
-      btn.disabled = false;
-    });
-  }
-
-  function fileToDataUrl(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function renderMaterial(lesson, materialId) {
-    const box = document.getElementById('ai-result');
-    box.innerHTML = '<p class="muted">Loading material…</p>';
-    const m = await API.get(`/ai/materials/${materialId}`);
-
-    box.innerHTML = `
-      <div class="review-card"><strong>📖 Summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
-      <h3 style="margin:.8rem 0 .4rem">✅ Proposed quiz questions</h3>
-      ${m.questions
-        .map(
-          (q) => `<div class="review-card">
-        <strong>${q.prompt}</strong>
-        <p class="muted">answer key: <code>${q.answer}</code> · ${q.points} pt · <span class="tag">${q.status}</span></p>
-        ${q.status === 'pending' ? `<div class="review-actions"><button class="btn btn-primary btn-sm" data-approve="${q.id}">✅ Approve</button></div>` : ''}
-        ${q.status === 'published' ? '<p class="muted">published 🎉</p>' : ''}
-      </div>`
-        )
-        .join('')}
-      <div class="review-actions" style="margin-top:.8rem">
-        <input type="text" id="pub-quiz-title" placeholder="Title (e.g. ${lesson.title} Check)" value="${lesson.title} Check" style="flex:1;min-width:12rem" />
-        <select id="pub-quiz-kind" style="max-width:11rem">
-          <option value="quiz">Quiz</option>
-          <option value="homework">Homework (due date)</option>
-          <option value="exam">Exam (graded, 80% pass)</option>
-        </select>
-        <input type="datetime-local" id="pub-quiz-due" style="max-width:13rem; display:none" />
-        <button class="btn btn-primary" id="pub-quiz-btn">📤 Publish</button>
-      </div>
-      <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost" id="pdf-btn">📄 Generate PDF explainer</button>
-        ${m.docs.map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">⬇ Download PDF</a>`).join('')}
-      </div>`;
-
-    box.querySelectorAll('[data-approve]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        try {
-          await API.post(`/ai/questions/${btn.dataset.approve}/approve`);
-          API.toast('Question approved', 'ok');
-          await renderMaterial(lesson, materialId);
-        } catch (err) { API.toast(err.message, 'err'); }
-      })
-    );
-
-    const kindSel = document.getElementById('pub-quiz-kind');
-    const dueInput = document.getElementById('pub-quiz-due');
-    const syncDue = () => { dueInput.style.display = kindSel.value === 'quiz' ? 'none' : 'inline-flex'; };
-    kindSel.addEventListener('change', syncDue);
-    dueInput.value = new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-
-    document.getElementById('pub-quiz-btn')?.addEventListener('click', async () => {
-      try {
-        const title = document.getElementById('pub-quiz-title').value || `${lesson.title} Check`;
-        const kind = kindSel.value;
-        const r = await API.post(`/ai/materials/${materialId}/publish`, {
-          title,
-          kind,
-          due_at: kind === 'quiz' ? null : new Date(dueInput.value).toISOString(),
-          reward_points: 2,
-        });
-        API.toast(`${kind === 'quiz' ? 'Quiz' : kind === 'exam' ? 'Exam' : 'Homework'} published — ${r.published} questions! 🎉`, 'gold');
-        await renderMaterial(lesson, materialId);
-      } catch (err) { API.toast(err.message, 'err'); }
-    });
-
-    document.getElementById('pdf-btn')?.addEventListener('click', async () => {
-      const btn = document.getElementById('pdf-btn');
-      btn.disabled = true;
-      API.toast('Writing the explainer PDF…', 'info');
-      try {
-        const r = await API.post(`/ai/materials/${materialId}/pdf`);
-        API.toast('PDF ready!', 'gold');
-        window.open(r.download, '_blank');
-        await renderMaterial(lesson, materialId);
-      } catch (err) {
-        API.toast(err.message, 'err');
-      }
-      btn.disabled = false;
-    });
-  }
-
-  // ---------------- Student tutor chat ----------------
+  // ---------------- Student assistant chat ----------------
   function wireTutor(lessonId) {
     const listBox = document.getElementById('tutor-list');
     const render = (msgs) => {
@@ -237,7 +107,7 @@
     pub.addEventListener('submit', async (e) => {
       e.preventDefault();
       try {
-        const created = await API.post('/lessons', {
+        await API.post('/lessons', {
           course_id: Number(document.getElementById('pub-course').value),
           type: document.getElementById('pub-type').value,
           title: document.getElementById('pub-title').value,

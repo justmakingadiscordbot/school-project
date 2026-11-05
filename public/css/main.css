@@ -272,6 +272,13 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .item-card .item-cost { font-weight: 700; color: var(--amber); font-size: 1.05rem; }
 .item-card .btn { margin-top: auto; }
 
+/* ---------- Teacher Zone publish grid ---------- */
+.tz-publish-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.8rem; margin-top: 0.6rem; }
+.q-row { display: flex; gap: 0.7rem; align-items: flex-start; justify-content: space-between; }
+.q-row .q-prompt { font-weight: 600; font-size: 0.95rem; }
+.q-row .q-key { color: var(--muted); font-size: 0.84rem; margin-top: 0.2rem; }
+.q-row select { width: auto; min-width: 9.2rem; }
+
 /* ---------- Badges / results ---------- */
 .result-ok { color: var(--ok); font-weight: 700; }
 .result-bad { color: var(--bad); font-weight: 700; }

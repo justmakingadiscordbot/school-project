@@ -17,7 +17,10 @@
     ['chats.html', '💬', 'Chats'],
     ['announcements.html', '📢', 'News'],
   ];
-  if (['admin', 'teacher'].includes(user?.role)) links.push(['students.html', '👥', 'Students']);
+  if (['admin', 'teacher'].includes(user?.role)) {
+    links.splice(3, 0, ['teacher.html', '📤', 'Teacher Zone']); // right after Lessons
+    links.push(['students.html', '👥', 'Students']);
+  }
   if (user?.role === 'admin') links.push(['admin.html', '🛠', 'Admin']);
 
   const initials = (user?.name || '?')

@@ -138,30 +138,42 @@ function editQuestion(user, questionId, { prompt, answer, points }) {
   return { id: questionId, updated: true };
 }
 
-function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', due_at = null }) {
+function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', due_at = null, question_ids = null }) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
 
-  const approved = db
-    .prepare("SELECT prompt, answer, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
-    .all(materialId);
-  if (!approved.length) {
-    throw new ApiError(400, 'Approve at least one proposed question first (review → approve → publish)');
+  // Teacher picks exactly which questions go into this homework/test (slot picker in the UI)
+  let chosen;
+  if (Array.isArray(question_ids) && question_ids.length) {
+    const ids = question_ids.map(Number).filter(Number.isInteger);
+    chosen = ids
+      .map((id) => db.prepare('SELECT id, prompt, answer, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, id))
+      .filter(Boolean);
+  } else {
+    chosen = db
+      .prepare("SELECT id, prompt, answer, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
+      .all(materialId);
   }
+  if (!chosen.length) throw new ApiError(400, 'Pick at least one question to publish');
   const lesson = getLessonWithCourse(material.lesson_id);
 
   const quiz = quizzes.create(user, {
     course_id: material.course_id,
     title,
     reward_points,
-    questions: approved,
+    questions: chosen,
     kind,
     due_at,
   });
-  db.prepare("UPDATE ai_questions SET status = 'published', quiz_id = ? WHERE material_id = ? AND status = 'approved'")
-    .run(quiz.id, materialId);
-  return { quizId: quiz.id, kind: quiz.kind, published: approved.length, quiz };
+  const marks = chosen
+    .map(() => '?')
+    .join(',');
+  db.prepare(`UPDATE ai_questions SET status = 'published', quiz_id = ? WHERE id IN (${marks})`).run(
+    quiz.id,
+    ...chosen.map((q) => q.id)
+  );
+  return { quizId: quiz.id, kind: quiz.kind, published: chosen.length, quiz };
 }
 
 // ---------- 3. PDF explainer ----------
