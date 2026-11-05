@@ -39,8 +39,13 @@ opencode
 | Role | Email | Password |
 |---|---|---|
 | Admin | admin@school.edu | admin123 |
-| Teacher | harper@school.edu | teacher123 |
+| Teacher | harperr@school.edu | teacher123 |
+| Teacher | okafor@school.edu | teacher123 |
 | Student | alex@student.edu | student123 |
+| Student | maya@student.edu | student123 |
+| Student | sam@student.edu | student123 |
+
+The Gemini AI key ships in the committed `.env` — AI features work right after cloning.
 
 ## 6. How we work together
 

@@ -15,11 +15,26 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 - Backend layering — respect it in all changes:
   - `src/routes/*` — HTTP handling only (status codes, req/res). No SQL or business logic.
   - `src/services/*` — business logic + SQL via `src/db/index.js`. Throw `ApiError` for expected failures.
-  - `src/db/` — the SQLite connection, `schema.sql`, and seed data. Keep the schema in SQL, don't create tables from JS.
+  - `src/db/` — the SQLite connection, `schema.sql`, and seed data. Keep the schema in SQL; add new columns with the idempotent `ensureColumn` migration pattern in `src/db/index.js` (see `quizzes.kind` / `quizzes.due_at`).
   - `src/middleware/*` — logger, JWT (`authRequired`, `requireRole`), central error handler.
   - `src/config` — all environment/config access, read `process.env` only there.
 - Frontend: `public/` pages + `public/js/` modules. All API calls go through `public/js/api.js` (attaches the JWT automatically).
 - New API features: add a route module in `src/routes`, mount it in `routes/index.js`, and put logic in a matching `src/services` module. Follow the existing pattern.
+
+## Feature rules (do not regress)
+
+- **Teacher Zone (`teacher.html` + `public/js/teacher.js`) is the only place teachers create material.** Do NOT re-add manual question-typing forms to the Quizzes or Homework pages — the team explicitly removed them. The backend `POST /api/quizzes` stays as an internal/API endpoint (the AI publish flow uses `quizzes.create`), but the UI must stay form-free.
+- Teacher flow: photo upload → `/api/ai/lessons/:id/analyze` → per-question slot picker (homework / test / off) → `/api/ai/materials/:id/publish` with `{ kind, due_at, question_ids }` → optional PDF `/api/ai/materials/:id/pdf`.
+- Quizzes are `kind: 'quiz' | 'homework' | 'exam'`. Homework = full-marks points, blocked after `due_at`. Exams pass at `EXAM_PASS_PERCENT` (80%, in `src/config`) and insert a row in `grades`.
+- Dashboard has no "quick links" section — it shows stats + latest lessons.
+
+## UI conventions
+
+- Design system v4 lives in `public/css/main.css` (`:root` palette: warm paper `#f7f5ef`, green accent `#1f7a48`, amber `#b45309` for points) plus `public/css/app.css` (chat + phone layers).
+- `public/js/nav.js` renders the slim top bar and a **sections rail on the right**; on phones (≤960px) it becomes a slide-in drawer with a scrim. It adds `body.has-rail`. Teacher Zone link is staff-only, right after Lessons.
+- Design language: professional, optimistic, human copy — avoid AI-slop phrasing (real labels like "📷 Analyze photos", "💬 Ask the study assistant", not "AI-powered magic").
+- Every page must work at 320px–1440px; tables collapse to cards at ≤640px and `.chat-layout` stacks at ≤960px.
+- Toasts/errors surface the backend `ApiError` message verbatim.
 
 ## Conventions
 
@@ -31,9 +46,13 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 ## Local environment
 
 - Run: `npm install`, then `npm start` → http://localhost:3000 (website + API on one server).
-- The SQLite file in `data/` is gitignored and auto-seeded on first start (`SEED_ON_START` in `.env`, copy from `.env.example`). Never commit `.env` or `data/`.
-- Demo accounts: admin@school.edu / admin123 · harper@school.edu / teacher123 (teacher) · alex@student.edu / student123.
+- **`.env` is committed** (private repo) so teammates get the Gemini key by cloning: `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash`, `GEMINI_FALLBACKS=gemini-3.1-flash-lite,gemini-3.8-flash` (auto-retry on 503/429).
+- The SQLite file in `data/` is gitignored and auto-seeded on first start (`SEED_ON_START` in `.env`). Never commit `data/`; keep `.env` in sync with `.env.example`.
+- Demo accounts: admin@school.edu / admin123 · harperr@school.edu, okafor@school.edu / teacher123 (teachers) · alex|maya|sam@student.edu / student123 (students).
 
 ## Testing changes
 
-After modifying the backend: restart the server and verify the affected endpoint (e.g. with browser or curl). Report what you tested to the user.
+- After modifying the backend: kill stale node processes first (`Get-Process node | Stop-Process -Force` — zombie servers on port 3000 mask your changes), restart, and verify the affected endpoint (browser or curl). Report what you tested.
+- Full regression: `node tests/smoke.js` from a **fresh database** (delete `data/`, restart server) — 38 checks must pass.
+- UI changes: verify layout at 1440px and 390px (no horizontal overflow, no overlapping elements).
+- PowerShell note: use the editor tools or UTF8 .NET methods for text with emoji/Unicode (Get-Content/Set-Content mangles it); send curl JSON payloads from temp files with `--data-binary "@file"`.
