@@ -1,5 +1,8 @@
-﻿// tests/smoke.js â€” manual end-to-end smoke test of the student portal economy.
-// Usage: start the server (`npm start` in another terminal), then run `node tests/smoke.js`.
+﻿// tests/smoke.js - manual end-to-end smoke test of the student portal economy.
+// Usage: start the server (`npm start` in another terminal), then run `npm run smoke`.
+// NOTE: assumes a FRESH database (delete the `data/` folder and restart the server
+// first, or set DB_RESET=true in .env once). Quiz attempts and boosts are cumulative,
+// so running twice in a row on the same data fails by design.
 const BASE = 'http://localhost:3000/api';
 
 let pass = 0;
