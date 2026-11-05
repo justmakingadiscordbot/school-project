@@ -1,35 +1,33 @@
-/* auth.css — centered letterhead sheet, blue on gold, flat print (no glow) */
+/* auth.css — login/register match the site theme: paper, ink edges, centered */
 
 .auth-body {
-  background:
-    repeating-linear-gradient(0deg, transparent 0 30px, rgba(180, 138, 28, 0.07) 30px 31px),
-    #efe5c6;
+  background: var(--bg);
 }
 
 .auth-card {
   width: min(25rem, 100%);
-  padding: 0 0 0.4rem;
+  padding: 0 0 0.5rem;
   text-align: left;
-  background: #fcf9ee;
-  border: 2px solid var(--accent);
+  background: var(--surface);
+  border: 2px solid var(--ink);
   border-radius: 2px;
-  box-shadow: 8px 8px 0 #b48a1c;
+  box-shadow: var(--shadow-lg);
   position: relative;
   animation: fadeUp 0.4s ease-out backwards;
 }
 
-/* letterhead band: stamped brand on a blue strip */
+/* print header band, matches the ink footer / top bar of the site */
 .auth-head {
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.6rem;
   padding: 0.7rem 1rem;
-  background: var(--accent-soft);
-  border-bottom: 2px solid var(--accent);
+  background: var(--ink);
+  border-bottom: 2px solid var(--ink);
 }
-.auth-head .stamp { background: var(--accent); color: #f3e3b3; }
+.auth-head .stamp { background: var(--bg); color: var(--heading); }
 .auth-mark {
   font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
-  color: var(--accent-hover);
+  color: #ece7d8;
 }
 
 .auth-card h1 {
@@ -45,7 +43,6 @@
 }
 .auth-card h1 .grad-text {
   color: var(--heading);
-  --amber-wash: rgba(180, 138, 28, 0.55);
 }
 
 .auth-card form { padding: 0 1.6rem; }
@@ -61,25 +58,18 @@
 
 .form-error {
   text-align: center;
-  border: 1.5px solid var(--bad);
-  background: var(--bad-soft);
 }
 
 .auth-alt { text-align: center; margin: 1.25rem 1rem 0; color: var(--muted); font-size: 0.88rem; }
 .auth-hint {
   margin: 1.15rem 1.1rem 1.2rem;
   text-align: center;
-  color: #6f5a10;
+  color: var(--muted);
   font-size: 0.76rem;
   line-height: 2;
-  background: #f7ecd2;
-  border: 1.5px solid #cf9f3a;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
   border-radius: 2px;
   padding: 0.6rem 0.7rem;
 }
-.auth-hint code {
-  color: #5f4a0d;
-  background: rgba(255, 255, 255, 0.6);
-  border-color: #dfc48a;
-  font-size: 0.98em;
-}
+.auth-hint code { color: var(--heading); }

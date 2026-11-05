@@ -301,6 +301,14 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .post-form { display: grid; gap: 0.72rem; }
 .post-form h2 { margin: 0; }
 
+/* ---------- auth pages ---------- */
+.auth-body {
+  background: var(--bg);
+  display: grid; place-items: center;
+  min-height: 100vh;
+  padding: 1.25rem;
+}
+
 /* ---------- wallet ledger ---------- */
 .ledger-row { display: flex; justify-content: space-between; align-items: center; gap: 0.9rem; padding: 0.62rem 0.55rem; border-bottom: 1px solid var(--border); border-radius: var(--radius); transition: background var(--speed); }
 .ledger-row:last-child { border-bottom: 0; }
