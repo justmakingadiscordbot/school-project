@@ -46,7 +46,7 @@
       </div>
       <nav class="rail-links">
         ${links
-          .map(([href, icon, label]) =>
+          .map(([href, label]) =>
             `<a href="${href}" ${activePath.endsWith(href) ? 'class="active"' : ''}>${label}</a>`)
           .join('')}
       </nav>
