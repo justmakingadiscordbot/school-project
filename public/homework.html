@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>Homework &amp; Exams — School Portal</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="aurora"><span></span><span></span><span></span></div>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head reveal">
+      <h1>Homework &amp; Exams</h1>
+      <p>Everything due from your teachers — turn in with instant AI-free grading. Exams are recorded in your grades.</p>
+    </header>
+
+    <form id="hw-form" class="card post-form reveal" hidden>
+      <h2>Create homework / exam</h2>
+      <input type="text" id="hw-title" placeholder="Title (e.g. Chapter 3 Homework)" required />
+      <select id="hw-kind">
+        <option value="homework">Homework (practice — full marks earn points)</option>
+        <option value="exam">Exam (passed at 80% — grade recorded)</option>
+      </select>
+      <label>Due date
+        <input type="datetime-local" id="hw-due" required />
+      </label>
+      <select id="hw-course" required></select>
+      <input type="number" id="hw-reward" min="1" value="2" placeholder="Reward points" />
+      <div id="hw-questions"></div>
+      <button class="btn btn-ghost" type="button" id="hw-add-question">➕ Add question</button>
+      <button class="btn btn-primary" type="submit">Publish</button>
+    </form>
+
+    <section id="hw-view" class="card" hidden></section>
+    <section id="hw-list"></section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/homework.js"></script>
+</body>
+</html>

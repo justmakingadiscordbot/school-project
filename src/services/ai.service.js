@@ -138,7 +138,7 @@ function editQuestion(user, questionId, { prompt, answer, points }) {
   return { id: questionId, updated: true };
 }
 
-function publish(user, materialId, { title, reward_points = 2 }) {
+function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', due_at = null }) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
@@ -151,10 +151,17 @@ function publish(user, materialId, { title, reward_points = 2 }) {
   }
   const lesson = getLessonWithCourse(material.lesson_id);
 
-  const quiz = quizzes.create(user, { course_id: material.course_id, title, reward_points, questions: approved });
+  const quiz = quizzes.create(user, {
+    course_id: material.course_id,
+    title,
+    reward_points,
+    questions: approved,
+    kind,
+    due_at,
+  });
   db.prepare("UPDATE ai_questions SET status = 'published', quiz_id = ? WHERE material_id = ? AND status = 'approved'")
     .run(quiz.id, materialId);
-  return { quizId: quiz.id, published: approved.length, quiz };
+  return { quizId: quiz.id, kind: quiz.kind, published: approved.length, quiz };
 }
 
 // ---------- 3. PDF explainer ----------

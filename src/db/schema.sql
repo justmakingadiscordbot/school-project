@@ -78,12 +78,15 @@ CREATE TABLE IF NOT EXISTS learning_notes (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Quizzes created by teachers with strict answer keys
+-- Quizzes, homework and exams — same strict-grading engine, three kinds
 CREATE TABLE IF NOT EXISTS quizzes (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   course_id     INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   teacher_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title         TEXT NOT NULL,
+  kind          TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'homework', 'exam')),
+  -- homework/exam deadline (ISO string); NULL = open forever
+  due_at        TEXT,
   reward_points INTEGER NOT NULL DEFAULT 2, -- base student reward for full marks
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );

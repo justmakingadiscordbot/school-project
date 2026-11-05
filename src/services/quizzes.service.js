@@ -5,7 +5,13 @@ const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 const { gradeAttempt } = require('../utils/grading');
 const points = require('./points.service');
-const { FULL_MARK_STUDENT_REWARD, TEACHER_FULLMARK_BONUS } = require('../config/economy');
+const {
+  FULL_MARK_STUDENT_REWARD,
+  TEACHER_FULLMARK_BONUS,
+  EXAM_PASS_PERCENT,
+} = require('../config/economy');
+
+const KINDS = ['quiz', 'homework', 'exam'];
 
 function assertOwnsCourse(teacher, courseId) {
   const course = db.prepare('SELECT id, teacher_id FROM courses WHERE id = ?').get(courseId);
@@ -16,8 +22,11 @@ function assertOwnsCourse(teacher, courseId) {
   return course;
 }
 
-function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_REWARD, questions }) {
+function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_REWARD, questions, kind = 'quiz', due_at = null }) {
   requireFields({ course_id, title, questions }, ['course_id', 'title', 'questions']);
+  if (!KINDS.includes(kind)) throw new ApiError(400, 'kind must be quiz, homework or exam');
+  if (due_at && Number.isNaN(Date.parse(due_at))) throw new ApiError(400, 'due_at must be a valid date/time');
+  if (kind !== 'quiz' && !due_at) throw new ApiError(400, 'Homework and exams need a due date');
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new ApiError(400, 'Add at least one question with its answer key');
   }
@@ -25,8 +34,8 @@ function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_R
 
   const tx = db.transaction(() => {
     const info = db
-      .prepare('INSERT INTO quizzes (course_id, teacher_id, title, reward_points) VALUES (?, ?, ?, ?)')
-      .run(course_id, teacher.id, title, reward_points);
+      .prepare("INSERT INTO quizzes (course_id, teacher_id, title, kind, due_at, reward_points) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(course_id, teacher.id, title, kind, due_at, reward_points);
     const qIns = db.prepare('INSERT INTO quiz_questions (quiz_id, prompt, answer, points) VALUES (?, ?, ?, ?)');
     for (const q of questions) {
       requireFields({ prompt: q.prompt, answer: q.answer }, ['prompt', 'answer']);
@@ -88,18 +97,35 @@ function take(student, quizId, answers) {
     .prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
     .get(student.id, quiz.course_id);
   if (!enrolled) throw new ApiError(403, 'Enroll in this course before taking its quizzes');
+
+  // Homework & exams close at their deadline
+  if (quiz.due_at && new Date(quiz.due_at).getTime() < Date.now()) {
+    throw new ApiError(403, `${quiz.kind === 'exam' ? 'This exam' : 'This homework'} closed on ${new Date(quiz.due_at).toLocaleString()}`);
+  }
+
   const already = db.prepare('SELECT id FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(quizId, student.id);
   if (already) throw new ApiError(409, 'You already completed this quiz');
 
   const questions = questionsWithKeys(quizId);
   const { score, maxScore, results, fullMarks } = gradeAttempt(questions, answers);
+  const percent = maxScore ? (score / maxScore) * 100 : 0;
+
+  // Exams always record the result in the gradebook (teacher sees class average)
+  if (quiz.kind === 'exam') {
+    db.prepare('INSERT INTO grades (student_id, course_id, score, max_score, term) VALUES (?, ?, ?, ?, ?)')
+      .run(student.id, quiz.course_id, score, maxScore, 'T1');
+  }
 
   let earned = 0;
-  if (fullMarks) {
-    // Student base/boosted reward + the teacher's performance bonus
+  const passes =
+    quiz.kind === 'exam' ? percent >= EXAM_PASS_PERCENT : fullMarks;
+  if (passes) {
+    // Student base/boosted reward + the teacher's full-marks performance bonus
     earned = quiz.reward_points;
-    points.grant(student.id, earned, 'exam_reward', `Full marks: ${quiz.title}`);
-    points.grant(quiz.teacher_id, TEACHER_FULLMARK_BONUS, 'teacher_bonus', `Student full marks: ${quiz.title}`);
+    points.grant(student.id, earned, 'exam_reward', `Passed: ${quiz.title}`);
+    if (fullMarks) {
+      points.grant(quiz.teacher_id, TEACHER_FULLMARK_BONUS, 'teacher_bonus', `Student full marks: ${quiz.title}`);
+    }
   }
 
   const info = db
@@ -115,6 +141,8 @@ function take(student, quizId, answers) {
     attemptId: info.lastInsertRowid,
     score,
     maxScore,
+    percent: Math.round(percent),
+    passed: passes,
     fullMarks,
     earnedPoints: earned,
     balance: points.balance(student.id),
@@ -138,7 +166,7 @@ function listAll(student) {
   // Students only see quizzes for courses they're enrolled in
   const rows = db
     .prepare(
-      `SELECT q.id, q.title, q.reward_points, q.created_at, c.code AS course_code,
+      `SELECT q.id, q.title, q.kind, q.due_at, q.reward_points, q.created_at, c.code AS course_code,
               (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count,
               (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.student_id = ?) AS attempted
          FROM quizzes q JOIN courses c ON c.id = q.course_id

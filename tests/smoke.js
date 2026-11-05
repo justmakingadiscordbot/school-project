@@ -109,6 +109,48 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const boost = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
   check('teacher boosts exam reward with own points', boost.status === 201 && boost.data.newRewardPoints === 5, JSON.stringify(boost.data).slice(0, 120));
 
+  // ---- Homework & Exams ----
+  const hw = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: 1, title: 'Variables HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', reward_points: 2, questions: [{ prompt: 'Keyword to declare a constant?', answer: 'const' }] },
+  });
+  check('teacher publishes homework with due date', hw.status === 201 && hw.data.kind === 'homework', JSON.stringify(hw.data).slice(0, 120));
+
+  const exam = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: 1, title: 'Term Exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', reward_points: 4, questions: [{ prompt: 'HTML stands for?', answer: 'hypertext markup language' }] },
+  });
+  check('teacher publishes exam', exam.status === 201 && exam.data.kind === 'exam');
+
+  const hwList = (await api('/quizzes', { token: student.token })).data;
+  const hwItem = hwList.find((q) => q.kind === 'homework');
+  const examItem = hwList.find((q) => q.kind === 'exam');
+  check('students see homework & exams in their list', !!hwItem && !!examItem, JSON.stringify(hwList.map((q) => q.kind)));
+
+  // Exam full marks → grade recorded in gradebook + reward on pass
+  const examAttempt = await api(`/quizzes/${exam.data.id}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['HyperText Markup Language'] } });
+  check('exam attempt passes & records grade', examAttempt.data.passed === true && examAttempt.data.earnedPoints === 4, JSON.stringify(examAttempt.data).slice(0, 160));
+  const s2grades = (await api('/grades/mine', { token: student2.token })).data;
+  check('exam grade appears in student gradebook', (s2grades.rows || []).some((g) => g.score === examAttempt.data.score && g.max_score === examAttempt.data.maxScore));
+
+  // Homework full marks → points, no grade spam
+  const s2BeforeHw = (await api('/points/wallet', { token: student2.token })).data.balance;
+  const hwAttempt = await api(`/quizzes/${hw.data.id}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['const'] } });
+  check('homework full marks earns points', hwAttempt.data.fullMarks === true && hwAttempt.data.earnedPoints === 2 && (await api('/points/wallet', { token: student2.token })).data.balance === s2BeforeHw + 2);
+
+  // Closed work rejected
+  const closed = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: 1, title: 'Old HW', kind: 'homework', due_at: '2020-01-01T00:00:00.000Z', questions: [{ prompt: 'A?', answer: 'b', points: 1 }] },
+  });
+  const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['b'] } });
+  check('overdue homework blocked', lateTry.status === 403, JSON.stringify(lateTry.data).slice(0, 120));
+  const missingDue = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: 1, title: 'No-due HW', kind: 'homework', questions: [{ prompt: 'A?', answer: 'b', points: 1 }] },
+  });
+  check('homework requires a due date', missingDue.status === 400);
+
   // ---- Teacher privacy ----
   const students = (await api('/students', { token: teacher.token })).data;
   const anyStudent = students[0].id;

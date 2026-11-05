@@ -131,8 +131,14 @@
         )
         .join('')}
       <div class="review-actions" style="margin-top:.8rem">
-        <input type="text" id="pub-quiz-title" placeholder="Quiz title (e.g. ${lesson.title} Check)" value="${lesson.title} Check" style="flex:1;min-width:12rem" />
-        <button class="btn btn-primary" id="pub-quiz-btn">📤 Publish approved questions as quiz</button>
+        <input type="text" id="pub-quiz-title" placeholder="Title (e.g. ${lesson.title} Check)" value="${lesson.title} Check" style="flex:1;min-width:12rem" />
+        <select id="pub-quiz-kind" style="max-width:11rem">
+          <option value="quiz">Quiz</option>
+          <option value="homework">Homework (due date)</option>
+          <option value="exam">Exam (graded, 80% pass)</option>
+        </select>
+        <input type="datetime-local" id="pub-quiz-due" style="max-width:13rem; display:none" />
+        <button class="btn btn-primary" id="pub-quiz-btn">📤 Publish</button>
       </div>
       <div class="review-actions" style="margin-top:.5rem">
         <button class="btn btn-ghost" id="pdf-btn">📄 Generate PDF explainer</button>
@@ -149,11 +155,23 @@
       })
     );
 
+    const kindSel = document.getElementById('pub-quiz-kind');
+    const dueInput = document.getElementById('pub-quiz-due');
+    const syncDue = () => { dueInput.style.display = kindSel.value === 'quiz' ? 'none' : 'inline-flex'; };
+    kindSel.addEventListener('change', syncDue);
+    dueInput.value = new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
     document.getElementById('pub-quiz-btn')?.addEventListener('click', async () => {
       try {
         const title = document.getElementById('pub-quiz-title').value || `${lesson.title} Check`;
-        const r = await API.post(`/ai/materials/${materialId}/publish`, { title, reward_points: 2 });
-        API.toast(`Quiz published! ${r.published} questions — students can take it now 🎉`, 'gold');
+        const kind = kindSel.value;
+        const r = await API.post(`/ai/materials/${materialId}/publish`, {
+          title,
+          kind,
+          due_at: kind === 'quiz' ? null : new Date(dueInput.value).toISOString(),
+          reward_points: 2,
+        });
+        API.toast(`${kind === 'quiz' ? 'Quiz' : kind === 'exam' ? 'Exam' : 'Homework'} published — ${r.published} questions! 🎉`, 'gold');
         await renderMaterial(lesson, materialId);
       } catch (err) { API.toast(err.message, 'err'); }
     });

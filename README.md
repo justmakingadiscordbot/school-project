@@ -64,7 +64,8 @@ npm run dev     # same, with auto-restart on file changes
 
 ## AI features (Gemini)
 
-- **Teacher flow:** on a lesson, upload curriculum **photos** → Gemini reads them, writes a summary, proposes quiz questions → teacher approves → "publish" creates a real quiz students take (auto-graded, point rewards). One click also generates a **PDF explainer** of the material.
+- **Teacher flow:** on a lesson, upload curriculum **photos** → Gemini reads them, writes a summary, proposes quiz questions → teacher approves → "publish" creates a **Quiz, Homework or Exam** students take (auto-graded, point rewards). One click also generates a **PDF explainer** of the material.
+- **Homework & Exams:** dedicated page (📝 in the nav). Homework = practice (full marks earn points, due-dated, blocked when late). Exams = pass at 80% → earns the reward **and** the grade is recorded in the student gradebook (staff only see class averages).
 - **Student flow:** every lesson has an **"Ask the AI tutor"** chat — answers are grounded in the lesson text, teacher notes, and the uploaded curriculum.
 - The Gemini key/model live in `.env` (committed for the team). If a model is busy (503), fallback models are tried automatically (`GEMINI_FALLBACKS`).
 

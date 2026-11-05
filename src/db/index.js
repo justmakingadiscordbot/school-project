@@ -15,4 +15,16 @@ db.pragma('foreign_keys = ON');
 const schema = require('node:fs').readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
 
+// Idempotent column migrations for databases created before the homework/exams update.
+function ensureColumn(table, column, ddl) {
+  const cols = db.pragma(`table_info(${table})`).map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+}
+ensureColumn(
+  'quizzes',
+  'kind',
+  "kind TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'homework', 'exam'))"
+);
+ensureColumn('quizzes', 'due_at', 'due_at TEXT');
+
 module.exports = db;

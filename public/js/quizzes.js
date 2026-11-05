@@ -12,7 +12,10 @@
     listView.innerHTML = quizzes
       .map(
         (q, i) => `<article class="card reveal" style="cursor:pointer;--d:${(i * 0.07).toFixed(2)}s" data-id="${q.id}">
-        <h3>${q.title}</h3>
+        <div class="review-actions">
+          <h3>${q.title}</h3>
+          ${q.kind !== 'quiz' ? `<span class="tag">${q.kind}</span>` : ''}
+        </div>
         <p class="muted">${q.course_code} · ${q.question_count} questions · reward: ${q.reward_points} pts ${q.attempted ? '· ✅ completed' : ''}</p>
         ${isTeacher ? `<button type="button" class="btn btn-ghost btn-sm boost-btn" data-id="${q.id}">⚡ Boost reward</button>
           <button type="button" class="btn btn-ghost btn-sm keys-btn" data-id="${q.id}">🔑 Answer keys</button>` : ''}

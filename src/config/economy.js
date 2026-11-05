@@ -8,4 +8,7 @@ module.exports = {
 
   // Teacher: bonus for adding a custom learning note / accessibility assessment
   LEARNING_NOTE_BONUS: 2,
+
+  // Exams: minimum percent to pass (passing earns the reward; the grade is always recorded)
+  EXAM_PASS_PERCENT: 80,
 };
