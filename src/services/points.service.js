@@ -1,4 +1,4 @@
-// points.service — the single source of truth for every point balance change.
+// the single source of truth for every point balance change.
 // All movement goes through grant/spend so the ledger stays complete & auditable.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');

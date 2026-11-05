@@ -1,4 +1,4 @@
-// auth.service — register, login, and current-user logic.
+// register, login, and current-user logic.
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');

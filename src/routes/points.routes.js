@@ -1,4 +1,4 @@
-// points.routes — wallet (balance + ledger)
+// wallet (balance + ledger)
 const express = require('express');
 const service = require('../services/points.service');
 const giftsService = require('../services/gifts.service');

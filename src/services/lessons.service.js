@@ -1,5 +1,4 @@
-// lessons.service — publish video/written lessons with auto-generated summaries,
-// student–teacher follows, and per-student learning preference notes.
+// lesson catalog and learning notes.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

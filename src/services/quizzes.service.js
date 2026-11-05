@@ -1,5 +1,4 @@
-// quizzes.service — teacher-built quizzes with strict answer keys,
-// AI-free deterministic grading, reward boosts, and students attempts.
+// quiz, homework and exam content with strict grading.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

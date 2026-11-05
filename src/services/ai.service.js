@@ -1,8 +1,4 @@
-// ai.service.js — the Gemini intelligence layer:
-//   1. Teachers upload curriculum photos → Gemini reads & understands them
-//   2. Gemini proposes quiz questions → teacher reviews → publishes as a real quiz
-//   3. Gemini writes a full PDF explainer of the material
-//   4. Students chat with the AI tutor about any lesson
+// material analysis, question publishing, pdf explainers, tutor.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -15,8 +11,7 @@ const quizzes = require('./quizzes.service');
 
 const uploadsDir = path.resolve(__dirname, '../..', config.ai.uploadsDir);
 
-// ---------- helpers ----------
-
+// helpers
 function getLessonWithCourse(lessonId) {
   const lesson = db
     .prepare(
@@ -39,8 +34,7 @@ const ANALYZE_SYSTEM =
   'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
   'You also author fair quiz questions whose answer keys are unambiguous and factual.';
 
-// ---------- 1. Analyze curriculum photos ----------
-
+// 1. Analyze curriculum photos
 async function analyzeCurriculum(teacher, lessonId, images = []) {
   if (!Array.isArray(images) || images.length === 0) {
     throw new ApiError(400, 'Upload at least one photo of the curriculum material');
@@ -115,8 +109,7 @@ function materialForTeacher(materialId) {
   return m;
 }
 
-// ---------- 2. Review & publish proposed questions as a real quiz ----------
-
+// 2. Review & publish proposed questions as a real quiz
 function approveQuestion(user, questionId) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status = 'pending'").get(questionId);
   if (!q) throw new ApiError(404, 'Pending question not found');
@@ -176,8 +169,7 @@ function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', du
   return { quizId: quiz.id, kind: quiz.kind, published: chosen.length, quiz };
 }
 
-// ---------- 3. PDF explainer ----------
-
+// 3. PDF explainer
 async function generateExplainerPdf(user, materialId) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
@@ -228,8 +220,7 @@ function docStream(user, docId, res) {
   return;
 }
 
-// ---------- 4. Student AI tutor ----------
-
+// tutor chat
 const TUTOR_SYSTEM =
   'You are a friendly school tutor inside a student portal. You ONLY help with lesson-related questions ' +
   'and general study help for the given lesson. Explain at a student level with short paragraphs, ' +
@@ -239,7 +230,7 @@ async function tutorAsk(student, lessonId, question) {
   const lesson = getLessonWithCourse(lessonId);
   const enrolled = db.prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
     .get(student.id, lesson.course_id);
-  if (!enrolled) throw new ApiError(403, 'Enroll in the course before chatting with its AI tutor');
+  if (!enrolled) throw new ApiError(403, 'Enroll in the course before chatting with its tutor');
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
   const material = db.prepare('SELECT extracted FROM ai_materials WHERE lesson_id = ? ORDER BY id DESC').get(lessonId);

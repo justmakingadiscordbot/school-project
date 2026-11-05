@@ -1,4 +1,4 @@
-// dashboard.routes — aggregated stats for the dashboard page
+// aggregated stats for the dashboard page
 const express = require('express');
 const service = require('../services/dashboard.service');
 const { authRequired } = require('../middleware/auth');

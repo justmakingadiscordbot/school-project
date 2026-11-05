@@ -1,4 +1,4 @@
-// api.js — single API client module for every page.
+// single API client module for every page.
 // Stores the JWT in localStorage and attaches it to every request.
 const API = (() => {
   const TOKEN_KEY = 'school_project_token';
@@ -58,12 +58,9 @@ const API = (() => {
   return { get, post, patch, del, user, token, saveSession, clearSession, requireLogin, ...UI() };
 })();
 
-/* =====================================================================
-   UI kit — toasts, animated counters, reveal-on-scroll, button ripples.
-   Loaded with api.js so every page gets it automatically.
-   ===================================================================== */
+
 function UI() {
-  // ---- Toasts (autoshow container) ----
+  // Toasts (autoshow container)
   const ICONS = { ok: '', err: '', gold: '', info: '' };
   function ensureRoot() {
     let root = document.getElementById('toast-root');
@@ -86,7 +83,7 @@ function UI() {
     setTimeout(() => el.remove(), 4000);
   }
 
-  // ---- Animated number counter for stat displays ----
+  // Animated number counter for stat displays
   function countUp(el, target, { suffix = '', duration = 900 } = {}) {
     const start = performance.now();
     const from = 0;
@@ -101,7 +98,7 @@ function UI() {
     requestAnimationFrame(frame);
   }
 
-  // ---- Staggered reveal for children (adds .reveal with incremental delays) ----
+  // Staggered reveal for children (adds .reveal with incremental delays)
   function reveal(selector, baseDelay = 0.05, step = 0.07) {
     document.querySelectorAll(selector).forEach((el, i) => {
       el.classList.add('reveal');
@@ -109,7 +106,7 @@ function UI() {
     });
   }
 
-  // ---- Ripple on every .btn (event delegation, works for injected buttons) ----
+  // Ripple on every .btn (event delegation, works for injected buttons)
   function ripples() {
     document.addEventListener('pointerdown', (e) => {
       const btn = e.target.closest('.btn');

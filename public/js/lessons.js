@@ -1,5 +1,4 @@
 ﻿// lessons.js — lesson list/detail + the per-lesson study assistant for students.
-// Teachers do their material work in the Teacher Zone (teacher.html).
 (async () => {
   const me = API.requireLogin();
   const list = document.getElementById('lesson-list');
@@ -27,7 +26,7 @@
     );
   }
 
-  // ---------------- Open lesson ----------------
+  // Open lesson
   async function openLesson(id) {
     view.hidden = false;
     view.innerHTML = '<p class="muted">Loading…</p>';
@@ -62,7 +61,7 @@
       </div>
     </section>`;
 
-  // ---------------- Student assistant chat ----------------
+  // Student assistant chat
   function wireTutor(lessonId) {
     const listBox = document.getElementById('tutor-list');
     const render = (msgs) => {
@@ -97,7 +96,7 @@
     });
   }
 
-  // ---------------- Publish lesson form (teachers) ----------------
+  // Publish lesson form (teachers)
   if (isTeacher) {
     pub.hidden = false;
     const courses = await API.get('/courses');

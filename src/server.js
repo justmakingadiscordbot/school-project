@@ -1,4 +1,4 @@
-// server.js — application entry point.
+// application entry point.
 // Serves the /api routes AND the website from /public on the same server.
 const path = require('node:path');
 const express = require('express');

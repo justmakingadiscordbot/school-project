@@ -1,4 +1,4 @@
-// teacher.js — the no-typing flow: photos in → homework draft + test draft + PDF out.
+// teacher zone page script: photos in, drafts out.
 (async () => {
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
@@ -13,7 +13,7 @@
   const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-  // ---------- 1. course → lesson pickers ----------
+  // 1. course → lesson pickers
   let lessons = [];
   try { lessons = await API.get('/lessons'); } catch (err) { API.toast(err.message, 'err'); }
   const byCourse = new Map();
@@ -35,7 +35,7 @@
   fillLessons();
   if (!lessons.length) API.toast('Publish a lesson first — Teacher Zone works per lesson', 'err');
 
-  // ---------- 2. photos ----------
+  // 2. photos
   let files = [];
   fileInput.addEventListener('change', () => {
     files = [...fileInput.files];
@@ -73,7 +73,7 @@
     analyzeBtn.disabled = false;
   });
 
-  // ---------- 3. review drafts ----------
+  // 3. review drafts
   async function loadWork() {
     if (!material) return;
     const m = await API.get(`/ai/materials/${material}`);
@@ -149,7 +149,7 @@
     void questions;
   }
 
-  // ---------- 4. publish panels ----------
+  // 4. publish panels
   document.getElementById('tz-hw-go').addEventListener('click', async () => {
     await publishNow('homework', document.getElementById('tz-hw-title').value, document.getElementById('tz-hw-due').value, document.getElementById('tz-hw-reward').value);
   });
@@ -178,7 +178,7 @@
   // default due date when the panel shows
   document.getElementById('tz-hw-due').value = plusWeek();
 
-  // ---------- 5. PDF explainer ----------
+  // 5. PDF explainer
   document.getElementById('tz-pdf').addEventListener('click', async () => {
     const btn = document.getElementById('tz-pdf');
     if (!material) return API.toast('Run a photo analysis first', 'err');

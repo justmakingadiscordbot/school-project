@@ -1,8 +1,6 @@
-/* =====================================================================
-   app.css — layout extras + full phone/responsive layer (loads after main.css)
-   ===================================================================== */
 
-/* ---------- Chat split-view ---------- */
+
+/* Chat split-view */
 .chat-layout { display: grid; grid-template-columns: 16rem 1fr; gap: 1rem; align-items: start; }
 .conv-item {
   display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
@@ -39,12 +37,10 @@
 .chat-input input { flex: 1; }
 details > summary { cursor: pointer; }
 
-/* ---------- Quiz result panel ---------- */
+/* Quiz result panel */
 .q-card .q-prompt small { font-weight: 500; color: var(--muted); }
 
-/* =====================================================================
-   PHONE LAYER (≤960px) — rail becomes a slide-in drawer; ≤640px tighter
-   ===================================================================== */
+
 @media (max-width: 960px) {
   .chat-layout { grid-template-columns: 1fr; }
   #chat-panel { min-height: 55vh; }

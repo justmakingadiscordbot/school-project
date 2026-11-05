@@ -1,4 +1,4 @@
-// classes.routes.js — admin class roster endpoints (+ everyone reads their own).
+// admin class roster endpoints (+ everyone reads their own).
 const express = require('express');
 const service = require('../services/classes.service');
 const { authRequired, requireRole } = require('../middleware/auth');

@@ -1,4 +1,4 @@
-// economy.js — central point economy constants. Change here, applies everywhere.
+// central point economy constants. Change here, applies everywhere.
 module.exports = {
   // Student: base reward for an exam completed with full marks (teachers can boost per-exam)
   FULL_MARK_STUDENT_REWARD: 2,

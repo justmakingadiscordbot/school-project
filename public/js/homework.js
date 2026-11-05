@@ -1,6 +1,4 @@
-// homework.js — the Homework & Exams center:
-//   students: see what's due, take interactive assignments, instant grading (exams go to the gradebook)
-//   teachers: everything is built in the Teacher Zone — no manual typing here.
+// homework and exams page.
 (async () => {
   const me = API.requireLogin();
   const listView = document.getElementById('hw-list');

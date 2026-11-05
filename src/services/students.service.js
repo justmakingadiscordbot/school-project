@@ -1,4 +1,4 @@
-// students.service — student directory + enrollment management (admin/teacher).
+// student directory + enrollment management (admin/teacher).
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 

@@ -1,4 +1,4 @@
-// grading.js — strict answer-key grading engine ("AI" grader).
+// strict answer-key grading engine.
 //
 // Design goal: eliminate miscorrections. A response is accepted ONLY when it
 // matches the teacher's answer key after normalization. No fuzzy matching,

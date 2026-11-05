@@ -1,9 +1,4 @@
-/* =====================================================================
-   main.css — School Portal design system v6 (final)
-   Cool paper background, professional blue primary, gold highlights,
-   sections rail on the right, human tone.
-   Layered depth, tactile buttons, confident typography.
-   ===================================================================== */
+
 :root {
   --bg: #f5f6f9;             /* cool paper */
   --surface: #ffffff;
@@ -71,7 +66,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 
 .container { max-width: 64rem; margin: 0 auto; padding: 0 1rem 3rem; }
 
-/* ---------- Entrance animation (kept, subtle) ---------- */
+/* Entrance animation (kept, subtle) */
 .reveal { opacity: 0; transform: translateY(8px); animation: fadeUp 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; animation-delay: var(--d, 0s); }
 @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
 
@@ -79,7 +74,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* ---------- Layout shell: slim top bar + right sections rail ---------- */
+/* Layout shell: slim top bar + right sections rail */
 .nav {
   position: sticky; top: 0; z-index: 40;
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -149,7 +144,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
   .nav-toggle { display: none; }
 }
 
-/* ---------- Buttons ---------- */
+/* Buttons */
 .btn {
   position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
   padding: 0.55rem 1.1rem; border: 1px solid transparent; border-radius: 11px;
@@ -177,7 +172,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 .btn-block { width: 100%; }
 .btn-sm { padding: 0.35rem 0.7rem; font-size: 0.84rem; border-radius: 9px; }
 
-/* ---------- Hero (landing) ---------- */
+/* Hero (landing) */
 .hero { position: relative; text-align: center; padding: 4.5rem 1rem 2.5rem; overflow: hidden; }
 .hero::before {
   content: ""; position: absolute; inset: -40% -20% auto; height: 120%;
@@ -216,7 +211,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 
 .footer { color: var(--muted); text-align: center; padding: 2.5rem 1rem 3rem; font-size: 0.88rem; border-top: 1px solid var(--border); margin-top: 2rem; background: var(--surface); }
 
-/* ---------- Shared page shell ---------- */
+/* Shared page shell */
 .page { padding-top: 2.1rem; }
 .page-head { margin-bottom: 1.6rem; }
 .page-head h1 { font-size: 1.72rem; letter-spacing: -0.022em; font-weight: 750; color: var(--heading); }
@@ -236,7 +231,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 .quick-links { display: flex; gap: 0.65rem; flex-wrap: wrap; }
 .quick-links .btn { flex: 0 0 auto; }
 
-/* ---------- Stat cards ---------- */
+/* Stat cards */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.9rem; margin-bottom: 1.6rem; }
 .stat-card {
   position: relative; overflow: hidden; padding: 1.15rem 1.05rem 1.05rem;
@@ -259,7 +254,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 .stat-num { display: block; font-size: 2rem; font-weight: 750; letter-spacing: -0.025em; color: var(--heading); font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 650; }
 
-/* ---------- Tables ---------- */
+/* Tables */
 .data-table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--border); }
 .data-table th, .data-table td { padding: 0.72rem 1rem; text-align: left; }
 .data-table th { background: var(--surface-2); color: #686d7d; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 650; }
@@ -273,7 +268,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1rem 0; }
 }
 .tag.amber { background: var(--amber-soft); color: var(--amber); border-color: #e8d9ae; }
 
-/* ---------- Inputs ---------- */
+/* Inputs */
 input, textarea, select {
   width: 100%; background: var(--surface); border: 1px solid var(--border-strong);
   color: var(--text); border-radius: 11px; padding: 0.55rem 0.8rem; font: inherit; font-size: 0.95rem;
@@ -290,18 +285,18 @@ select { cursor: pointer; }
 select option { color: var(--text); }
 input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--accent); }
 
-/* ---------- Announcements / lesson cards ---------- */
+/* Announcements / lesson cards */
 .ann-list { display: grid; gap: 0.9rem; }
 .ann-card { cursor: default; transition: box-shadow var(--speed), transform var(--speed), border-color var(--speed); }
 .ann-card:hover { box-shadow: var(--shadow-md); transform: translateY(-1px); border-color: #d9dce6; }
 .ann-card h3 { margin-bottom: 0.35rem; font-size: 1.05rem; font-weight: 650; color: var(--heading); }
 .ann-card footer { color: var(--muted); font-size: 0.84rem; margin-top: 0.7rem; padding-top: 0.55rem; border-top: 1px solid var(--border); }
 
-/* ---------- Forms ---------- */
+/* Forms */
 .post-form { display: grid; gap: 0.72rem; }
 .post-form h2 { margin: 0; }
 
-/* ---------- Auth pages ---------- */
+/* Auth pages */
 .auth-body { background: var(--bg); display: grid; place-items: center; min-height: 100vh; padding: 1.25rem; }
 .auth-card {
   position: relative; overflow: hidden;
@@ -327,7 +322,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .auth-alt { text-align: center; margin-top: 1.3rem; color: var(--muted); font-size: 0.9rem; }
 .auth-hint { text-align: center; color: var(--muted); font-size: 0.8rem; margin-top: 1.1rem; line-height: 1.65; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0.7rem 0.9rem; }
 
-/* ---------- Wallet ledger ---------- */
+/* Wallet ledger */
 .ledger-row { display: flex; justify-content: space-between; align-items: center; gap: 0.9rem; padding: 0.62rem 0.55rem; border-bottom: 1px solid var(--border); border-radius: 8px; transition: background var(--speed); }
 .ledger-row:last-child { border-bottom: 0; }
 .ledger-row:hover { background: #f7f8fb; }
@@ -336,7 +331,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .ledger-row .amt.neg { color: var(--bad); }
 .ledger-row .why { color: var(--muted); font-size: 0.86rem; text-align: right; }
 
-/* ---------- Market grid ---------- */
+/* Market grid */
 .market-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.9rem; }
 .item-card {
   display: flex; flex-direction: column; gap: 0.45rem; padding: 1.1rem;
@@ -349,26 +344,26 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .item-card .item-cost { font-weight: 750; color: var(--amber); font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 .item-card .btn { margin-top: auto; }
 
-/* ---------- Teacher Zone publish grid ---------- */
+/* Teacher Zone publish grid */
 .tz-publish-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.8rem; margin-top: 0.6rem; }
 .q-row { display: flex; gap: 0.7rem; align-items: flex-start; justify-content: space-between; }
 .q-row .q-prompt { font-weight: 600; font-size: 0.95rem; color: var(--heading); }
 .q-row .q-key { color: var(--muted); font-size: 0.84rem; margin-top: 0.2rem; }
 .q-row select { width: auto; min-width: 9.2rem; }
 
-/* ---------- Badges / results ---------- */
+/* Badges / results */
 .result-ok { color: var(--ok); font-weight: 700; }
 .result-bad { color: var(--bad); font-weight: 700; }
 .badge-pass { color: var(--ok); background: var(--ok-soft); border: 1px solid #cfe4d6; padding: 0.12rem 0.6rem; border-radius: 999px; font-weight: 650; font-size: 0.9rem; }
 .badge-fail { color: var(--bad); background: var(--bad-soft); border: 1px solid #f3cdc4; padding: 0.12rem 0.6rem; border-radius: 999px; font-weight: 650; font-size: 0.9rem; }
 
-/* ---------- Quiz questions ---------- */
+/* Quiz questions */
 .q-card { margin-bottom: 1rem; }
 .q-card .q-prompt { font-weight: 600; margin-bottom: 0.6rem; color: var(--heading); }
 
 .back-row { margin-bottom: 1rem; }
 
-/* ---------- Reviews / admin ---------- */
+/* Reviews / admin */
 .review-card {
   border: 1px solid var(--border); border-radius: 13px; padding: 0.95rem 1.05rem; margin-bottom: 0.8rem;
   background: var(--surface); transition: box-shadow var(--speed), transform var(--speed), border-color var(--speed);
@@ -379,7 +374,7 @@ a.review-card:hover { text-decoration: none; }
 .review-card .proof { color: var(--muted); font-size: 0.88rem; margin: 0.4rem 0 0.7rem; }
 .review-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 
-/* ---------- Toasts ---------- */
+/* Toasts */
 #toast-root { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 999; display: grid; gap: 0.55rem; width: min(24rem, calc(100vw - 1.6rem)); }
 .toast {
   display: flex; align-items: center; gap: 0.65rem; margin-top: 0.55rem;

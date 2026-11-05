@@ -1,4 +1,4 @@
-// market.routes — catalog, purchases, inventory admin
+// catalog, purchases, inventory admin
 const express = require('express');
 const service = require('../services/market.service');
 const { authRequired, requireRole } = require('../middleware/auth');

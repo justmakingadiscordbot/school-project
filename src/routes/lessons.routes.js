@@ -1,4 +1,4 @@
-// lessons.routes — browse, publish, follow, learning notes
+// browse, publish, follow, learning notes
 const express = require('express');
 const service = require('../services/lessons.service');
 const { authRequired, requireRole } = require('../middleware/auth');

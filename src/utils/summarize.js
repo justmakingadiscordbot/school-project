@@ -1,6 +1,6 @@
-// summarize.js — extractive auto-summarizer for published lessons.
+// extractive auto-summarizer for published lessons.
 //
-// Deterministic "AI" summary: ranks sentences by keyword frequency and keeps
+// Deterministic summary: ranks sentences by keyword frequency and keeps
 // the strongest ones in original order. Teachers can edit the result after
 // publishing. Swappable for a real LLM later.
 

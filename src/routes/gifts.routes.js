@@ -1,4 +1,4 @@
-// gifts.routes — students request, teachers receive, admins verify
+// students request, teachers receive, admins verify
 const express = require('express');
 const service = require('../services/gifts.service');
 const { authRequired, requireRole } = require('../middleware/auth');

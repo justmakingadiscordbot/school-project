@@ -1,4 +1,4 @@
-// students.routes — directory, details, enroll/unenroll (admin/teacher)
+// directory, details, enroll/unenroll (admin/teacher)
 const express = require('express');
 const service = require('../services/students.service');
 const { authRequired, requireRole } = require('../middleware/auth');

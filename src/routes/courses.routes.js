@@ -1,4 +1,4 @@
-// courses.routes — course catalog CRUD (create/edit/delete = admin)
+// course catalog CRUD (create/edit/delete = admin)
 const express = require('express');
 const service = require('../services/courses.service');
 const { authRequired, requireRole } = require('../middleware/auth');

@@ -1,4 +1,4 @@
-// pdf.js — builds clean, styled PDF explainer documents with PDFKit.
+// builds clean, styled PDF explainer documents with PDFKit.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');

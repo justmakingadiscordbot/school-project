@@ -1,4 +1,4 @@
-// auth.routes — register / login / me
+// register / login / me
 const express = require('express');
 const authService = require('../services/auth.service');
 const { authRequired } = require('../middleware/auth');

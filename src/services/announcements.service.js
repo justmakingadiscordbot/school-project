@@ -1,4 +1,4 @@
-// announcements.service — school-wide announcements.
+// school-wide announcements.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

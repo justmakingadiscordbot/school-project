@@ -1,4 +1,4 @@
-// announcements.routes — public read, staff-only post/delete
+// public read, staff-only post/delete
 const express = require('express');
 const service = require('../services/announcements.service');
 const { authRequired, requireRole } = require('../middleware/auth');

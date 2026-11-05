@@ -1,4 +1,4 @@
-// admin.routes — users, roles, point adjustments
+// users, roles, point adjustments
 const express = require('express');
 const service = require('../services/admin.service');
 const { authRequired, requireRole } = require('../middleware/auth');

@@ -1,4 +1,4 @@
-// grades.service — record & view grades with per-student averages.
+// record & view grades with per-student averages.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

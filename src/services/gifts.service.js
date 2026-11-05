@@ -1,5 +1,4 @@
-// gifts.service — student → teacher appreciation gifts with anti-bribery review.
-// Points only move when the admin verifies the reason & proof. No free transfers.
+// gift requests queued until an admin verifies them.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

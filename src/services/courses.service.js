@@ -1,4 +1,4 @@
-// courses.service — course catalog CRUD.
+// course catalog CRUD.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

@@ -1,4 +1,4 @@
-// gemini.js — thin client for the Google Generative Language API.
+// thin client for the Google Generative Language API.
 // NOTE: gemini-1.5-* is retired on new Google accounts; the model comes from .env
 // (default gemini-3.5-flash — vision-capable, current generation).
 const config = require('../config');

@@ -1,4 +1,4 @@
-// grades.routes — students see their own grades; staff record grades.
+// students see their own grades; staff record grades.
 const express = require('express');
 const service = require('../services/grades.service');
 const { authRequired, requireRole } = require('../middleware/auth');

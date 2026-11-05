@@ -78,7 +78,7 @@ function seed() {
     insertAnnouncement.run(admin, 'Welcome to the Student Portal!', 'Log in with a demo account: admin@school.edu / admin123, or a student like alex@student.edu / student123.');
     insertAnnouncement.run(teacher1, 'Web Development: project brief released', 'Check the grades page for your T1 scores. Questions? Ask anytime.');
 
-    // ---- Learning module demo data ----
+    // Learning module demo data
     insertFollow.run(s1, teacher1);
     insertFollow.run(s2, teacher2);
 
@@ -103,7 +103,7 @@ function seed() {
     insertQQ.run(qz, 'What data type is "hello"?', 'string', 1);
     insertQQ.run(qz, 'True or false: an object can group related data.', 'true', 1);
 
-    // ---- Marketplace inventory ----
+    // Marketplace inventory
     insertItem.run('Chips & Soda Combo', 'snack', 'student', 5, 20, 'Cafeteria redemption code');
     insertItem.run('Notebook + Pens Pack', 'supply', 'student', 8, 10, 'Pick up at the school store');
     insertItem.run('Premium Exam Summary: Discrete Math', 'digital', 'student', 12, -1, 'Instant download after purchase');
@@ -111,7 +111,7 @@ function seed() {
     insertItem.run('Whiteboard Markers (4-pack)', 'supply', 'teacher', 2, 15, 'Heavily discounted — practical redemption');
     insertItem.run('Monthly Salary Conversion', 'salary', 'teacher', 50, -1, 'Converts points into your monthly payout');
 
-    // ---- Starting balances ----
+    // Starting balances
     insertTx.run(s1, 60, 'admin_adjust', 'Welcome bonus');
     insertTx.run(s2, 45, 'admin_adjust', 'Welcome bonus');
     insertTx.run(s3, 30, 'admin_adjust', 'Welcome bonus');

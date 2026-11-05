@@ -1,4 +1,4 @@
-// messages.routes — group chats and direct messages (+ admin room management)
+// group chats and direct messages (+ admin room management)
 const express = require('express');
 const service = require('../services/messages.service');
 const { authRequired, requireRole } = require('../middleware/auth');

@@ -1,6 +1,6 @@
 # school-project — Student Portal
 
-A **multi-module student portal**: a Node.js + Express app with a SQLite database, JWT authentication, and a full website — courses, lessons, AI-powered material tools, homework & exams, quizzes, chatting, and a point economy. Built collaboratively by the team with OpenCode.
+A **multi-module student portal**: a Node.js + Express app with a SQLite database, JWT authentication, and a full website — courses, lessons, AI-powered material tools, homework & exams, quizzes, chatting, and a point economy. Built collaboratively by the team.
 
 ## Architecture
 

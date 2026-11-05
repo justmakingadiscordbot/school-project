@@ -105,7 +105,7 @@
     }
   });
 
-  // ================= Classes =================
+  // Classes
   let allUsers = [];
 
   function memberPickerSelect(el, userIds = []) {
@@ -177,7 +177,7 @@
     } catch (err) { API.toast(err.message, 'err'); }
   });
 
-  // ================= Official chat rooms =================
+  // Official chat rooms
   async function loadRooms() {
     const rooms = await API.get('/messages/admin/rooms');
     const box = document.getElementById('room-list');

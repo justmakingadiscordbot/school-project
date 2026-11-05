@@ -1,4 +1,4 @@
-// dashboard.service — aggregated numbers for the dashboard page.
+// aggregated numbers for the dashboard page.
 const db = require('../db');
 
 function stats() {

@@ -1,4 +1,4 @@
-// nav.js — slim top bar + sections rail (right side), phone drawer, login guard, logout.
+// slim top bar + sections rail (right side), phone drawer, login guard, logout.
 (() => {
   const host = document.getElementById('navbar');
   if (!host) return;

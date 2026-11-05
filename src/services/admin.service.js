@@ -1,4 +1,4 @@
-// admin.service — user management for the admin tier.
+// user management for the admin tier.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 

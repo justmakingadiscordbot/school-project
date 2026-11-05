@@ -1,5 +1,4 @@
-// market.service — the point marketplace for students and teachers.
-// Digital items deliver instantly; physical/salary redemptions are fulfilled by admins.
+// marketplace items and purchases.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');

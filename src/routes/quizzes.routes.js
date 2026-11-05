@@ -1,4 +1,4 @@
-// quizzes.routes — create, browse, take (strict AI grading), boost rewards
+// create, browse, take (strict answer-key grading), boost rewards
 const express = require('express');
 const service = require('../services/quizzes.service');
 const { authRequired, requireRole } = require('../middleware/auth');

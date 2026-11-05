@@ -1,4 +1,4 @@
-// routes/index.js — mounts every feature module under /api.
+// mounts every feature module under /api.
 const express = require('express');
 
 const authRoutes = require('./auth.routes');

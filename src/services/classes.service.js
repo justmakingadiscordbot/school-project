@@ -1,4 +1,4 @@
-// classes.service.js — admin-managed class rosters (students + teachers).
+// admin-managed class rosters (students + teachers).
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
