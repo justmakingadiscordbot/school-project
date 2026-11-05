@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Announcements — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Announcements</h1>
+      <p>School-wide news and updates.</p>
+    </header>
+
+    <form id="new-post" class="card post-form" hidden>
+      <h2>Post an announcement</h2>
+      <input type="text" id="title" placeholder="Title" required />
+      <textarea id="body" rows="3" placeholder="What's happening?" required></textarea>
+      <button class="btn btn-primary" type="submit">Publish</button>
+    </form>
+
+    <section id="ann-list" class="ann-list"></section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/announcements.js"></script>
+</body>
+</html>

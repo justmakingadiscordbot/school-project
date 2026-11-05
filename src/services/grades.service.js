@@ -1,0 +1,42 @@
+// grades.service — record & view grades with per-student averages.
+const db = require('../db');
+const ApiError = require('../utils/ApiError');
+const { requireFields } = require('../utils/validators');
+
+const studentCourses = db.prepare(
+  'SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?'
+);
+
+function listForStudent(studentId) {
+  const rows = db
+    .prepare(
+      `SELECT g.*, c.code, c.title FROM grades g
+         JOIN courses c ON c.id = g.course_id
+        WHERE g.student_id = ? ORDER BY g.term, g.created_at`
+    )
+    .all(studentId);
+  const avg = rows.reduce((sum, r) => sum + (r.score / r.max_score) * 100, 0) / (rows.length || 1);
+  return { rows, average: rows.length ? Number(avg.toFixed(2)) : null };
+}
+
+function create({ student_id, course_id, score, max_score = 100, term = 'T1' }) {
+  requireFields({ student_id, course_id, score }, ['student_id', 'course_id', 'score']);
+  if (!studentCourses.get(student_id, course_id)) {
+    throw new ApiError(400, 'Student is not enrolled in that course — enrollment first');
+  }
+  if (Number(score) < 0 || Number(score) > Number(max_score)) {
+    throw new ApiError(400, 'Score must be between 0 and max_score');
+  }
+  const info = db
+    .prepare('INSERT INTO grades (student_id, course_id, score, max_score, term) VALUES (?, ?, ?, ?, ?)')
+    .run(student_id, course_id, score, max_score, term);
+  return db.prepare('SELECT * FROM grades WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function remove(id) {
+  const info = db.prepare('DELETE FROM grades WHERE id = ?').run(id);
+  if (!info.changes) throw new ApiError(404, 'Grade not found');
+  return { removed: info.changes };
+}
+
+module.exports = { listForStudent, create, remove };

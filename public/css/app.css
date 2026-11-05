@@ -1,0 +1,7 @@
+/* app.css — dashboard, tables, lists */
+.data-table { margin-bottom: 1.5rem; }
+
+@media (max-width: 640px) {
+  .data-table th:nth-child(3), .data-table td:nth-child(3),
+  .data-table th:nth-child(5), .data-table td:nth-child(5) { display: none; }
+}

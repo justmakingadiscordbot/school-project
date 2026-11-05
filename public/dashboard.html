@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Dashboard</h1>
+      <p id="welcome">Live stats for the whole school.</p>
+    </header>
+
+    <section class="stat-grid" id="stat-grid">
+      <div class="stat-card"><span class="stat-num" id="stat-students">—</span><span class="stat-label">Students</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-teachers">—</span><span class="stat-label">Teachers</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-courses">—</span><span class="stat-label">Courses</span></div>
+      <div class="stat-card"><span class="stat-num" id="stat-avg">—</span><span class="stat-label">Avg. grade %</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Quick links</h2>
+      <div class="quick-links">
+        <a class="btn btn-ghost" href="courses.html">Browse courses</a>
+        <a class="btn btn-ghost" href="grades.html">My grades</a>
+        <a class="btn btn-ghost" href="announcements.html">Announcements</a>
+        <a class="btn btn-ghost" href="students.html">Students <small>(staff)</small></a>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Portal — Home</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/main.css" />
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html"><img src="assets/logo.svg" alt="" /> School Portal</a>
+    <div class="nav-links">
+      <a href="login.html">Log in</a>
+      <a href="register.html" class="btn btn-primary">Create account</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Welcome to the <span class="accent">Student Portal</span></h1>
+    <p>One place for courses, grades, and announcements — built by the team with OpenCode.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="login.html">Log in</a>
+      <a class="btn btn-ghost" href="register.html">Sign up</a>
+    </div>
+  </header>
+
+  <main class="features container">
+    <section class="feature-card">
+      <h3>📊 Dashboard</h3>
+      <p>Live stats: students, courses, and the school's average grade.</p>
+    </section>
+    <section class="feature-card">
+      <h3>📚 Courses</h3>
+      <p>Browse the catalog with teachers, credits, and enrollment counts.</p>
+    </section>
+    <section class="feature-card">
+      <h3>📝 Grades</h3>
+      <p>Students track scores and averages; staff record new grades.</p>
+    </section>
+    <section class="feature-card">
+      <h3>📢 Announcements</h3>
+      <p>School-wide news posted by admins and teachers.</p>
+    </section>
+  </main>
+
+  <footer class="footer container">Multi-module school app · Node.js + SQLite · Team project</footer>
+
+  <!-- pages are small modules; behavior lives in /js -->
+  <script src="js/nav.js"></script>
+</body>
+</html>

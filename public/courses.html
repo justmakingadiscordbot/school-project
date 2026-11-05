@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courses — School Portal</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head">
+      <h1>Course Catalog</h1>
+      <p>All courses with teacher, credits, and enrollment count.</p>
+    </header>
+
+    <table class="data-table" id="courses-table">
+      <thead>
+        <tr><th>Code</th><th>Title</th><th>Credits</th><th>Teacher</th><th>Enrolled</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/courses.js"></script>
+</body>
+</html>

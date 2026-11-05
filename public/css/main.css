@@ -1,0 +1,141 @@
+/* main.css — shared styles for the whole website */
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --panel-2: #233047;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --accent-2: #818cf8;
+  --danger: #f87171;
+  --radius: 12px;
+}
+
+* { margin: 0; box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+a { color: var(--accent); }
+
+.container { max-width: 68rem; margin: 0 auto; padding: 1rem; }
+
+/* ---------- Navbar ---------- */
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1.5rem;
+  background: rgba(15, 23, 42, 0.85);
+  border-bottom: 1px solid #26334d;
+  position: sticky;
+  top: 0;
+  backdrop-filter: blur(8px);
+  z-index: 10;
+}
+.brand {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-weight: 700; color: var(--text); text-decoration: none; font-size: 1.05rem;
+}
+.brand img { width: 26px; height: 26px; }
+.nav-links { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.nav-links a { color: var(--muted); text-decoration: none; }
+.nav-links a:hover, .nav-links a.active { color: var(--text); }
+.nav-user { color: var(--muted); font-size: 0.9rem; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-block;
+  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.15s, background 0.15s;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: var(--accent); color: #06283d; }
+.btn-ghost { background: transparent; color: var(--text); border-color: #3b4a66; }
+.btn-block { width: 100%; }
+.btn-sm { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+
+/* ---------- Landing ---------- */
+.hero { text-align: center; padding: 5rem 1rem 3rem; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.2rem); margin-bottom: 0.8rem; }
+.hero .accent { color: var(--accent); }
+.hero p { color: var(--muted); font-size: 1.15rem; }
+.hero-actions { margin-top: 2rem; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1.2rem;
+  padding-bottom: 3rem;
+}
+.feature-card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 1.4rem;
+}
+.feature-card h3 { color: var(--accent); margin-bottom: 0.5rem; }
+.feature-card p { color: var(--muted); font-size: 0.95rem; }
+
+.footer { color: var(--muted); text-align: center; padding: 2rem 1rem; font-size: 0.9rem; }
+
+/* ---------- Shared app components ---------- */
+.page { padding-top: 2rem; }
+.page-head { margin-bottom: 1.5rem; }
+.page-head p { color: var(--muted); }
+
+.card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 1.3rem;
+  margin-bottom: 1.2rem;
+}
+.card h2 { color: var(--accent); margin-bottom: 0.8rem; }
+
+.quick-links { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.stat-card { background: var(--panel); border-radius: var(--radius); padding: 1.2rem; text-align: center; }
+.stat-card.accent-card { background: linear-gradient(135deg, #1d4ed8, #0284c7); }
+.stat-num { display: block; font-size: 2rem; font-weight: 700; color: var(--accent); }
+.accent-card .stat-num { color: #fff; }
+.stat-label { color: var(--muted); font-size: 0.9rem; }
+
+.data-table { width: 100%; border-collapse: collapse; background: var(--panel); border-radius: var(--radius); overflow: hidden; }
+.data-table th, .data-table td { padding: 0.75rem 1rem; text-align: left; }
+.data-table th { background: var(--panel-2); color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.data-table tr:not(:last-child) td { border-bottom: 1px solid #2b3a55; }
+
+.tag { background: #164e63; color: #a5f3fc; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.8rem; }
+
+.ann-list { display: grid; gap: 1rem; }
+.ann-card footer { color: var(--muted); font-size: 0.85rem; margin-top: 0.6rem; }
+
+.post-form { display: grid; gap: 0.7rem; }
+.post-form h2 { margin: 0; }
+
+input, textarea {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid #334364;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  font: inherit;
+}
+input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }

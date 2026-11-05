@@ -1,0 +1,28 @@
+// grades.routes — students see their own grades; staff record grades.
+const express = require('express');
+const service = require('../services/grades.service');
+const { authRequired, requireRole } = require('../middleware/auth');
+const ApiError = require('../utils/ApiError');
+
+const router = express.Router();
+
+router.get('/mine', authRequired, requireRole('student'), (req, res) => {
+  res.json(service.listForStudent(req.user.id));
+});
+
+router.post('/', authRequired, requireRole('admin', 'teacher'), (req, res) => {
+  res.status(201).json(service.create(req.body));
+});
+
+router.delete('/:id', authRequired, requireRole('admin', 'teacher'), (req, res) => {
+  res.json(service.remove(req.params.id));
+});
+
+router.get('/student/:studentId', authRequired, (req, res) => {
+  if (req.user.role === 'student' && req.user.id !== Number(req.params.studentId)) {
+    throw new ApiError(403, 'You can only view your own grades');
+  }
+  res.json(service.listForStudent(req.params.studentId));
+});
+
+module.exports = router;

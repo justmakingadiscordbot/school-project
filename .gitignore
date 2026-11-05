@@ -1,19 +1,19 @@
-# OS files
+# --- App ---
+.env
+data/
+*.sqlite
+*.sqlite-journal
+
+# --- Dependencies & logs ---
+node_modules/
+*.log
+
+# --- OS files ---
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# Editor files
+# --- Editor files ---
 .vscode/*
 !.vscode/settings.json
 .idea/
-
-# Dependencies
-node_modules/
-
-# Logs
-*.log
-
-# Environment / secrets
-.env
-.env.*

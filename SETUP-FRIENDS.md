@@ -4,10 +4,10 @@ Welcome! Follow these steps to connect your machine to our shared project and us
 
 ## 1. Prerequisites (one time only)
 
-- Install [OpenCode](https://opencode.ai) (the AI coding tool the team uses)
-- Install [Git](https://git-scm.com/downloads)
-- Install [GitHub CLI](https://cli.github.com) (or via `winget install GitHub.cli`)
-- Have a GitHub account and accept the collaboration invite email from the repo owner
+- Install [Node.js](https://nodejs.org) (v20 or newer)
+- Install [OpenCode](https://opencode.ai) — the AI coding tool the team uses
+- Install [Git](https://git-scm.com/downloads) and [GitHub CLI](https://cli.github.com) (`winget install GitHub.cli`)
+- Have a GitHub account and **accept the collaboration invite** from the repo owner
 
 ## 2. Log in to GitHub
 
@@ -15,12 +15,16 @@ Welcome! Follow these steps to connect your machine to our shared project and us
 gh auth login
 ```
 
-## 3. Clone the project
+## 3. Clone & run the project
 
 ```bash
 git clone https://github.com/justmakingadiscordbot/school-project.git
 cd school-project
+npm install
+npm start
 ```
+
+Then open **http://localhost:3000** — the same server hosts the website AND the API.
 
 ## 4. Open the project with OpenCode
 
@@ -30,10 +34,18 @@ Run this inside the `school-project` folder:
 opencode
 ```
 
-## 5. How we work together
+## 5. Demo accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | admin@school.edu | admin123 |
+| Teacher | harper@school.edu | teacher123 |
+| Student | alex@student.edu | student123 |
+
+## 6. How we work together
 
 - **Always pull first**: `git pull` before you start editing
-- **Push your work**: when you finish a change, commit and push:
+- **Push your work** when you finish a change:
 
   ```bash
   git add -A
@@ -41,9 +53,9 @@ opencode
   git push
   ```
 
-- Ask OpenCode to help you commit: "commit and push my changes" also works.
+- Ask OpenCode to help: *"commit and push my changes"* also works.
+- `data/` (the local SQLite file) is **gitignored** — everyone gets their own database, seeded automatically on first run (see `.env.example` to customize).
 
 ## Project structure
 
-- `website/` — the public-facing website (HTML/CSS/JS)
-- `app/` — the application side, linked to the website
+Multi-module app: `src/routes` → `src/services` → `src/db` (see README.md for the full layout). Website lives in `public/` and is served by the same server at http://localhost:3000.
