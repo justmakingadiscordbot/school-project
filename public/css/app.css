@@ -6,18 +6,33 @@
 .chat-layout { display: grid; grid-template-columns: 16rem 1fr; gap: 1rem; align-items: start; }
 .conv-item {
   display: flex; justify-content: space-between; gap: 0.5rem; align-items: center;
-  padding: 0.55rem 0.75rem; border-radius: 10px; cursor: pointer; font-size: 0.93rem;
-  transition: background var(--speed);
+  padding: 0.58rem 0.75rem; border-radius: 11px; cursor: pointer; font-size: 0.93rem;
+  border: 1px solid transparent;
+  transition: background var(--speed), border-color var(--speed);
 }
 .conv-item:hover { background: var(--surface-2); }
-.conv-item.active { background: var(--accent); color: #fff; font-weight: 600; }
+.conv-item.active {
+  background: linear-gradient(150deg, #26945a, var(--accent)); color: #fff; font-weight: 600;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(23, 95, 56, 0.25);
+}
 .conv-item.active .meta { color: rgba(255, 255, 255, 0.75); }
 .conv-item .meta { color: var(--muted); font-size: 0.78rem; }
 
-.msg-list { display: grid; gap: 0.5rem; max-height: 55vh; overflow-y: auto; padding: 0.2rem 0.4rem; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
-.msg { justify-self: start; max-width: 85%; padding: 0.55rem 0.85rem; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); animation: fadeUp 0.25s forwards; opacity: 0; font-size: 0.94rem; }
-.msg.me { justify-self: end; background: var(--accent); color: #fff; border: 0; border-bottom-right-radius: 4px; }
-.msg .sender { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 0.2rem; font-weight: 600; }
+.msg-list { display: grid; gap: 0.55rem; max-height: 55vh; overflow-y: auto; padding: 0.3rem 0.45rem; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.msg {
+  justify-self: start; max-width: 85%; padding: 0.6rem 0.9rem;
+  border-radius: 14px; border-bottom-left-radius: 5px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  animation: fadeUp 0.25s forwards; opacity: 0; font-size: 0.94rem;
+}
+.msg.me {
+  justify-self: end; color: #fff; border: 0; border-radius: 14px; border-bottom-right-radius: 5px;
+  background: linear-gradient(160deg, #26945a, var(--accent));
+  box-shadow: 0 2px 6px rgba(23, 95, 56, 0.22);
+}
+.msg .sender { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 0.2rem; font-weight: 650; }
 .msg .time { display: block; font-size: 0.68rem; opacity: 0.7; margin-top: 0.15rem; }
 .msg.me .sender { display: none; }
 .chat-input { display: flex; gap: 0.5rem; margin-top: 0.85rem; }
