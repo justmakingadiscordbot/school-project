@@ -4,10 +4,10 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 ## Workflow rules (always)
 
-1. **Pull first, always**: run `git pull` before making any edits.
-2. **Push after finishing**: when a change is complete, `git add` the relevant files, commit with a clear message describing what changed, and `git push`.
+1. **Pull first, always**: run `git pull` before making any edits — teammates work on the same repo at the same time.
+2. **Auto-push every change**: after EVERY completed change (any edit — code, docs, config, anything), automatically `git add` the relevant files, commit with a short clear message, and `git push` — do NOT wait for the user to ask. Finished work must never sit unpushed in the folder; teammates expect to see it in the repo right away.
 3. **Never rewrite history**: no force pushes, no rebase of `main`.
-4. **Pull before pushing**: if the push is rejected, `git pull --rebase=false`, resolve conflicts keeping both teammates' intent where possible, then push.
+4. **Push rejected?**: `git pull --rebase=false`, resolve conflicts keeping both teammates' intent where possible, then push again.
 
 ## Project architecture
 
