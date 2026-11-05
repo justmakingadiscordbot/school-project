@@ -12,9 +12,9 @@
 }
 .conv-item:hover { background: var(--surface-2); }
 .conv-item.active {
-  background: linear-gradient(150deg, #26945a, var(--accent)); color: #fff; font-weight: 600;
+  background: linear-gradient(150deg, #2a63c4, var(--accent)); color: #fff; font-weight: 600;
   border-color: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 2px 6px rgba(23, 95, 56, 0.25);
+  box-shadow: 0 2px 6px rgba(23, 63, 128, 0.25);
 }
 .conv-item.active .meta { color: rgba(255, 255, 255, 0.75); }
 .conv-item .meta { color: var(--muted); font-size: 0.78rem; }
@@ -29,8 +29,8 @@
 }
 .msg.me {
   justify-self: end; color: #fff; border: 0; border-radius: 14px; border-bottom-right-radius: 5px;
-  background: linear-gradient(160deg, #26945a, var(--accent));
-  box-shadow: 0 2px 6px rgba(23, 95, 56, 0.22);
+  background: linear-gradient(160deg, #2a63c4, var(--accent));
+  box-shadow: 0 2px 6px rgba(23, 63, 128, 0.22);
 }
 .msg .sender { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 0.2rem; font-weight: 650; }
 .msg .time { display: block; font-size: 0.68rem; opacity: 0.7; margin-top: 0.15rem; }

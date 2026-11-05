@@ -4,7 +4,7 @@
   "description": "Student portal: lessons, quizzes, points, marketplace and chat",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#f7f5ef",
-  "theme_color": "#1f7a48",
+  "background_color": "#f5f6f9",
+  "theme_color": "#1d50a2",
   "icons": [{ "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml" }]
 }
