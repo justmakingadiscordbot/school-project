@@ -61,6 +61,27 @@ The Gemini AI key ships in the committed `.env` — AI features work right after
 - Ask OpenCode to help: *"commit and push my changes"* also works.
 - `data/` (the local SQLite file) is **gitignored** — everyone gets their own database, seeded automatically on first run (see `.env.example` to customize).
 
+## 7. Who publishes, who hosts
+
+Roles are deliberately split:
+
+- **Contributors (you)**: clone, improve, commit, push. Every pushed commit is a
+  published version of the code. You never host the live site — no obligation
+  to keep your machine on.
+- **The repo owner**: runs `host.bat` on their PC. That single window is the
+  live environment (website + API + database) for the phones and for anyone
+  visiting the public HTTPS address it prints. Owner keeps PC on during use.
+
+New version hits your phone-machine flow:
+
+1. Owner pulls: `git pull`
+2. Owner restarts the server window (or reruns `host.bat`)
+3. Installs anything new only if `package.json` changed: `npm install`
+
+For the phone app there is nothing to reinstall for content changes — the app
+loads whatever the server serves. Rebuild the APK only when the wrapper itself
+changes (rare).
+
 ## Project structure
 
 Multi-module app: `src/routes` → `src/services` → `src/db` (see README.md for the full layout). Website lives in `public/` and is served by the same server at http://localhost:3000.
