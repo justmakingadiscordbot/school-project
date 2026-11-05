@@ -1,47 +1,22 @@
 # School Portal app (Android)
 
-A small Android app that opens the portal full-screen on a phone. The data and
-the website still run on the PC; the app just points at it.
+A small Android app that opens the portal on a phone exactly like an installed
+app: full screen, no address bar, no browser chrome. The data and the website
+still run on the PC; the app points at it quietly.
 
 Files:
 
-- `school-portal.apk` — the app, signed and ready to install.
-- (sources of the wrapper live outside this repo, it only wraps the web app)
+- `school-portal.apk` — the app, signed and ready to install (updates install
+  right over the old one).
 
-## 1. Start the school portal on the PC
+## Install on the phone
 
-```
-npm install
-npm start
-```
-
-Leave the window open. The site runs at `http://localhost:3000`.
-
-## 2. Let the phone reach the PC
-
-- Phone and PC must be on the same Wi-Fi (or same network).
-- One time, in an admin PowerShell on the PC:
-
-```
-netsh advfirewall firewall add rule name="School Portal 3000" dir=in action=allow protocol=TCP localport=3000
-```
-
-- Find the PC's address:
-
-```
-ipconfig
-```
-
-Use the IPv4 address next to your network card, e.g. `192.168.1.2`.
-The address bar inside the app is pre-filled with the machine that built the
-APK; change it if your PC has a different address and tap Go (it remembers).
-
-## 3. Install the app on the phone
-
-1. Copy `school-portal.apk` to the phone (send it to yourself on WhatsApp/Telegram
-   as a file, or plug a USB cable and copy it).
+1. Copy `school-portal.apk` to the phone (send it to yourself on WhatsApp or
+   Telegram as a file, or plug a USB cable and copy it).
 2. Open it; Android asks to allow "install from unknown sources" once. Accept.
-3. Open the app. It loads the portal; log in with any demo account:
+3. Open the School Portal icon. That's it — no setup screen.
+
+Log in with any demo account:
 
 | Role    | Email                | Password   |
 | ------- | -------------------- | ---------- |
@@ -52,28 +27,33 @@ APK; change it if your PC has a different address and tap Go (it remembers).
 Photo-of-paper upload in Teacher Zone opens the phone's camera directly from
 the app. The system back button navigates inside the portal normally.
 
-Notes:
+## How it decides where to connect
 
-Notes:
+1. First it tries the public address it was shipped with
+   (`https://...trycloudflare.com` HTTPS), for anywhere-in-the-world use.
+2. If that is unreachable it silently falls back to the school PC's home
+   network address (`http://192.168.1.2:3000`).
+3. If both fail you get a paper-style "Can't reach the portal" page — this
+   means the PC is off or you are offline. It explains starting `npm start`
+   (or `host.bat` for a fresh public address).
 
-- The portal is only reachable while the PC is running `npm start` and the
-  phone is on the same network. A different Wi-Fi or mobile data on the phone
-  will show an error — return to the home network or change the address in
-  the blue bar.
+After the first success every connection uses the address that worked.
 
-## Going public (HTTPS on the internet, any device)
+## Changing the address by hand
 
-Friends not on the same Wi-Fi? Double-click `host.bat` in the repo root. It
-keeps the server running and gives a public `https://…trycloudflare.com`
-address with a valid certificate. Anyone on the internet can open that
-address, and the app works at that address too (type it in the blue bar,
-mobile data included) — as long as the PC stays on and the window stays open.
+**Press and hold anywhere** on the portal screen. A small dialog asks for the
+address — useful when:
 
-The manual equivalent, with `npm start` already running:
+- `host.bat` printed a new public address after a restart (type the new
+  `https://...` address in, press Open).
+- Someone else's PC is hosting (type their address, e.g.
+  `http://192.168.5.10:3000`).
 
-```
-%LOCALAPPDATA%\school-portal\cloudflared.exe tunnel --url http://localhost:3000
-```
+## Hosting reminders
 
-The address changes every time the tunnel restarts. A permanent name needs a
-free Cloudflare account and a one-time `cloudflared login` — ask when needed.
+- Everything lives on the PC: the phone side only needs the app.
+- The portal is reachable while the PC runs `npm start` (and, for the public
+  address, the `host.bat` window stays open).
+- The public address changes every time `host.bat` restarts — after a restart,
+  hold anywhere in the app and enter the fresh address.
+- Same Wi-Fi (LAN) mode needs no extra setup beyond the PC running.
