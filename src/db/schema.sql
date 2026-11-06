@@ -56,10 +56,11 @@ CREATE TABLE IF NOT EXISTS grades (
 
 CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
 
--- School news feed
+-- School news feed (school-wide when group_id is NULL, otherwise per group)
 CREATE TABLE IF NOT EXISTS announcements (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  group_id  INTEGER REFERENCES groups(id) ON DELETE SET NULL, -- scope: school-wide or one group
   title     TEXT NOT NULL,
   body      TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))

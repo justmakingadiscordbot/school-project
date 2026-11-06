@@ -26,6 +26,7 @@ ensureColumn('courses', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON D
 ensureColumn('chat_groups', 'audience', "audience TEXT NOT NULL DEFAULT 'custom' CHECK (audience IN ('custom', 'group', 'class'))");
 ensureColumn('chat_groups', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
 ensureColumn('chat_groups', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE CASCADE');
+ensureColumn('announcements', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
 
 // One-shot rebuild: old databases keep the lesson-based AI tables; the portal
 // now hangs everything off groups. Data that still fits is carried over.

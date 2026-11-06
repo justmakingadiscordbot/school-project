@@ -84,8 +84,10 @@ details > summary { cursor: pointer; }
 
 @media (max-width: 640px) {
   .nav { padding: 0.55rem 0.9rem; }
-  .nav-user { display: none; }
-  .nav .btn { max-width: 6.5rem; }
+  /* the signed-in person stays in the top strip — only the logout button cedes space
+     (the rail keeps its own logout) */
+  .nav-user { display: block; font-size: 0.78rem; max-width: 38vw; overflow: hidden; text-overflow: ellipsis; }
+  .nav .btn { display: none; }
 
   .hero { padding: 2.4rem 0 1.6rem; }
   .hero-badge { box-shadow: 2px 2px 0 rgba(25, 21, 16, 0.25); }

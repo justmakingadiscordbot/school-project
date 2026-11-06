@@ -16,14 +16,17 @@
 
   <main class="container page">
     <header class="page-head reveal">
-      <h1>Announcements</h1>
-      <p>School-wide news and updates.</p>
+      <h1>News</h1>
+      <p>School-wide and class news — you see what belongs to you.</p>
     </header>
 
     <form id="new-post" class="card post-form reveal" hidden>
-      <h2>Post an announcement</h2>
+      <h2>Post news</h2>
       <input type="text" id="title" placeholder="Title" required />
       <textarea id="body" rows="3" placeholder="What's happening?" required></textarea>
+      <label style="max-width:14rem">Audience
+        <select id="audience"><option value="">Whole school</option></select>
+      </label>
       <button class="btn btn-primary" type="submit">Publish</button>
     </form>
 

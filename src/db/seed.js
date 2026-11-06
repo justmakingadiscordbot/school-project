@@ -26,7 +26,7 @@ function seed() {
     'INSERT INTO grades (student_id, course_id, score, max_score, term) VALUES (?, ?, ?, ?, ?)'
   );
   const insertAnnouncement = db.prepare(
-    'INSERT INTO announcements (author_id, title, body) VALUES (?, ?, ?)'
+    'INSERT INTO announcements (author_id, group_id, title, body) VALUES (?, ?, ?, ?)'
   );
   const insertQuiz = db.prepare(
     'INSERT INTO quizzes (course_id, teacher_id, title, reward_points) VALUES (?, ?, ?, ?)'
@@ -75,9 +75,9 @@ function seed() {
     insertGrade.run(student1, course1, 88, 100, 'T1');
     insertGrade.run(student2, course1, 75, 100, 'T1');
 
-    // Announcements
-    insertAnnouncement.run(admin, 'Welcome to the Student Portal!', 'Log in with a demo account: admin@school.edu / admin123, or a student like alex@student.edu / student123.');
-    insertAnnouncement.run(teacher1, 'Variables Bootcamp: study session this week', 'Check Courses for your class material. Questions? Ask your tutor.');
+    // Announcements (school-wide + one scoped to a group)
+    insertAnnouncement.run(admin, null, 'Welcome to the Student Portal!', 'Log in with a demo account: admin@school.edu / admin123, or a student like alex@student.edu / student123.');
+    insertAnnouncement.run(teacher1, s1, 'Secondary 1: study session this week', 'Check Courses for your group material. Questions? Ask your tutor.');
 
     // Marketplace inventory
     insertItem.run('Chips & Soda Combo', 'snack', 'student', 5, 20, 'Cafeteria redemption code');

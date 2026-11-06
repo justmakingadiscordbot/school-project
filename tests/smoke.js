@@ -127,6 +127,24 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const outScope = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: student2.token });
   check('1B student blocked from the 1A room', outScope.status === 403);
 
+  // ---- News: scoped per group, staff-only publishing ----
+  const alexNews = (await api('/announcements', { token: student.token })).data;
+  check('S1 student sees school-wide + own-group news', alexNews.length === 2 && alexNews.some((a) => a.group_name === 'Secondary 1'), JSON.stringify(alexNews.map((a) => a.title)));
+  const samNews = (await api('/announcements', { token: student3.token })).data;
+  check('S2 student sees only school-wide news', samNews.length === 1 && samNews[0].group_name === null, JSON.stringify(samNews.map((a) => a.title)));
+  const rogueNews = await api('/announcements', { token: student.token, method: 'POST', body: { title: 'Student leak', body: 'nope' } });
+  check('students cannot publish news', rogueNews.status === 403);
+  const groupNews = await api('/announcements', { token: teacher.token, method: 'POST', body: { title: 'S1: quiz reminder', body: 'Homework due Friday.', group_id: 1 } });
+  check('teacher publishes group news', groupNews.status === 201 && groupNews.data.group_name === 'Secondary 1', JSON.stringify(groupNews.data).slice(0, 160));
+  const ungranted = await api('/announcements', { token: teacher2.token, method: 'POST', body: { title: 'nope', body: 'nope', group_id: 1 } });
+  check('teacher of another group cannot post there', ungranted.status === 403);
+  const samNewsAfter = (await api('/announcements', { token: student3.token })).data;
+  check('scoped news stays out of the other group', samNewsAfter.length === 1);
+  const alexNewsAfter = (await api('/announcements', { token: student.token })).data;
+  check('own group receives the news', alexNewsAfter.length === 3);
+  const adminNews = (await api('/announcements', { token: admin.token })).data;
+  check('admin sees all news', adminNews.length === 3, `got ${adminNews.length}`);
+
   // ---- Gifts with anti-bribery review ----
   const mayaContacts = (await api('/messages/contacts', { token: student2.token })).data;
   const teacherId = mayaContacts.find((c) => c.role === 'teacher' && c.name.includes('Harper')).id;
