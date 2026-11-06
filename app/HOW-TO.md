@@ -16,13 +16,14 @@ Files:
 2. Open it; Android asks to allow "install from unknown sources" once. Accept.
 3. Open the School Portal icon. That's it — no setup screen.
 
-Log in with any demo account:
+Log in with your account — or tap **Create account** and then:
 
-| Role    | Email                | Password   |
-| ------- | -------------------- | ---------- |
-| admin   | admin@school.edu     | admin123   |
-| teacher | harperr@school.edu   | teacher123 |
-| student | alex@student.edu     | student123 |
+- **Create a school** — you become its admin and get a 6-character join code, or
+- **Join a school** — enter the code your school admin shared with you.
+
+There are no demo accounts anymore: every school is built through the portal
+itself, and the app always shows the latest portal features the moment the PC
+runs the updated site.
 
 Photo-of-paper upload in Teacher Zone opens the phone's camera directly from
 the app. The system back button navigates inside the portal normally.
@@ -54,6 +55,6 @@ address — useful when:
 - Everything lives on the PC: the phone side only needs the app.
 - The portal is reachable while the PC runs `npm start` (and, for the public
   address, the `host.bat` window stays open).
-- The public address changes every time `host.bat` restarts — after a restart,
+- The public address changes every time the tunnel restarts — after a restart,
   hold anywhere in the app and enter the fresh address.
 - Same Wi-Fi (LAN) mode needs no extra setup beyond the PC running.
