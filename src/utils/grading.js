@@ -25,10 +25,34 @@ function matches(key, response) {
   return accepted.some((k) => k === responseNorm);
 }
 
+// True/false accepts the common spellings as well as the exact key words.
+function truthySpelling(text) {
+  const n = normalize(text);
+  if (['true', 't', 'yes', 'y'].includes(n)) return 'true';
+  if (['false', 'f', 'no', 'n'].includes(n)) return 'false';
+  return n;
+}
+
+// The attempt payload may be an array (index-aligned) or a map of
+// question numbers ("1".."n") — both arrive from the UI. Normalize to an array.
+function toAnswerList(answers, count) {
+  if (Array.isArray(answers)) return answers;
+  if (answers && typeof answers === 'object') {
+    // map keys are 1-based question numbers; holes stay blank
+    const list = [];
+    for (const [k, v] of Object.entries(answers)) {
+      if (/^\d+$/.test(k)) list[Number(k) - 1] = v;
+    }
+    return list;
+  }
+  return [];
+}
+
 // Grade a full attempt.
-// questions: [{ prompt, answer, points }]
-// answers:   array/array-like of student responses, index-aligned; "" if blank
+// questions: [{ prompt, answer, type, options, points }]
+// answers:   index-aligned array of student responses; "" if blank
 function gradeAttempt(questions, answers) {
+  const list = toAnswerList(answers, questions.length);
   const results = [];
   let score = 0;
   let maxScore = 0;
@@ -36,7 +60,9 @@ function gradeAttempt(questions, answers) {
   questions.forEach((q, i) => {
     const value = Number(q.points) || 0;
     maxScore += value;
-    const correct = matches(q.answer, answers?.[i] ?? '');
+    const response = list[i] ?? '';
+    const correct =
+      q.type === 'true_false' ? matches(q.answer, truthySpelling(response)) : matches(q.answer, response);
     if (correct) score += value;
     results.push({
       prompt: q.prompt,

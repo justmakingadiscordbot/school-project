@@ -160,27 +160,64 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const noGift = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 9999, reason: 'x', proof: 'y' } });
   check('cannot gift beyond balance', noGift.status === 402);
 
-  // ---- homework & exams ----
+  // ---- homework & exams (fixed sizes: homework 15, exam 5) ----
+  const hwQuestions = Array.from({ length: 15 }, (_, i) => ({ prompt: `Type the keyword number ${i + 1}.`, answer: `kw${i + 1}` }));
   const hw = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: course.data.id, title: 'Variables HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', reward_points: 2, questions: [{ prompt: 'Keyword to declare a constant?', answer: 'const' }] },
+    body: { course_id: course.data.id, title: 'Variables HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', reward_points: 2, questions: hwQuestions },
   });
   check('teacher publishes homework with a due date', hw.status === 201 && hw.data.kind === 'homework');
   const exam = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: course.data.id, title: 'Term Exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', reward_points: 4, questions: [{ prompt: 'HTML stands for?', answer: 'hypertext markup language' }] },
+    body: {
+      course_id: course.data.id, title: 'Term Exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', reward_points: 4,
+      questions: [
+        { type: 'short', prompt: 'What does HTML stand for?', answer: 'hypertext markup language' },
+        { type: 'true_false', prompt: 'HTML describes the structure of a web page.', answer: 'true' },
+        { type: 'multiple_choice', prompt: 'Which one is a markup language?', answer: 'HTML', options: ['HTML', 'SQL', 'HTTP', 'JSON'] },
+        { type: 'complete', prompt: 'HTML defines the web page ______.', answer: 'structure' },
+        { type: 'short', prompt: 'One outdated HTML file extension is?', answer: '.html|.htm' },
+      ],
+    },
   });
   check('teacher publishes an exam', exam.status === 201 && exam.data.kind === 'exam');
+
+  // fixed paper sizes are enforced, plus per-type answer-key rules
+  const badExamCount = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Short exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', questions: Array.from({ length: 4 }, (_, i) => ({ prompt: `Q${i}.`, answer: `a${i}` })) },
+  });
+  check('an exam must carry exactly 5 questions', badExamCount.status === 400, `status ${badExamCount.status}`);
+  const badHwCount = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Short HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', questions: Array.from({ length: 14 }, (_, i) => ({ prompt: `Q${i}.`, answer: `a${i}` })) },
+  });
+  check('homework must carry exactly 15 questions', badHwCount.status === 400, `status ${badHwCount.status}`);
+  const badTf = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Broken TF', kind: 'quiz', reward_points: 0, questions: [{ type: 'true_false', prompt: 'Q?', answer: 'maybe' }] },
+  });
+  check('true/false keys must be the word true or false', badTf.status === 400);
+  const badMc = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Broken MC', kind: 'quiz', reward_points: 0, questions: [{ type: 'multiple_choice', prompt: 'Q?', answer: 'Secret Option', options: ['A', 'B'] }] },
+  });
+  check('multiple-choice keys must be one of the options', badMc.status === 400);
+
+  const examPreview = await api(`/quizzes/${exam.data.id}`, { token: student.token });
+  const mcRow = (examPreview.data.questions || []).find((q) => q.type === 'multiple_choice');
+  check('students see types + options, never keys', Array.isArray(mcRow?.options) && mcRow.options.length === 4 && examPreview.data.questions.every((q) => q.answer === undefined), JSON.stringify(examPreview.data.questions?.[2]).slice(0, 160));
+
   const missingDue = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: course.data.id, title: 'No-due HW', kind: 'homework', questions: [{ prompt: 'A?', answer: 'b' }] },
+    body: { course_id: course.data.id, title: 'No-due HW', kind: 'homework', questions: hwQuestions },
   });
   check('homework requires a due date', missingDue.status === 400);
   const closed = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: course.data.id, title: 'Old HW', kind: 'homework', due_at: '2020-01-01T00:00:00.000Z', questions: [{ prompt: 'A?', answer: 'b' }] },
+    body: { course_id: course.data.id, title: 'Old HW', kind: 'homework', due_at: '2020-01-01T00:00:00.000Z', questions: hwQuestions },
   });
-  const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['b'] } });
+  const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: hwQuestions.map((q) => q.answer) } });
   check('overdue homework blocked', lateTry.status === 403);
 
   // boost needs points the teacher earned
@@ -192,14 +229,20 @@ async function api(path, { token, method = 'GET', body } = {}) {
   check('student sees quiz + homework + exam', kindList.length === 4 && kindList.some((q) => q.kind === 'homework') && kindList.some((q) => q.kind === 'exam'), JSON.stringify(kindList.map((q) => q.kind)));
 
   // exam: strict grading, pass reward, grade recorded
-  const examAttempt = await api(`/quizzes/${exam.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['HyperText Markup Language'] } });
-  check('exam attempt passes & records grade', examAttempt.data.passed === true && examAttempt.data.earnedPoints === 4, JSON.stringify(examAttempt.data).slice(0, 160));
+  const examAttempt = await api(`/quizzes/${exam.data.id}/attempts`, {
+    token: student.token, method: 'POST',
+    body: { answers: ['HyperText Markup Language', 'True', 'HTML', 'structure', '.htm'] },
+  });
+  check('exam (all four types marked strictly) passes & records grade', examAttempt.data.passed === true && examAttempt.data.earnedPoints === 4, JSON.stringify(examAttempt.data).slice(0, 160));
   const mine = (await api('/grades/mine', { token: student.token })).data;
   check('exam grade appears in the student gradebook', (mine.rows || []).some((g) => g.score === examAttempt.data.score && g.max_score === examAttempt.data.maxScore), JSON.stringify(mine).slice(0, 160));
 
   // homework: full-marks points, no grade row
   const wBeforeHw = (await api('/points/wallet', { token: student.token })).data.balance;
-  const hwAttempt = await api(`/quizzes/${hw.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['const'] } });
+  const hwAttempt = await api(`/quizzes/${hw.data.id}/attempts`, {
+    token: student.token, method: 'POST',
+    body: { answers: hwQuestions.map((q) => q.answer) },
+  });
   check('homework full marks earns points', hwAttempt.data.fullMarks === true && hwAttempt.data.earnedPoints === 2 && (await api('/points/wallet', { token: student.token })).data.balance === wBeforeHw + 2);
   const mineAfterHw = (await api('/grades/mine', { token: student.token })).data;
   check('homework leaves the gradebook alone', (mineAfterHw.rows || []).length === 1, `rows ${mineAfterHw.rows.length}`);

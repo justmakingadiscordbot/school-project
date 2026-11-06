@@ -12,6 +12,13 @@
 
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
+  const TYPE_LABELS = {
+    short: 'Short answer',
+    true_false: 'True or false',
+    multiple_choice: 'Multiple choice',
+    complete: 'Complete it',
+  };
+
   // 1. the groups this teacher was granted
   let myGroups = [];
   try { myGroups = await API.get('/groups'); } catch (err) { API.toast(err.message, 'err'); }
@@ -74,7 +81,8 @@
         (q) => `<div class="review-card q-row">
         <div>
           <div class="q-prompt">${q.prompt}</div>
-          <div class="q-key">answer key: <code>${q.answer}</code> · ${q.points} pt
+          <div class="q-key">type: <code>${TYPE_LABELS[q.type] || TYPE_LABELS.short}</code> · answer key: <code>${q.answer}</code> · ${q.points} pt
+            ${Array.isArray(q.options) && q.options.length ? `<div class="muted">options: ${q.options.join(' · ')}</div>` : ''}
             ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
         </div>
         ${q.status === 'published'
@@ -88,10 +96,10 @@
       )
       .join('');
 
-    // defaults: the first pending question drives the exam, the rest homework
+    // defaults: the first 5 pending questions build the exam, the next 15 the homework
     document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel, i) => {
       const key = Number(sel.dataset.qid);
-      if (!slots.has(key)) slots.set(key, i === 0 ? 'test' : 'homework');
+      if (!slots.has(key)) slots.set(key, i < 5 ? 'test' : 'homework');
       sel.value = slots.get(key);
       sel.addEventListener('change', () => {
         slots.set(key, sel.value);
@@ -126,11 +134,13 @@
     const title = document.getElementById('tz-title');
     const groupName = groupSel.selectedOptions[0]?.textContent || 'this group';
     if (!title.value) title.value = `${groupName} — new course`;
-    goBtn.disabled = hw.length === 0 || test.length === 0;
+    const hwOk = hw.length === 15;
+    const exOk = test.length === 5;
+    goBtn.disabled = !(hwOk && exOk);
     goBtn.textContent =
-      hw.length === 0 || test.length === 0
-        ? 'Publish course (need homework + test)'
-        : `Publish course — ${hw.length} homework · ${test.length} exam questions`;
+      !(hwOk && exOk)
+        ? `Publish course — homework ${hw.length}/15 · exam ${test.length}/5`
+        : `Publish course — 15 homework · 5 exam questions`;
   }
 
   // 4. publish the whole course in one shot

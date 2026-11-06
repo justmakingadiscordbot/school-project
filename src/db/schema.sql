@@ -92,12 +92,16 @@ CREATE TABLE IF NOT EXISTS quizzes (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- question types: short (short answer), true_false, multiple_choice, complete (fill the blank)
 CREATE TABLE IF NOT EXISTS quiz_questions (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   quiz_id  INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
   prompt   TEXT NOT NULL,
   -- the strict answer key; | separates accepted alternative answers
   answer   TEXT NOT NULL,
+  -- for multiple choice: the option list as a JSON array (option text as the key)
+  options  TEXT NOT NULL DEFAULT '',
+  type     TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete')),
   points   INTEGER NOT NULL DEFAULT 1
 );
 
@@ -216,6 +220,8 @@ CREATE TABLE IF NOT EXISTS ai_questions (
   quiz_id    INTEGER REFERENCES quizzes(id) ON DELETE SET NULL,
   prompt     TEXT NOT NULL,
   answer     TEXT NOT NULL,
+  options    TEXT NOT NULL DEFAULT '',       -- multiple-choice options as a JSON array
+  type       TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete')),
   points     INTEGER NOT NULL DEFAULT 1,
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'published')),
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE

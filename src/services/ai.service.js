@@ -9,6 +9,7 @@ const { buildPdf } = require('../utils/pdf');
 const config = require('../config');
 const quizzes = require('./quizzes.service');
 const groups = require('./groups.service');
+const { EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/content');
 
 const uploadsDir = path.resolve(__dirname, '../..', config.ai.uploadsDir);
 
@@ -51,8 +52,12 @@ async function analyzeCurriculum(teacher, groupId, images = []) {
     'Return STRICT JSON with exactly this shape:\n' +
     '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
     ' "keyTopics": ["topic"],\n' +
-    ' "questions": [{"prompt": "...", "answer": "short factual answer key; use | for accepted alternatives", "points": 1}]}\n' +
-    'Write 5-7 questions of mixed difficulty (some recall, some understanding). Answers must be short.';
+    ' "questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n' +
+    'Return exactly 20 questions: 5 of type "true_false" (answer is the word true or the word false, options null), ' +
+    '5 of type "multiple_choice" (options: an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence), ' +
+    '5 of type "complete" (a sentence with a ______ blank; "answer" is the missing word or phrase), ' +
+    'and 5 of type "short" (short factual answer key; use | for accepted alternatives). ' +
+    'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set.';
 
   const out = await gemini.generateJson(
     [{ text: prompt }, ...parsed.map((p) => ({ inline_data: { mime_type: p.mime, data: p.data } }))],
@@ -61,7 +66,17 @@ async function analyzeCurriculum(teacher, groupId, images = []) {
 
   const summary = String(out.summary || '').trim();
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.slice(0, 12) : [];
-  const questions = (Array.isArray(out.questions) ? out.questions : []).filter((q) => q?.prompt && q?.answer);
+  const questions = (Array.isArray(out.questions) ? out.questions : [])
+    .filter((q) => q?.prompt && q?.answer)
+    .map((q) => {
+      const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
+      let type = ['short', 'true_false', 'multiple_choice', 'complete'].includes(q.type) ? q.type : 'short';
+      const answer = String(q.answer).trim();
+      // a draft is only usable if its key is checkable for its claimed type
+      if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
+      if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
+      return { type, prompt: String(q.prompt).trim(), answer, options: type === 'multiple_choice' ? opts : [], points: q.points || 1 };
+    });
 
   const info = db
     .prepare('INSERT INTO ai_materials (group_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?)')
@@ -74,17 +89,17 @@ async function analyzeCurriculum(teacher, groupId, images = []) {
     );
 
   const qIns = db.prepare(
-    "INSERT INTO ai_questions (material_id, prompt, answer, points, status, created_by) VALUES (?, ?, ?, ?, 'pending', ?)"
+    "INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, status, created_by) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
   );
   const qIds = questions.map((q) =>
-    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.points || 1, teacher.id).lastInsertRowid
+    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options.length ? JSON.stringify(q.options) : '', q.type, q.points, teacher.id).lastInsertRowid
   );
 
   return {
     materialId: info.lastInsertRowid,
     summary,
     keyTopics,
-    questions: questions.map((q, i) => ({ id: qIds[i], prompt: q.prompt, answer: q.answer, points: q.points || 1, status: 'pending' })),
+    questions: questions.map((q, i) => ({ id: qIds[i], type: q.type, prompt: q.prompt, answer: q.answer, options: q.options, points: q.points, status: 'pending' })),
   };
 }
 
@@ -92,8 +107,14 @@ function materialForTeacher(materialId) {
   const m = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!m) throw new ApiError(404, 'Material not found');
   m.questions = db
-    .prepare('SELECT id, prompt, answer, points, status FROM ai_questions WHERE material_id = ? ORDER BY id')
-    .all(materialId);
+    .prepare('SELECT id, type, prompt, answer, options, points, status FROM ai_questions WHERE material_id = ? ORDER BY id')
+    .all(materialId)
+    .map((q) => {
+      if (q.options) {
+        try { q.options = JSON.parse(q.options); } catch { q.options = []; }
+      }
+      return q;
+    });
   m.docs = db.prepare('SELECT id, kind, file, created_at FROM ai_docs WHERE material_id = ? ORDER BY id').all(materialId);
   m.images = JSON.parse(m.images || '[]');
   return m;
@@ -110,14 +131,16 @@ function approveQuestion(user, questionId) {
   return { id: questionId, status: 'approved' };
 }
 
-function editQuestion(user, questionId, { prompt, answer, points }) {
+function editQuestion(user, questionId, { prompt, answer, options, points }) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status != 'published'").get(questionId);
   if (!q) throw new ApiError(404, 'Editable question not found');
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(q.material_id);
   assertOwn(user, material);
 
-  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, points = ? WHERE id = ?')
-    .run(prompt || q.prompt, answer || q.answer, points || q.points, questionId);
+  let optionsJson = q.options;
+  if (Array.isArray(options)) optionsJson = options.length ? JSON.stringify(options.map((o) => String(o).trim()).filter(Boolean)) : '';
+  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, options = ?, points = ? WHERE id = ?')
+    .run(prompt || q.prompt, answer || q.answer, optionsJson || '', points || q.points, questionId);
   return { id: questionId, updated: true };
 }
 
@@ -150,11 +173,11 @@ async function publishCourse(user, materialId, {
     if (Array.isArray(ids) && ids.length) {
       const uniq = [...new Set(ids.map(Number).filter(Number.isInteger))];
       list = uniq
-        .map((qe) => db.prepare('SELECT id, status, prompt, answer, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
+        .map((qe) => db.prepare('SELECT id, status, type, prompt, answer, options, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
         .filter(Boolean);
     } else {
       list = db
-        .prepare("SELECT id, status, prompt, answer, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
+        .prepare("SELECT id, status, type, prompt, answer, options, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
         .all(materialId);
     }
     if (!list.length) throw new ApiError(400, `Assign at least one question to the ${label}`);
@@ -164,10 +187,17 @@ async function publishCourse(user, materialId, {
     return list;
   };
 
+  // fixed paper sizes: homework 15 questions, exam 5 questions
   const homework = chosenFor(homework_question_ids, 'homework');
   const exam = chosenFor(exam_question_ids, 'exam');
   const dup = homework.filter((h) => exam.some((e) => e.id === h.id));
   if (dup.length) throw new ApiError(409, 'A question cannot be in both the homework and the exam');
+  if (homework.length !== HOMEWORK_QUESTION_COUNT) {
+    throw new ApiError(400, `A homework has exactly ${HOMEWORK_QUESTION_COUNT} questions (picked ${homework.length})`);
+  }
+  if (exam.length !== EXAM_QUESTION_COUNT) {
+    throw new ApiError(400, `An exam has exactly ${EXAM_QUESTION_COUNT} questions (picked ${exam.length})`);
+  }
 
   // the pack hangs off its own course record for this group
   let code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
@@ -337,7 +367,14 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
     seen.add(q.id);
     const questions = keys
       ? questionsWithKeysLike(q.id)
-      : db.prepare('SELECT id, prompt, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
+      : db.prepare('SELECT id, prompt, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
+    questions.forEach((one) => {
+      if (one.options) {
+        try { one.options = JSON.parse(one.options); } catch { one.options = []; }
+      } else if ('options' in one) {
+        delete one.options;
+      }
+    });
     const entry = {
       ...q,
       questions,
@@ -352,7 +389,15 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
 }
 
 function questionsWithKeysLike(quizId) {
-  return db.prepare('SELECT id, prompt, answer, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+  const rows = db.prepare('SELECT id, prompt, answer, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+  return rows.map((row) => {
+    if (row.options) {
+      try { row.options = JSON.parse(row.options); } catch { row.options = []; }
+    } else {
+      delete row.options;
+    }
+    return row;
+  });
 }
 
 // which materials a user may open, by role

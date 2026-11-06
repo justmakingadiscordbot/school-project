@@ -157,14 +157,16 @@
       return `<div class="panel-card"><h2>${label}</h2>
         <p><span class="badge-pass">Completed</span> <span class="muted">— one attempt only, results stay graded.</span></p></div>`;
     }
+    const typeLabel = { short: 'Short answer', true_false: 'True or false', multiple_choice: 'Multiple choice', complete: 'Complete the sentence' };
     const qInputs = kindQuiz.questions
       .map(
         (q, i) => `<div class="card q-card" style="--d:${(i * 0.06).toFixed(2)}s">
           <div style="display:flex;gap:.6rem;align-items:baseline">
             <span style="font-family:var(--serif);font-weight:700">${i + 1}.</span>
-            <div>
+            <div style="flex:1">
               <div class="q-prompt">${q.prompt}</div>
-              <input name="a${i + 1}" placeholder="Your answer…" autocomplete="off" />
+              ${inputFor(q, i)}
+              <div class="muted" style="font-size:.72rem;margin-top:.2rem">${typeLabel[q.type] || typeLabel.short}</div>
               ${isOwner && q.answer != null ? `<div class="q-key" style="margin-top:.3rem">answer key: <code>${q.answer}</code></div>` : ''}
             </div>
           </div>
@@ -193,14 +195,39 @@
       </div>`;
   }
 
+  // answer input depends on the question type
+  function inputFor(q, i) {
+    const n = i + 1;
+    if (q.type === 'true_false') {
+      return `<div class="q-choices">
+        <label><input type="radio" name="a${n}" value="True" required /><span>True</span></label>
+        <label><input type="radio" name="a${n}" value="False" /><span>False</span></label>
+      </div>`;
+    }
+    if (q.type === 'multiple_choice') {
+      const opts = Array.isArray(q.options) ? q.options : [];
+      return `<div class="q-choices">
+        ${opts.map((o) => `<label><input type="radio" name="a${n}" value="${String(o).replace(/"/g, '&quot;')}" required /><span>${o}</span></label>`).join('')}
+      </div>`;
+    }
+    const hint = q.type === 'complete' ? 'Missing word…' : 'Your answer…';
+    return `<input name="a${n}" placeholder="${hint}" autocomplete="off" />`;
+  }
+
   function wireQuizTab(kindQuiz) {
     const form = document.getElementById('attempt-form');
     if (!form || !kindQuiz || !isStudent) return;
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const answers = {};
-      form.querySelectorAll('input[name^=a]').forEach((inp, idx) => {
-        answers[idx + 1] = inp.value.trim();
+      kindQuiz.questions.forEach((q, i) => {
+        if (q.type === 'true_false' || q.type === 'multiple_choice') {
+          const checked = form.querySelector(`input[name="a${i + 1}"]:checked`);
+          answers[i + 1] = checked ? checked.value : '';
+        } else {
+          const inp = form.querySelector(`input[name="a${i + 1}"]:not([type=radio])`);
+          answers[i + 1] = inp ? inp.value.trim() : '';
+        }
       });
       try {
         const r = await API.post(`/quizzes/${kindQuiz.id}/attempts`, { answers });

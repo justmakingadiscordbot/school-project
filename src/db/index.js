@@ -28,6 +28,10 @@ ensureColumn('chat_groups', 'audience', "audience TEXT NOT NULL DEFAULT 'custom'
 ensureColumn('chat_groups', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
 ensureColumn('chat_groups', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE CASCADE');
 ensureColumn('announcements', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
+ensureColumn('quiz_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete'))");
+ensureColumn('quiz_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
+ensureColumn('ai_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete'))");
+ensureColumn('ai_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
 
 // ---- member numbers ("SP-0004"): one unique signed ID per user -----------------
 // The counter starts above every already-issued number, so values are stable and never reused.

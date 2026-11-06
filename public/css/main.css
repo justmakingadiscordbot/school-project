@@ -390,6 +390,19 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .q-card { margin-bottom: 1rem; }
 .q-card .q-prompt { font-weight: 600; margin-bottom: 0.6rem; color: var(--heading); }
 
+/* true/false + multiple-choice pickers: square ledger stamps, not pills */
+.q-choices { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 0.1rem 0 0.25rem; }
+.q-choices label {
+  display: inline-flex; align-items: center;
+  border: 1.5px solid var(--ink); padding: 0.4rem 0.7rem;
+  font-size: 0.88rem; cursor: pointer; background: var(--paper, #f0ede3);
+  transition: background var(--speed), color var(--speed);
+}
+.q-choices label input { position: absolute; opacity: 0; pointer-events: none; }
+.q-choices label span::before { content: '\25A1\00a0'; }
+.q-choices label:has(input:checked) { background: var(--accent); color: #fff; box-shadow: 2px 2px 0 var(--ink); }
+.q-choices label:has(input:checked) span::before { content: '\25A0\00a0'; }
+
 .back-row { margin-bottom: 1rem; }
 
 /* ---------- review blocks ---------- */

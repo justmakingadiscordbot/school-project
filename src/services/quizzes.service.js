@@ -4,6 +4,7 @@ const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 const { gradeAttempt } = require('../utils/grading');
 const points = require('./points.service');
+const { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/content');
 const {
   FULL_MARK_STUDENT_REWARD,
   TEACHER_FULLMARK_BONUS,
@@ -11,6 +12,59 @@ const {
 } = require('../config/economy');
 
 const KINDS = ['quiz', 'homework', 'exam'];
+
+// options arrive as an array of strings (multiple choice); stored as JSON text
+function cleanOptions(type, options) {
+  if (type !== 'multiple_choice') return '';
+  if (!Array.isArray(options)) throw new ApiError(400, 'Multiple choice needs a list of options');
+  const list = options.map((o) => String(o).trim()).filter(Boolean);
+  if (list.length < 2 || list.length > 6) throw new ApiError(400, 'Multiple choice needs between 2 and 6 options');
+  if (new Set(list.map((o) => o.toLowerCase())).size !== list.length) {
+    throw new ApiError(400, 'Multiple-choice options must be different from each other');
+  }
+  return JSON.stringify(list);
+}
+
+// validates one incoming question and shapes it for storage
+function shapeQuestion(q) {
+  requireFields({ prompt: q.prompt, answer: q.answer }, ['prompt', 'answer']);
+  const type = q.type || 'short';
+  if (!QUESTION_TYPES.includes(type)) throw new ApiError(400, 'Unknown question type');
+  const answer = String(q.answer).trim();
+  if (type === 'true_false') {
+    const norm = answer.toLowerCase();
+    if (!['true', 'false'].includes(norm.split('|')[0])) {
+      throw new ApiError(400, 'True/false questions answer with the word true or false');
+    }
+  }
+  if (type === 'multiple_choice') {
+    let raw = q.options;
+    if (typeof raw === 'string') {
+      try { raw = JSON.parse(raw); } catch { raw = null; }
+    }
+    if (!Array.isArray(raw) || !raw.some((o) => String(o).trim() === answer)) {
+      throw new ApiError(400, 'The answer key must be one of the multiple-choice options');
+    }
+  }
+  return {
+    prompt: String(q.prompt).trim(),
+    answer,
+    options: cleanOptions(type, Array.isArray(q.options) ? q.options : (typeof q.options === 'string' ? (() => { try { return JSON.parse(q.options); } catch { return []; } })() : [])),
+    type,
+    points: q.points || 1,
+  };
+}
+
+// options column holds JSON text; hand the UI a plain array (or undefined)
+function withOptions(row) {
+  if (!row) return row;
+  if (row.options) {
+    try { row.options = JSON.parse(row.options); } catch { row.options = []; }
+  } else if ('options' in row) {
+    delete row.options; // short / true_false questions carry no options
+  }
+  return row;
+}
 
 function assertOwnsCourse(teacher, courseId) {
   const course = db.prepare('SELECT id, teacher_id, group_id FROM courses WHERE id = ?').get(courseId);
@@ -31,16 +85,26 @@ function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_R
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new ApiError(400, 'Add at least one question with its answer key');
   }
+  // fixed paper sizes: exams are 5 questions, homework is 15
+  if (kind === 'exam' && questions.length !== EXAM_QUESTION_COUNT) {
+    throw new ApiError(400, `An exam has exactly ${EXAM_QUESTION_COUNT} questions (got ${questions.length})`);
+  }
+  if (kind === 'homework' && questions.length !== HOMEWORK_QUESTION_COUNT) {
+    throw new ApiError(400, `Homework has exactly ${HOMEWORK_QUESTION_COUNT} questions (got ${questions.length})`);
+  }
   assertOwnsCourse(teacher, course_id);
+
+  const shaped = questions.map(shapeQuestion);
 
   const tx = db.transaction(() => {
     const info = db
       .prepare("INSERT INTO quizzes (course_id, teacher_id, title, kind, due_at, reward_points) VALUES (?, ?, ?, ?, ?, ?)")
       .run(course_id, teacher.id, title, kind, due_at, reward_points);
-    const qIns = db.prepare('INSERT INTO quiz_questions (quiz_id, prompt, answer, points) VALUES (?, ?, ?, ?)');
-    for (const q of questions) {
-      requireFields({ prompt: q.prompt, answer: q.answer }, ['prompt', 'answer']);
-      qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.points || 1);
+    const qIns = db.prepare(
+      'INSERT INTO quiz_questions (quiz_id, prompt, answer, options, type, points) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+    for (const q of shaped) {
+      qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options, q.type, q.points);
     }
     return info.lastInsertRowid;
   });
@@ -60,13 +124,17 @@ function get(id) {
 // For students: questions without the answer keys
 function questionsForStudent(quizId) {
   return db
-    .prepare('SELECT id, prompt, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
-    .all(quizId);
+    .prepare('SELECT id, prompt, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
+    .all(quizId)
+    .map(withOptions);
 }
 
 // For the quiz's author/admin: includes answer keys
 function questionsWithKeys(quizId) {
-  return db.prepare('SELECT id, prompt, answer, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+  return db
+    .prepare('SELECT id, prompt, answer, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
+    .all(quizId)
+    .map(withOptions);
 }
 
 // Teacher spends their own points to raise this quiz's student reward pool.
