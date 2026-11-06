@@ -11,6 +11,49 @@
   let studentDirectory = [];
   let treeCache = [];
 
+  // ---------- courses (admin opens real course records) ----------
+  function populateCourseGroups() {
+    const sel = document.getElementById('course-group');
+    sel.innerHTML =
+      '<option value="">(school-wide)</option>' +
+      treeCache.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
+  }
+
+  async function loadCourses() {
+    const courses = await API.get('/courses');
+    const box = document.getElementById('course-list');
+    box.innerHTML = courses
+      .map(
+        (c) => `<div class="review-card">
+        <strong>${c.code}</strong> ${c.title}
+        <span class="muted">group: ${c.group_name || 'school-wide'} · teacher: ${c.teacher_name || 'unassigned'} · ${c.students_count} students</span>
+      </div>`
+      )
+      .join('') || '<p class="muted">No courses yet — open one above or publish from the Teacher Zone.</p>';
+  }
+
+  async function refreshPickers() {
+    populateCourseGroups();
+    await loadCourses();
+  }
+
+  document.getElementById('course-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await API.post('/courses', {
+        code: document.getElementById('course-code').value,
+        title: document.getElementById('course-title').value,
+        credits: Number(document.getElementById('course-credits').value) || 3,
+        group_id: document.getElementById('course-group').value ? Number(document.getElementById('course-group').value) : null,
+      });
+      API.toast(`Course ${r.code} opened`, 'gold');
+      e.target.reset();
+      await refreshPickers();
+    } catch (err) {
+      API.toast(err.message, 'err');
+    }
+  });
+
   async function loadPickers() {
     teachers = (await API.get('/admin/users')).filter((u) => u.role === 'teacher' || u.role === 'admin');
     studentDirectory = await API.get('/students');
@@ -154,6 +197,7 @@
   async function refreshTree() {
     await loadPickers();
     await loadGroups();
+    await refreshPickers();
     if (typeof loadRooms === 'function') await loadRooms();
   }
 

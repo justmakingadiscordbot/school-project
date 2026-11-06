@@ -13,10 +13,12 @@ const {
 const KINDS = ['quiz', 'homework', 'exam'];
 
 function assertOwnsCourse(teacher, courseId) {
-  const course = db.prepare('SELECT id, teacher_id FROM courses WHERE id = ?').get(courseId);
+  const course = db.prepare('SELECT id, teacher_id, group_id FROM courses WHERE id = ?').get(courseId);
   if (!course) throw new ApiError(404, 'Course not found');
   if (teacher.role !== 'admin' && course.teacher_id !== teacher.id) {
-    throw new ApiError(403, 'You can only manage quizzes for your own courses');
+    const granted = course.group_id != null
+      && !!db.prepare('SELECT 1 FROM teacher_groups WHERE teacher_id = ? AND group_id = ?').get(teacher.id, course.group_id);
+    if (!granted) throw new ApiError(403, 'You can only manage quizzes for your own courses or granted groups');
   }
   return course;
 }

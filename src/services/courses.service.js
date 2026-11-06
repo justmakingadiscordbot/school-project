@@ -2,6 +2,7 @@
 // No catalog: students only see their group's courses, staff see their slice.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
+const { requireFields } = require('../utils/validators');
 
 function list(user) {
   if (user.role === 'admin') {
@@ -58,4 +59,34 @@ function get(user, id) {
   return course;
 }
 
-module.exports = { list, get };
+// Admin: open an empty course record by hand (teachers then publish its material/quizzes;
+// the AI publish flow creates its own records too). Nothing fake — the admin builds it.
+function create(admin, { code, title, credits = 3, teacher_id = null, group_id = null }) {
+  if (admin.role !== 'admin') throw new ApiError(403, "Only admins open course records");
+  const fields = { code, title };
+  requireFields(fields, ['code', 'title']);
+  code = String(code).trim().toUpperCase();
+  if (db.prepare('SELECT id FROM courses WHERE code = ?').get(code)) {
+    throw new ApiError(409, `Course code ${code} is already in use`);
+  }
+  let teacherId = null;
+  if (teacher_id != null && teacher_id !== '') {
+    teacherId = Number(teacher_id);
+    if (!db.prepare("SELECT id FROM users WHERE id = ? AND role IN ('teacher', 'admin')").get(teacherId)) {
+      throw new ApiError(404, 'Teacher not found');
+    }
+  }
+  if (group_id != null && group_id !== '') {
+    const group = db.prepare('SELECT id FROM groups WHERE id = ?').get(Number(group_id));
+    if (!group) throw new ApiError(404, 'Group not found');
+    group_id = group.id;
+  } else {
+    group_id = null;
+  }
+  const info = db
+    .prepare('INSERT INTO courses (code, title, credits, teacher_id, group_id) VALUES (?, ?, ?, ?, ?)')
+    .run(code, String(title).trim(), Number(credits) || 3, teacherId, group_id);
+  return db.prepare('SELECT * FROM courses WHERE id = ?').get(info.lastInsertRowid);
+}
+
+module.exports = { list, get, create };

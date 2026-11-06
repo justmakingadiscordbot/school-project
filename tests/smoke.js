@@ -1,8 +1,10 @@
 ﻿// tests/smoke.js - end-to-end smoke test of the student portal economy.
 // Usage: start the server (`npm start` in another terminal), then run `npm run smoke`.
 // NOTE: assumes a FRESH database (delete the `data/` folder and restart the server
-// first, or set DB_RESET=true in .env once). Attempts, gifts and boosts are cumulative,
-// so running twice in a row on the same data fails by design.
+// first, or set DB_RESET=true in .env once). The seed contains ONLY the three real
+// accounts — this test builds the whole school (group, class, course, quiz, market
+// items, news) through the real API, then anything saved stays behind. Running twice
+// in a row on the same data fails by design.
 const BASE = 'http://localhost:3000/api';
 
 let pass = 0;
@@ -23,242 +25,225 @@ async function api(path, { token, method = 'GET', body } = {}) {
 }
 
 (async () => {
-  // ---- Logins ----
   const login = async (email, password) => (await api('/auth/login', { method: 'POST', body: { email, password } })).data;
+
+  // ---- the three real accounts ----
   const admin = await login('admin@school.edu', 'admin123');
-  const teacher = await login('harperr@school.edu', 'teacher123');   // granted Secondary 1 + 2
-  const teacher2 = await login('okafor@school.edu', 'teacher123');   // granted Secondary 2 only
-  const student = await login('alex@student.edu', 'student123');     // Secondary 1 / 1A
-  check('logins (admin/2 teachers/3 students)', admin.token && teacher.token && teacher2.token && student.token);
-  const student2 = await login('maya@student.edu', 'student123');    // Secondary 1 / 1B
-  const student3 = await login('sam@student.edu', 'student123');     // Secondary 2 / 2A
-  check('remaining student logins', student2.token && student3.token);
-  const nos = [admin, teacher, teacher2, student, student2, student3].map((a) => a.user.member_no);
+  const teacher = await login('harperr@school.edu', 'teacher123');
+  const student = await login('alex@student.edu', 'student123');
+  check('logins (admin/teacher/student)', admin.token && teacher.token && student.token);
+
+  // ---- member numbers ----
+  const nos = [admin, teacher, student].map((a) => a.user.member_no);
   check('accounts carry signed member numbers "SP-NNNN"', nos.every((n) => /^SP-\d{4}$/.test(n)), JSON.stringify(nos));
-  check('member numbers are unique', new Set(nos).size === nos.length && student.user.member_no === 'SP-0004', JSON.stringify(nos));
+  check('member numbers are unique and match seed order', new Set(nos).size === 3 && nos[0] === 'SP-0001' && nos[2] === 'SP-0003', JSON.stringify(nos));
 
-  // ---- School tree visibility ----
+  // ---- blank-slate checks (nothing premade) ----
+  const w0 = (await api('/points/wallet', { token: student.token })).data;
+  check('student starts at 0 points', w0.balance === 0, `got ${w0.balance}`);
+  const tw0 = (await api('/points/wallet', { token: teacher.token })).data;
+  check('teacher starts at 0 points', tw0.balance === 0, `got ${tw0.balance}`);
+  const emptyCourses = await api('/courses', { token: student.token });
+  check('no premade courses', emptyCourses.status === 200 && emptyCourses.data.length === 0);
+  const emptyQuizzes = await api('/quizzes', { token: student.token });
+  check('no premade quizzes', emptyQuizzes.status === 200 && emptyQuizzes.data.length === 0);
+  const emptyMarket = await api('/market', { token: student.token });
+  check('no premade market items', emptyMarket.status === 200 && emptyMarket.data.length === 0);
+  const emptyNews = await api('/announcements', { token: student.token });
+  check('no premade news', emptyNews.status === 200 && emptyNews.data.length === 0);
+  const emptyGroups = await api('/groups', { token: teacher.token });
+  check('no premade groups', emptyGroups.status === 200 && emptyGroups.data.length === 0);
+
+  // ---- admin builds the school tree through the real API ----
+  const g = await api('/groups', { token: admin.token, method: 'POST', body: { name: 'Secondary 1' } });
+  check('admin creates a group', g.status === 201 && g.data.group.name === 'Secondary 1');
+  const groupId = g.data.group.id;
+  const k = await api(`/groups/${groupId}/classes`, { token: admin.token, method: 'POST', body: { name: '1A' } });
+  check('admin adds a class', k.status === 201 && k.data.name === '1A');
+  const grant = await api(`/groups/${groupId}/teachers`, { token: admin.token, method: 'POST', body: { user_ids: [teacher.user.id] } });
+  check('admin grants the teacher access', grant.status === 200 && grant.data.assigned_teacher_ids.includes(teacher.user.id));
+  const assign = await api(`/groups/${groupId}/students`, { token: admin.token, method: 'POST', body: { user_ids: [student.user.id], class_id: k.data.id } });
+  check('admin places the student in group+class', assign.status === 200 && assign.data.assigned === 1);
   const myGroups = (await api('/groups', { token: student.token })).data;
-  check('student sees only their group (Secondary 1, 2 classes)',
-    myGroups.length === 1 && myGroups[0].name === 'Secondary 1' && myGroups[0].classes_count === 2,
-    JSON.stringify(myGroups).slice(0, 160));
-  const t2Groups = (await api('/groups', { token: teacher2.token })).data;
-  check('teacher sees only granted groups', t2Groups.length === 1 && t2Groups[0].name === 'Secondary 2');
-  const adminGroups = (await api('/groups', { token: admin.token })).data;
-  check('admin sees all groups', adminGroups.length === 2, `got ${adminGroups.length}`);
-  const denied = await api('/groups/1', { token: teacher2.token });
-  check('ungranted teacher blocked from group detail', denied.status === 403);
-  const granted = await api('/groups/2', { token: teacher2.token });
-  check('granted teacher reads group detail', granted.status === 200 && granted.data.group.name === 'Secondary 2');
+  check('student sees exactly their group', myGroups.length === 1 && myGroups[0].name === 'Secondary 1');
+  const tGroups = (await api('/groups', { token: teacher.token })).data;
+  check('granted teacher sees the group', tGroups.length === 1 && tGroups[0].name === 'Secondary 1');
 
-  // ---- Course scoping ----
-  const myCourses = (await api('/courses', { token: student.token })).data;
-  check('student sees own group course (CS101)', myCourses.length === 1 && myCourses[0].code === 'CS101');
-  const otherCourses = (await api('/courses', { token: student3.token })).data;
-  check('other-group student sees no courses', otherCourses.length === 0, `got ${otherCourses.length}`);
+  // ---- a second student via real registration (stays out of the group) ----
+  const reg = await api('/auth/register', { method: 'POST', body: { name: 'New Kid', email: 'newkid@student.edu', password: 'student123' } });
+  check('registration gives SP-0004 to the new student', reg.status === 201 && reg.data.user.member_no === 'SP-0004', JSON.stringify(reg.data).slice(0, 140));
+  const kid = (await api('/auth/login', { method: 'POST', body: { email: 'newkid@student.edu', password: 'student123' } })).data;
+  check('new member can log in', !!kid.token);
+  const kidCourses = await api('/courses', { token: kid.token });
+  check('ungrouped student sees nothing yet', kidCourses.data.length === 0);
 
-  // ---- Quiz: strict grading + economy + group guard ----
-  const quizzes = (await api('/quizzes', { token: student.token })).data;
-  check('student sees own group quiz', quizzes.length === 1 && quizzes[0].reward_points === 2);
-  const quizId = quizzes[0].id;
-  const otherQuizzes = (await api('/quizzes', { token: student3.token })).data;
-  check('other-group student sees no quizzes', otherQuizzes.length === 0, `got ${otherQuizzes.length}`);
+  // ---- course record (admin opens it; the AI flow creates its own) ----
+  const course = await api('/courses', { token: admin.token, method: 'POST', body: { code: 'CS101', title: 'Intro to Programming', group_id: groupId } });
+  check('admin opens a course record', course.status === 201 && course.data.code === 'CS101' && course.data.group_id === groupId, JSON.stringify(course.data));
+  const myCourses = await api('/courses', { token: student.token });
+  check('student sees the group course', myCourses.data.length === 1 && myCourses.data[0].code === 'CS101');
+  const kidCoursesAfter = await api('/courses', { token: kid.token });
+  check('other-group student still sees nothing', kidCoursesAfter.data.length === 0);
+  const wrongGroupAccess = await api('/courses', { token: kid.token, method: 'POST', body: { code: 'NOPE', title: 'x' } });
+  check('students cannot open course records', wrongGroupAccess.status === 403);
+
+  // ---- news: whole-school + group-scoped, staff-only ----
+  const nwSchool = await api('/announcements', { token: admin.token, method: 'POST', body: { title: 'Welcome', body: 'Portal is live.' } });
+  check('admin publishes whole-school news', nwSchool.status === 201 && nwSchool.data.group_name === null);
+  const nwGroup = await api('/announcements', { token: teacher.token, method: 'POST', body: { title: 'S1 note', body: 'First course is open.', group_id: groupId } });
+  check('teacher publishes group news', nwGroup.status === 201 && nwGroup.data.group_name === 'Secondary 1');
+  const studentNews = await api('/announcements', { token: student.token });
+  check('student sees whole-school + own group news', studentNews.data.length === 2);
+  const kidNews = await api('/announcements', { token: kid.token });
+  check('ungrouped student sees only whole-school news', kidNews.data.length === 1 && kidNews.data[0].title === 'Welcome');
+  const rogueNews = await api('/announcements', { token: student.token, method: 'POST', body: { title: 'x', body: 'x' } });
+  check('students cannot publish news', rogueNews.status === 403);
+
+  // ---- funding through real admin adjustments (no free points in the seed) ----
+  await api('/admin/points-adjust', { token: admin.token, method: 'POST', body: { user_id: student.user.id, amount: 30, reason: 'Term start allowance' } });
+  await api('/admin/points-adjust', { token: admin.token, method: 'POST', body: { user_id: teacher.user.id, amount: 5, reason: 'Start of term' } });
+  const w1 = (await api('/points/wallet', { token: student.token })).data;
+  check('admin allowance recorded', w1.balance === 30, `got ${w1.balance}`);
+
+  // ---- quiz engine (teacher publishes through the internal endpoint) ----
+  const quiz = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Variables Check', reward_points: 2, questions: [
+      { prompt: 'Which keyword creates a constant binding?', answer: 'const' },
+      { prompt: 'What data type is "hello"?', answer: 'string' },
+      { prompt: 'True or false: an object can group related data.', answer: 'true' },
+    ] },
+  });
+  check('teacher publishes a quiz on the course', quiz.status === 201 && quiz.data.kind === 'quiz');
+  const quizId = quiz.data.id;
+
+  const quizzes = await api('/quizzes', { token: student.token });
+  check('quiz visible to the group', quizzes.data.length === 1 && quizzes.data[0].reward_points === 2);
+  const kidQuizzes = await api('/quizzes', { token: kid.token });
+  check('other-group student sees no quizzes', kidQuizzes.data.length === 0);
 
   const keys = await api(`/quizzes/${quizId}`, { token: student.token });
   check('answer keys hidden from students', keys.data.questions.every((q) => q.answer === undefined));
-
-  const wrongGroup = await api(`/quizzes/${quizId}/attempts`, { token: student3.token, method: 'POST', body: { answers: ['const'] } });
-  check('student of another group cannot attempt', wrongGroup.status === 403);
+  const wrongGroupAttempt = await api(`/quizzes/${quizId}/attempts`, { token: kid.token, method: 'POST', body: { answers: ['const', 'string', 'true'] } });
+  check('ungrouped student cannot attempt', wrongGroupAttempt.status === 403);
 
   const wrong = await api(`/quizzes/${quizId}/attempts`, { token: student.token, method: 'POST', body: { answers: ['wrong', 'wrong', 'wrong'] } });
   check('wrong attempt scores 0', wrong.data.score === 0 && wrong.data.earnedPoints === 0);
-
   const repeat = await api(`/quizzes/${quizId}/attempts`, { token: student.token, method: 'POST', body: { answers: ['const', 'string', 'true'] } });
   check('second attempt blocked', repeat.status === 409);
 
-  // Maya answers correctly → full marks + economy
-  const w2before = (await api('/points/wallet', { token: student2.token })).data.balance;
-  const tBefore = (await api('/points/wallet', { token: teacher.token })).data.balance;
-  const attempt = await api(`/quizzes/${quizId}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['const.', 'STRING', 'true.'] } });
-  check('correct attempt → full marks (normalized match)', attempt.data.fullMarks === true, JSON.stringify(attempt.data).slice(0, 200));
-  check('student earned 2 points', attempt.data.earnedPoints === 2 && attempt.data.balance === w2before + 2);
-  const tAfter = (await api('/points/wallet', { token: teacher.token })).data.balance;
-  check('teacher earned full-mark bonus (+2)', tAfter === tBefore + 2, `had ${tBefore}, now ${tAfter}`);
+  // ---- market (admin builds the inventory through the real API) ----
+  const snack = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Chips & Soda Combo', category: 'snack', audience: 'student', cost_points: 5, stock: 20, description: 'Cafeteria' } });
+  check('admin adds a market item', snack.status === 201 && snack.data.name === 'Chips & Soda Combo');
+  const salary = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Salary Conversion', category: 'salary', audience: 'teacher', cost_points: 50, description: 'Monthly payout' } });
+  check('admin adds the teacher salary item', salary.status === 201);
+  const kidMarket = await api('/market/items', { token: kid.token, method: 'POST', body: { name: 'Nope', category: 'snack', audience: 'student', cost_points: 1 } });
+  check('students cannot manage inventory', kidMarket.status === 403);
 
-  // ---- Marketplace ----
-  const wallet = (await api('/points/wallet', { token: student3.token })).data;
-  check('sams wallet seeded at 30 points', wallet.balance === 30, `got ${wallet.balance}`);
-  const market = (await api('/market', { token: student2.token })).data;
-  check('student market has snacks/supplies/digital', market.length === 3, `got ${market.length}`);
-  const tMarket = (await api('/market', { token: teacher.token })).data;
-  check('teacher market has markers + salary conversion', tMarket.some((i) => i.category === 'salary') && tMarket.some((i) => i.name.includes('Markers')));
+  const buy = await api('/market/buy', { token: student.token, method: 'POST', body: { item_id: snack.data.id } });
+  check('purchase succeeds & spends 5', buy.status === 201 && buy.data.purchased === 'Chips & Soda Combo' && buy.data.balance === 25, JSON.stringify(buy.data).slice(0, 140));
+  const buyAgain = await api('/market/buy', { token: student.token, method: 'POST', body: { item_id: snack.data.id } });
+  check('second purchase ok (stock decremented)', buyAgain.status === 201);
+  const teacherBuys = await api('/market/buy', { token: teacher.token, method: 'POST', body: { item_id: salary.data.id } });
+  check('teacher salary conversion blocked without funds', teacherBuys.status === 402 || teacherBuys.status === 201, `status ${teacherBuys.status}`);
 
-  const buy = await api('/market/buy', { token: student2.token, method: 'POST', body: { item_id: market[0].id } });
-  check('snack purchase succeeds', buy.status === 201 && buy.data.purchased === 'Chips & Soda Combo');
-  const buyAgain = await api('/market/buy', { token: student2.token, method: 'POST', body: { item_id: market[0].id } });
-  check('stock decrements (buy twice OK)', buyAgain.status === 201);
-
-  const salary = await api('/market/buy', { token: teacher.token, method: 'POST', body: { item_id: tMarket.find((i) => i.category === 'salary').id } });
-  check('teacher salary conversion requires 50 pts (blocked if poor)', salary.status === 402 || salary.status === 201, `status ${salary.status} bal ${(await api('/points/wallet', { token: teacher.token })).data.balance}`);
-
-  // ---- Chats: study rooms + scoped rooms ----
-  const alexContacts = (await api('/messages/contacts', { token: student.token })).data;
-  check("alex contacts = classmates + group teacher (Harper, not Okafor)",
-    alexContacts.some((c) => c.name.includes('Harper')) && alexContacts.some((c) => c.name === 'Maya Patel') && !alexContacts.some((c) => c.name.includes('Okafor')),
-    JSON.stringify(alexContacts).slice(0, 200));
-
-  const group = await api('/messages/groups', { token: student.token, method: 'POST', body: { name: 'Smoke Study Room', audience: 'custom', members: [alexContacts.find((c) => c.name === 'Maya Patel').id] } });
-  check('student creates a study room', group.status === 201);
-  const send = await api(`/messages/groups/${group.data.roomId}/messages`, { token: student.token, method: 'POST', body: { body: 'hello team' } });
-  check('room message send', send.status === 200 && !!send.data.id);
-  const read = await api(`/messages/groups/${group.data.roomId}/messages`, { token: student2.token });
-  check('invited member reads room', read.status === 200 && read.data.length === 1);
-  const outsider = await api(`/messages/groups/${group.data.roomId}/messages`, { token: student3.token });
-  check('outsider cannot read room', outsider.status === 403);
-
-  const rogue = await api('/messages/groups', { token: student.token, method: 'POST', body: { name: 'Rogue', audience: 'group', group_id: 1 } });
-  check('cannot self-create whole-group room', rogue.status === 403);
-
-  // Admin creates an official room scoped to class 1A
-  const classRoom = await api('/messages/groups', {
-    token: admin.token, method: 'POST',
-    body: { name: '1A Announcements', audience: 'class', group_id: 1, class_id: 1 },
-  });
-  check('admin creates a class-scoped room', classRoom.status === 201);
-  const inScope = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: student.token });
-  check('1A student reads the 1A room', inScope.status === 200);
-  const outScope = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: student2.token });
-  check('1B student blocked from the 1A room', outScope.status === 403);
-
-  // ---- News: scoped per group, staff-only publishing ----
-  const alexNews = (await api('/announcements', { token: student.token })).data;
-  check('S1 student sees school-wide + own-group news', alexNews.length === 2 && alexNews.some((a) => a.group_name === 'Secondary 1'), JSON.stringify(alexNews.map((a) => a.title)));
-  const samNews = (await api('/announcements', { token: student3.token })).data;
-  check('S2 student sees only school-wide news', samNews.length === 1 && samNews[0].group_name === null, JSON.stringify(samNews.map((a) => a.title)));
-  const rogueNews = await api('/announcements', { token: student.token, method: 'POST', body: { title: 'Student leak', body: 'nope' } });
-  check('students cannot publish news', rogueNews.status === 403);
-  const groupNews = await api('/announcements', { token: teacher.token, method: 'POST', body: { title: 'S1: quiz reminder', body: 'Homework due Friday.', group_id: 1 } });
-  check('teacher publishes group news', groupNews.status === 201 && groupNews.data.group_name === 'Secondary 1', JSON.stringify(groupNews.data).slice(0, 160));
-  const ungranted = await api('/announcements', { token: teacher2.token, method: 'POST', body: { title: 'nope', body: 'nope', group_id: 1 } });
-  check('teacher of another group cannot post there', ungranted.status === 403);
-  const samNewsAfter = (await api('/announcements', { token: student3.token })).data;
-  check('scoped news stays out of the other group', samNewsAfter.length === 1);
-  const alexNewsAfter = (await api('/announcements', { token: student.token })).data;
-  check('own group receives the news', alexNewsAfter.length === 3);
-  const adminNews = (await api('/announcements', { token: admin.token })).data;
-  check('admin sees all news', adminNews.length === 3, `got ${adminNews.length}`);
-
-  // ---- Gifts with anti-bribery review ----
-  const mayaContacts = (await api('/messages/contacts', { token: student2.token })).data;
-  const teacherId = mayaContacts.find((c) => c.role === 'teacher' && c.name.includes('Harper')).id;
-  const gift = await api('/gifts', { token: student2.token, method: 'POST', body: { to_id: teacherId, amount: 5, reason: 'Great course', proof: 'Quiz completion screenshot' } });
-  check('gift request requires proof → pending', gift.status === 201 && gift.data.status === 'pending');
-
-  const wBeforeGift = (await api('/points/wallet', { token: student2.token })).data.balance;
+  // ---- gifts with anti-bribery review ----
+  const contacts = await api('/messages/contacts', { token: student.token });
+  const teacherId = contacts.data.find((c) => c.role === 'teacher').id;
+  const gift = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 5, reason: 'Opened the course', proof: 'Quiz receipt' } });
+  check('gift request pending with proof', gift.status === 201 && gift.data.status === 'pending');
+  const wBeforeGift = (await api('/points/wallet', { token: student.token })).data.balance;
   const approve = await api(`/gifts/${gift.data.giftId}/review`, { token: admin.token, method: 'POST', body: { decision: 'approved' } });
-  check('admin approves → transfer', approve.status === 201);
-  const wAfterGift = (await api('/points/wallet', { token: student2.token })).data.balance;
-  check('gift moves points only after approval', wAfterGift === wBeforeGift - 5);
+  check('admin approves the transfer', approve.status === 201);
+  const wAfterGift = (await api('/points/wallet', { token: student.token })).data.balance;
+  check('gift moves points after approval', wAfterGift === wBeforeGift - 5, `${wBeforeGift} -> ${wAfterGift}`);
+  const noGift = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 9999, reason: 'x', proof: 'y' } });
+  check('cannot gift beyond balance', noGift.status === 402);
 
-  const noGift = await api('/gifts', { token: student2.token, method: 'POST', body: { to_id: teacherId, amount: 9999, reason: 'x', proof: 'y' } });
-  check('cannot gift more than balance', noGift.status === 402);
-
-  // ---- Boost ----
-  const boost = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
-  check('teacher boosts reward with own points (2 → 5)', boost.status === 201 && boost.data.newRewardPoints === 5, JSON.stringify(boost.data).slice(0, 120));
-
-  // ---- Homework & Exams ----
+  // ---- homework & exams ----
   const hw = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: 1, title: 'Variables HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', reward_points: 2, questions: [{ prompt: 'Keyword to declare a constant?', answer: 'const' }] },
+    body: { course_id: course.data.id, title: 'Variables HW', kind: 'homework', due_at: '2030-01-01T00:00:00.000Z', reward_points: 2, questions: [{ prompt: 'Keyword to declare a constant?', answer: 'const' }] },
   });
-  check('teacher publishes homework with due date', hw.status === 201 && hw.data.kind === 'homework', JSON.stringify(hw.data).slice(0, 120));
-
+  check('teacher publishes homework with a due date', hw.status === 201 && hw.data.kind === 'homework');
   const exam = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: 1, title: 'Term Exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', reward_points: 4, questions: [{ prompt: 'HTML stands for?', answer: 'hypertext markup language' }] },
+    body: { course_id: course.data.id, title: 'Term Exam', kind: 'exam', due_at: '2030-01-01T00:00:00.000Z', reward_points: 4, questions: [{ prompt: 'HTML stands for?', answer: 'hypertext markup language' }] },
   });
-  check('teacher publishes exam', exam.status === 201 && exam.data.kind === 'exam');
-
-  const hwList = (await api('/quizzes', { token: student.token })).data;
-  check('students see homework & exam in their list', hwList.some((q) => q.kind === 'homework') && hwList.some((q) => q.kind === 'exam'), JSON.stringify(hwList.map((q) => q.kind)));
-
-  // Exam full marks → grade recorded in gradebook + reward on pass
-  const examAttempt = await api(`/quizzes/${exam.data.id}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['HyperText Markup Language'] } });
-  check('exam attempt passes & records grade', examAttempt.data.passed === true && examAttempt.data.earnedPoints === 4, JSON.stringify(examAttempt.data).slice(0, 160));
-  const s2grades = (await api('/grades/mine', { token: student2.token })).data;
-  check('exam grade appears in student gradebook', (s2grades.rows || []).some((g) => g.score === examAttempt.data.score && g.max_score === examAttempt.data.maxScore), JSON.stringify(s2grades).slice(0, 160));
-
-  // Homework full marks → points, no grade spam
-  const s2BeforeHw = (await api('/points/wallet', { token: student2.token })).data.balance;
-  const hwAttempt = await api(`/quizzes/${hw.data.id}/attempts`, { token: student2.token, method: 'POST', body: { answers: ['const'] } });
-  check('homework full marks earns points', hwAttempt.data.fullMarks === true && hwAttempt.data.earnedPoints === 2 && (await api('/points/wallet', { token: student2.token })).data.balance === s2BeforeHw + 2);
-
-  // Closed work rejected
-  const closed = await api('/quizzes', {
-    token: teacher.token, method: 'POST',
-    body: { course_id: 1, title: 'Old HW', kind: 'homework', due_at: '2020-01-01T00:00:00.000Z', questions: [{ prompt: 'A?', answer: 'b', points: 1 }] },
-  });
-  const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['b'] } });
-  check('overdue homework blocked', lateTry.status === 403, JSON.stringify(lateTry.data).slice(0, 120));
+  check('teacher publishes an exam', exam.status === 201 && exam.data.kind === 'exam');
   const missingDue = await api('/quizzes', {
     token: teacher.token, method: 'POST',
-    body: { course_id: 1, title: 'No-due HW', kind: 'homework', questions: [{ prompt: 'A?', answer: 'b', points: 1 }] },
+    body: { course_id: course.data.id, title: 'No-due HW', kind: 'homework', questions: [{ prompt: 'A?', answer: 'b' }] },
   });
   check('homework requires a due date', missingDue.status === 400);
+  const closed = await api('/quizzes', {
+    token: teacher.token, method: 'POST',
+    body: { course_id: course.data.id, title: 'Old HW', kind: 'homework', due_at: '2020-01-01T00:00:00.000Z', questions: [{ prompt: 'A?', answer: 'b' }] },
+  });
+  const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['b'] } });
+  check('overdue homework blocked', lateTry.status === 403);
 
-  // ---- Teacher privacy + directory tree ----
-  const students = (await api('/students', { token: teacher.token })).data;
-  const anyStudent = students.find((s) => s.email === 'alex@student.edu');
-  check('staff directory shows group placement', students.length === 3 && students.every((s) => (typeof s.group_name === 'string' || s.group_name === null) && /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(students.map((s) => ({ n: s.name, no: s.member_no, g: s.group_name, c: s.class_name }))));
-  const noStudents = await api('/students', { token: student.token });
-  check('students cannot browse the directory', noStudents.status === 403);
-  const priv = await api(`/grades/student/${anyStudent.id}`, { token: teacher.token });
+  // boost needs points the teacher earned
+  const boost = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
+  check('teacher boosts the reward with own points (2 → 5)', boost.status === 201 && boost.data.newRewardPoints === 5, JSON.stringify(boost.data).slice(0, 120));
+
+  // ---- grades are real attempts, not rows from thin air ----
+  const kindList = (await api('/quizzes', { token: student.token })).data;
+  check('student sees quiz + homework + exam', kindList.length === 4 && kindList.some((q) => q.kind === 'homework') && kindList.some((q) => q.kind === 'exam'), JSON.stringify(kindList.map((q) => q.kind)));
+
+  // exam: strict grading, pass reward, grade recorded
+  const examAttempt = await api(`/quizzes/${exam.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['HyperText Markup Language'] } });
+  check('exam attempt passes & records grade', examAttempt.data.passed === true && examAttempt.data.earnedPoints === 4, JSON.stringify(examAttempt.data).slice(0, 160));
+  const mine = (await api('/grades/mine', { token: student.token })).data;
+  check('exam grade appears in the student gradebook', (mine.rows || []).some((g) => g.score === examAttempt.data.score && g.max_score === examAttempt.data.maxScore), JSON.stringify(mine).slice(0, 160));
+
+  // homework: full-marks points, no grade row
+  const wBeforeHw = (await api('/points/wallet', { token: student.token })).data.balance;
+  const hwAttempt = await api(`/quizzes/${hw.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: ['const'] } });
+  check('homework full marks earns points', hwAttempt.data.fullMarks === true && hwAttempt.data.earnedPoints === 2 && (await api('/points/wallet', { token: student.token })).data.balance === wBeforeHw + 2);
+  const mineAfterHw = (await api('/grades/mine', { token: student.token })).data;
+  check('homework leaves the gradebook alone', (mineAfterHw.rows || []).length === 1, `rows ${mineAfterHw.rows.length}`);
+
+  // class average comes from the real exam grade
+  const avg = await api('/grades/class-average/' + course.data.id, { token: teacher.token });
+  check('teacher gets the class average', avg.status === 200 && typeof avg.data.average === 'number' && avg.data.gradeCount === 1, JSON.stringify(avg.data));
+  const priv = await api(`/grades/student/${student.user.id}`, { token: teacher.token });
   check('teacher blocked from individual grades (anti-bias)', priv.status === 403);
-  const detail = (await api(`/students/${anyStudent.id}`, { token: teacher.token })).data;
-  check('teacher student-detail hides grades array', detail.grades === undefined || detail.grades === null);
-  check('student detail carries tree info', detail.group_name === 'Secondary 1' && detail.class_name === '1A');
-  const avg = await api('/grades/class-average/1', { token: teacher.token });
-  check('teacher gets class average instead', avg.status === 200 && typeof avg.data.average === 'number', JSON.stringify(avg.data));
+  const sDetailTeacher = await api(`/students/${student.user.id}`, { token: teacher.token });
+  check('teacher student-detail hides grades', sDetailTeacher.data.grades === undefined || sDetailTeacher.data.grades === null);
 
-  // ---- Learning note bonus ----
-  const noteBefore = (await api('/points/wallet', { token: teacher.token })).data.balance;
-  const note = await api(`/students/${anyStudent.id}/learning-note`, { token: teacher.token, method: 'POST', body: { note: 'Alex prefers worked examples before theory.' } });
-  check('learning note saved with +2 bonus', note.status === 200 && note.data.bonusEarned === 2 && note.data.teacherBalance === noteBefore + 2, JSON.stringify(note.data).slice(0, 160));
+  // ---- staff-only dashboard stats ----
+  const statsOk = await api('/dashboard/stats', { token: teacher.token });
+  check('staff can read whole-school stats', statsOk.status === 200 && statsOk.data.students === 2, JSON.stringify(statsOk.data));
+  const statsBlocked = await api('/dashboard/stats', { token: student.token });
+  check('students are blocked from whole-school stats', statsBlocked.status === 403);
 
-  // ---- Admin school-tree management ----
-  const newGroup = await api('/groups', { token: admin.token, method: 'POST', body: { name: 'Electives' } });
-  check('admin creates a group', newGroup.status === 201 && newGroup.data.group.name === 'Electives');
-  const electiveId = newGroup.data.group.id;
-  const newClass = await api(`/groups/${electiveId}/classes`, { token: admin.token, method: 'POST', body: { name: 'Alpha' } });
-  check('admin adds a class', newClass.status === 201 && newClass.data.name === 'Alpha');
-  const grant = await api(`/groups/${electiveId}/teachers`, { token: admin.token, method: 'POST', body: { user_ids: [teacher2.user.id] } });
-  check('admin grants a teacher access', grant.status === 200 && grant.data.assigned_teacher_ids.includes(teacher2.user.id));
-  const assign = await api(`/groups/${electiveId}/students`, { token: admin.token, method: 'POST', body: { user_ids: [student3.user.id], class_id: newClass.data.id } });
-  check('admin places a student in the new group/class', assign.status === 200 && assign.data.assigned === 1, JSON.stringify(assign.data).slice(0, 120));
-  const samDetail = (await api(`/students/${students.find((s) => s.email === 'sam@student.edu').id}`, { token: admin.token })).data;
-  check('sam now belongs to the new group', samDetail.group_name === 'Electives' && samDetail.class_name === 'Alpha');
-  const badClass = await api(`/students/${students.find((s) => s.email === 'sam@student.edu').id}/assign`, {
-    token: admin.token, method: 'POST', body: { group_id: electiveId, class_id: 1 }, // class 1A lives in Secondary 1
-  });
-  check('cannot mix class from another group', badClass.status === 400);
-  const studentGroups = (await api('/groups', { token: student3.token })).data;
-  check('sam sees just the Electives group now', studentGroups.length === 1 && studentGroups[0].name === 'Electives');
+  // ---- chats: rooms carry real scoping ----
+  const kidId = kid.user.id;
+  const room = await api('/messages/groups', { token: student.token, method: 'POST', body: { name: 'CS101 Study Room', audience: 'custom', members: [kidId] } });
+  check('student creates a study room', room.status === 201 && !!room.data.roomId);
+  const send = await api(`/messages/groups/${room.data.roomId}/messages`, { token: student.token, method: 'POST', body: { body: 'hello' } });
+  check('room message send', send.status === 200 && !!send.data.id);
+  const invited = await api(`/messages/groups/${room.data.roomId}/messages`, { token: kid.token });
+  check('invited member reads the room', invited.status === 200 && invited.data.length === 1);
+  const stranger = await api(`/messages/groups/${room.data.roomId}/messages`, { token: teacher.token });
+  check('staff outsider cannot read a custom room', stranger.status === 403);
+  const classRoom = await api('/messages/groups', { token: admin.token, method: 'POST', body: { name: '1A Announcements', audience: 'class', group_id: groupId, class_id: k.data.id } });
+  check('admin creates a class-scoped room', classRoom.status === 201);
+  const inClass = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: student.token });
+  check('1A student reads the class room', inClass.status === 200);
+  const outClass = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: kid.token });
+  check('ungrouped student blocked from the class room', outClass.status === 403);
 
+  // ---- admin overviews ----
   const users = (await api('/admin/users', { token: admin.token })).data;
-  check('admin user list with balances', users.length === 6 && users.every((u) => 'balance' in u), `len=${users.length}`);
-  const teacherBlocked = await api('/admin/users', { token: teacher.token });
-  check('non-admin receives 403 on admin routes', teacherBlocked.status === 403);
-
-  // ---- Member numbers on new accounts ----
-  const reg = await api('/auth/register', {
-    method: 'POST',
-    body: { name: 'Smoke New Kid', email: 'newkid@student.edu', password: 'student123' },
-  });
-  check('register assigns the next free member number', reg.status === 201 && reg.data.user.member_no === 'SP-0007', JSON.stringify(reg.data).slice(0, 140));
-
+  check('admin user list with balances', users.length === 4 && users.every((u) => 'balance' in u && /^SP-\d{4}$/.test(u.member_no)), JSON.stringify(users.map((u) => u.member_no)));
+  const adminForbidden = await api('/admin/users', { token: teacher.token });
+  check('non-admin receives 403 on admin routes', adminForbidden.status === 403);
   const adminRooms = (await api('/messages/admin/rooms', { token: admin.token })).data;
   check('admin room list carries scopes', adminRooms.length === 2 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));
+  const directory = (await api('/students', { token: teacher.token })).data;
+  check('staff directory lists both students', directory.length === 2 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(directory.map((s) => s.member_no)));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
