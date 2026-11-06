@@ -38,12 +38,14 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 ## UI conventions
 
-- Design language: the "ledger" look — a from-scratch editorial school-paper style, NOT a SaaS template. Tokens in `public/css/main.css`: warm paper `#f0ede3`, ink `#191510` borders (`1.5px`–`2px`), sharp `2px` corners, Georgia serif for headings/numbers, hard offset shadows on hover (`4px 4px 0`), uppercase letterspaced micro-labels and buttons, blue `#1d50a2` accent / gold `#b48a1c` for points.
-- Forbidden (they read as AI-generated): soft card grids with blur shadows, gradient/glass hero effects, pill badges, glow, emojis anywhere in the UI, centered marketing-template layout.
+- Design language: the team's official **design sheet** (Canva mock in `design.jpeg`, app icon in `app icon.jpeg`) — vivid blue `#0a7feb`, mint `#c4ea9a` CTAs, navy `#17255c` ink edges, white paper. Tokens in `public/css/main.css`: white bg, navy `2px` borders, `16px` rounded cards / pill `999px` buttons, bold Segoe sans as the display face (`--serif` token is intentionally set to the sans stack), mint `--amber` family for points, soft navy/blue-tinted shadows.
+- The landing page (`index.html`) is a 1:1 build of the design sheet (full-bleed blue, grads photo with baked "progress" line in `assets/hero-grads.jpg`, mint login pill, low-right portal column) — keep it matching `design.jpeg`.
+- Buttons are pills: primary action = mint pill w/ navy text (`.btn-primary`), blue pill for strong actions, red for danger. Rail is the blue column with mint section numbers and a white active item.
+- Brand: `assets/icon-192.png` / `icon-512.png` / `icon-180.png` come from `app icon.jpeg` (favicon, apple-touch, PWA manifest); avoid emojis anywhere in the UI and keep the layout centered-role, not marketing-template.
 - `public/js/nav.js` renders the top bar and a **left sidebar rail with numbered sections** (01, 02 …) plus a square "SP" stamp brand block; phones (≤960px) get a slide-in drawer from the left with a scrim. It adds `body.has-rail`.
 - `public/css/app.css` holds chat styles + the phone layer (tables collapse to cards ≤640px, chats stack ≤960px); `public/css/auth.css` tweaks the login/register pages.
 - Every page must work at 320px–1440px with no overflow or overlapping elements.
-- Landing page (`index.html`) is a hand-set editorial page (badge stamp, big serif hero, spec band, numbered feature sheet, ink footer) — keep it that way.
+- Landing page (`index.html`) is the design-sheet hero (blue stage, grads photo, mint pill) — see above; don't add sections back to it.
 - Toasts/errors surface the backend `ApiError` message verbatim.
 
 ## Conventions

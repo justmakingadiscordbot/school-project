@@ -1,0 +1,75 @@
+/* auth.css — login/register match the site theme: paper, ink edges, centered */
+
+.auth-body {
+  background: var(--bg);
+}
+
+.auth-card {
+  width: min(25rem, 100%);
+  padding: 0 0 0.5rem;
+  text-align: left;
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+  animation: fadeUp 0.4s ease-out backwards;
+}
+
+/* print header band, matches the ink footer / top bar of the site */
+.auth-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem;
+  background: var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.auth-head .stamp { background: var(--bg); color: var(--heading); }
+.auth-mark {
+  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
+  color: #e4e8ef;
+}
+
+.auth-card h1 {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  text-align: center;
+  margin: 1.7rem 1.2rem 1.5rem;
+  color: var(--heading);
+  position: static;
+  border: 0 !important;
+}
+.auth-card h1 .grad-text {
+  color: var(--heading);
+}
+
+.auth-card form { padding: 0 1.6rem; }
+
+.auth-card input { margin-top: 0.3rem; text-align: left; }
+.auth-card label {
+  color: var(--heading);
+  font-weight: 650;
+  font-size: 0.84rem;
+  margin-bottom: 1rem;
+  text-align: left;
+}
+
+.form-error {
+  text-align: center;
+}
+
+.auth-alt { text-align: center; margin: 1.25rem 1rem 0; color: var(--muted); font-size: 0.88rem; }
+.auth-hint {
+  margin: 1.15rem 1.1rem 1.2rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 2;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 2px;
+  padding: 0.6rem 0.7rem;
+}
+.auth-hint code { color: var(--heading); }

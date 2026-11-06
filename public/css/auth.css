@@ -10,8 +10,8 @@
   text-align: left;
   background: var(--surface);
   border: 2px solid var(--ink);
-  border-radius: 2px;
-  box-shadow: var(--shadow-lg);
+  border-radius: 18px;
+  box-shadow: 0 14px 34px rgba(10, 20, 60, 0.14);
   position: relative;
   animation: fadeUp 0.4s ease-out backwards;
 }
@@ -21,13 +21,14 @@
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.6rem;
   padding: 0.7rem 1rem;
-  background: var(--ink);
+  background: var(--accent);
   border-bottom: 2px solid var(--ink);
+  border-radius: 15px 15px 0 0;
 }
-.auth-head .stamp { background: var(--bg); color: var(--heading); }
+.auth-head .stamp { background: #fff; color: var(--heading); }
 .auth-mark {
   font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
-  color: #e4e8ef;
+  color: rgba(255, 255, 255, 0.92);
 }
 
 .auth-card h1 {
@@ -47,7 +48,7 @@
 
 .auth-card form { padding: 0 1.6rem; }
 
-.auth-card input { margin-top: 0.3rem; text-align: left; }
+.auth-card input { margin-top: 0.3rem; text-align: left; border-radius: var(--radius-sm); }
 .auth-card label {
   color: var(--heading);
   font-weight: 650;
@@ -67,9 +68,9 @@
   color: var(--muted);
   font-size: 0.76rem;
   line-height: 2;
-  background: var(--surface-2);
-  border: 1.5px solid var(--border-strong);
-  border-radius: 2px;
+  background: var(--accent-soft);
+  border: 1.5px solid rgba(10, 127, 235, 0.3);
+  border-radius: 12px;
   padding: 0.6rem 0.7rem;
 }
 .auth-hint code { color: var(--heading); }
