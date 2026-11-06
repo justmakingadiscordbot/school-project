@@ -26,6 +26,7 @@
   border-radius: 15px 15px 0 0;
 }
 .auth-head .stamp { background: #fff; color: var(--heading); }
+.auth-icon { width: 30px; height: 30px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.9); display: block; }
 .auth-mark {
   font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
   color: rgba(255, 255, 255, 0.92);

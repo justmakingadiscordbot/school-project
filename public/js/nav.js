@@ -1,4 +1,4 @@
-// top bar, side nav, phone drawer, login guard, logout.
+// side nav (the design sheet's blue rail), phone drawer, login guard, logout.
 (() => {
   const host = document.getElementById('navbar');
   if (!host) return;
@@ -25,15 +25,12 @@
   const activePath = location.pathname;
 
   host.innerHTML = `
-    <nav class="nav">
-      <a class="brand" href="dashboard.html"><span class="stamp">SP</span><span>School<span class="grad-text">Portal</span></span></a>
-      <div class="nav-right">
-        <span class="nav-user">${user?.name}</span>
-        <button class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
-        <button class="nav-toggle" id="nav-toggle" aria-label="Menu">Menu</button>
-      </div>
-    </nav>
+    <button class="rail-fab" id="rail-fab" aria-label="Menu"><img src="assets/icon-192.png" alt="School Portal" /></button>
     <aside class="rail" id="rail" aria-label="Sections">
+      <a class="rail-brand" href="dashboard.html">
+        <img src="assets/icon-192.png" alt="School Portal" />
+        <span>school<span class="grad-text">portal</span></span>
+      </a>
       <div class="rail-user">
         <span class="avi">${initials}</span>
         <span class="rail-user-text">
@@ -58,19 +55,18 @@
 
   const rail = host.querySelector('#rail');
   const scrim = host.querySelector('#rail-scrim');
-  host.querySelector('#nav-toggle').addEventListener('click', () => {
+  host.querySelector('#rail-fab').addEventListener('click', () => {
     rail.classList.toggle('open');
     scrim.classList.toggle('show', rail.classList.contains('open'));
   });
   const closeRail = () => { rail.classList.remove('open'); scrim.classList.remove('show'); };
   scrim.addEventListener('click', closeRail);
-  rail.querySelectorAll('.rail-links a').forEach((a) => a.addEventListener('click', () => closeRail()));
+  rail.querySelectorAll('.rail-links a, .rail-brand').forEach((a) => a.addEventListener('click', () => closeRail()));
 
   const logout = () => {
     API.clearSession();
     API.toast('Logged out', 'ok');
     setTimeout(() => (location.href = 'login.html'), 350);
   };
-  host.querySelector('#logout-btn').addEventListener('click', logout);
   host.querySelector('#rail-logout').addEventListener('click', logout);
 })();
