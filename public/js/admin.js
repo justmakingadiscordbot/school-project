@@ -324,36 +324,7 @@
     } catch (err) { API.toast(err.message, 'err'); }
   });
 
-  // ---------- economy / admin (unchanged sections) ----------
-  async function loadGifts() {
-    const gifts = await API.get('/gifts/pending');
-    document.getElementById('gift-queue').innerHTML = gifts.length
-      ? gifts
-          .map(
-            (g) => `<div class="review-card">
-          <strong>${g.from_name}</strong> → <strong>${g.to_name}</strong>: ${g.amount} pts
-          <p>Reason: ${g.reason}</p>
-          <p class="proof">Proof: ${g.proof}</p>
-          <div class="review-actions">
-            <button class="btn btn-primary btn-sm" data-g="${g.id}" data-d="approved">Approve transfer</button>
-            <button class="btn btn-ghost btn-sm" data-g="${g.id}" data-d="rejected">Reject</button>
-          </div></div>`
-          )
-          .join('')
-      : '<p class="muted">Nothing pending.</p>';
-    document.querySelectorAll('#gift-queue button').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        try {
-          const r = await API.post(`/gifts/${btn.dataset.g}/review`, { decision: btn.dataset.d });
-          API.toast(`Gift #${r.giftId} ${r.decision}`, r.decision === 'approved' ? 'ok' : 'info');
-          await loadGifts();
-        } catch (err) {
-          API.toast(err.message, 'err');
-        }
-      })
-    );
-  }
-
+  // ---------- economy / admin ----------
   async function loadOrders() {
     const orders = await API.get('/market/pending');
     document.getElementById('order-queue').innerHTML = orders.length
@@ -427,7 +398,7 @@
   syncRoomForm();
   try {
     await refreshTree();
-    await Promise.all([loadGifts(), loadOrders(), loadUsers(), loadRooms()]);
+    await Promise.all([loadOrders(), loadUsers(), loadRooms()]);
   } catch (err) {
     console.error(err);
   }

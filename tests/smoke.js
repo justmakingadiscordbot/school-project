@@ -123,7 +123,6 @@ async function api(path, { token, method = 'GET', body } = {}) {
 
   // ---- funding through real admin adjustments (no free points in the seed) ----
   await api('/admin/points-adjust', { token: admin.token, method: 'POST', body: { user_id: student.user.id, amount: 30, reason: 'Term start allowance' } });
-  await api('/admin/points-adjust', { token: admin.token, method: 'POST', body: { user_id: teacher.user.id, amount: 5, reason: 'Start of term' } });
   const w1 = (await api('/points/wallet', { token: student.token })).data;
   check('admin allowance recorded', w1.balance === 30, `got ${w1.balance}`);
   const kidAdjust = await api('/admin/points-adjust', { token: admin.token, method: 'POST', body: { user_id: kid.user.id, amount: 10, reason: 'nope' } });
@@ -156,33 +155,26 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const repeat = await api(`/quizzes/${quizId}/attempts`, { token: student.token, method: 'POST', body: { answers: ['const', 'string', 'true'] } });
   check('second attempt blocked', repeat.status === 409);
 
-  // ---- market (admin builds the inventory through the real API) ----
-  const snack = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Chips & Soda Combo', category: 'snack', audience: 'student', cost_points: 5, stock: 20, description: 'Cafeteria' } });
+  // ---- market: a student economy (no teacher shop, no gifts) ----
+  const snack = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Chips & Soda Combo', category: 'snack', cost_points: 5, stock: 20, description: 'Cafeteria' } });
   check('admin adds a market item', snack.status === 201 && snack.data.name === 'Chips & Soda Combo');
-  const salary = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Salary Conversion', category: 'salary', audience: 'teacher', cost_points: 50, description: 'Monthly payout' } });
-  check('admin adds the teacher salary item', salary.status === 201);
-  const rogueItem = await api('/market/items', { token: student.token, method: 'POST', body: { name: 'Nope', category: 'snack', audience: 'student', cost_points: 1 } });
+  const salaryItem = await api('/market/items', { token: admin.token, method: 'POST', body: { name: 'Salary Conversion', category: 'salary', cost_points: 50 } });
+  check('teacher-only salary items are gone', salaryItem.status === 400);
+  const rogueItem = await api('/market/items', { token: student.token, method: 'POST', body: { name: 'Nope', category: 'snack', cost_points: 1 } });
   check('students cannot manage inventory', rogueItem.status === 403);
 
   const buy = await api('/market/buy', { token: student.token, method: 'POST', body: { item_id: snack.data.id } });
   check('purchase succeeds & spends 5', buy.status === 201 && buy.data.purchased === 'Chips & Soda Combo' && buy.data.balance === 25, JSON.stringify(buy.data).slice(0, 140));
   const buyAgain = await api('/market/buy', { token: student.token, method: 'POST', body: { item_id: snack.data.id } });
   check('second purchase ok (stock decremented)', buyAgain.status === 201);
-  const teacherBuys = await api('/market/buy', { token: teacher.token, method: 'POST', body: { item_id: salary.data.id } });
-  check('teacher salary conversion blocked without funds', teacherBuys.status === 402 || teacherBuys.status === 201, `status ${teacherBuys.status}`);
+  const teacherBuys = await api('/market/buy', { token: teacher.token, method: 'POST', body: { item_id: snack.data.id } });
+  check('the market is student-only', teacherBuys.status === 403);
 
-  // ---- gifts with anti-bribery review ----
+  // ---- gifting teachers is gone ----
   const contacts = await api('/messages/contacts', { token: student.token });
   const teacherId = contacts.data.find((c) => c.role === 'teacher').id;
-  const gift = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 5, reason: 'Opened the course', proof: 'Quiz receipt' } });
-  check('gift request pending with proof', gift.status === 201 && gift.data.status === 'pending');
-  const wBeforeGift = (await api('/points/wallet', { token: student.token })).data.balance;
-  const approve = await api(`/gifts/${gift.data.giftId}/review`, { token: admin.token, method: 'POST', body: { decision: 'approved' } });
-  check('admin approves the transfer', approve.status === 201);
-  const wAfterGift = (await api('/points/wallet', { token: student.token })).data.balance;
-  check('gift moves points after approval', wAfterGift === wBeforeGift - 5, `${wBeforeGift} -> ${wAfterGift}`);
-  const noGift = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 9999, reason: 'x', proof: 'y' } });
-  check('cannot gift beyond balance', noGift.status === 402);
+  const giftGone = await api('/gifts', { token: student.token, method: 'POST', body: { to_id: teacherId, amount: 5, reason: 'x', proof: 'y' } });
+  check('the gift flow is removed', giftGone.status === 404);
 
   // ---- homework & exams (fixed sizes: homework 15, exam 5) ----
   const hwQuestions = Array.from({ length: 15 }, (_, i) => ({ prompt: `Type the keyword number ${i + 1}.`, answer: `kw${i + 1}` }));
@@ -244,9 +236,9 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const lateTry = await api(`/quizzes/${closed.data.id}/attempts`, { token: student.token, method: 'POST', body: { answers: hwQuestions.map((q) => q.answer) } });
   check('overdue homework blocked', lateTry.status === 403);
 
-  // boost needs points the teacher earned
-  const boost = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
-  check('teacher boosts the reward with own points (2 → 5)', boost.status === 201 && boost.data.newRewardPoints === 5, JSON.stringify(boost.data).slice(0, 120));
+  // teacher reward boosting is gone with the teacher economy
+  const boostGone = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
+  check('the teacher boost endpoint is removed', boostGone.status === 404);
 
   // ---- grades are real attempts, not rows from thin air ----
   const kindList = (await api('/quizzes', { token: student.token })).data;

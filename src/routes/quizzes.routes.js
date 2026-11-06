@@ -1,4 +1,4 @@
-// create, browse, take (strict answer-key grading), boost rewards
+// create, browse, take (strict answer-key grading)
 const express = require('express');
 const service = require('../services/quizzes.service');
 const { authRequired, requireRole } = require('../middleware/auth');
@@ -33,11 +33,6 @@ router.get('/:id', authRequired, (req, res) => {
 // Students sit the quiz → instant strict grading
 router.post('/:id/attempts', authRequired, requireRole('student'), (req, res) => {
   res.status(201).json(service.take(req.user, req.params.id, req.body.answers));
-});
-
-// Teacher spends points to raise the student reward for this quiz
-router.post('/:id/boost', authRequired, requireRole('teacher', 'admin'), (req, res) => {
-  res.status(201).json(service.boost(req.user, req.params.id, req.body.points));
 });
 
 module.exports = router;

@@ -7,7 +7,6 @@ const points = require('./points.service');
 const { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/content');
 const {
   FULL_MARK_STUDENT_REWARD,
-  TEACHER_FULLMARK_BONUS,
   EXAM_PASS_PERCENT,
 } = require('../config/economy');
 
@@ -138,28 +137,6 @@ function questionsWithKeys(quizId) {
     .map(withOptions);
 }
 
-// Teacher spends their own points to raise this quiz's student reward pool.
-function boost(teacher, quizId, extra) {
-  if (!Number.isInteger(extra) || extra <= 0) throw new ApiError(400, 'Boost must be a positive number of points');
-  const quiz = get(quizId);
-  assertOwnsCourse(teacher, quiz.course_id);
-
-  const spend = db.transaction(() => {
-    points.spend(teacher.id, extra, 'boost_spent', `Boosted quiz #${quizId} (+${extra} reward for students)`);
-    const newBalance = points.balance(teacher.id);
-    db.prepare('UPDATE quizzes SET reward_points = reward_points + ? WHERE id = ?').run(extra, quizId);
-    return newBalance;
-  });
-
-  const newBalance = spend();
-  const updated = get(quizId);
-  return {
-    newRewardPoints: updated.reward_points,
-    message: `Boost applied! Students now earn ${updated.reward_points} points here.`,
-    teacherBalance: newBalance,
-  };
-}
-
 // The strict-marking attempt engine — instant result, zero subjectivity.
 function take(student, quizId, answers) {
   const quiz = get(quizId);
@@ -194,12 +171,9 @@ function take(student, quizId, answers) {
   const passes =
     quiz.kind === 'exam' ? percent >= EXAM_PASS_PERCENT : fullMarks;
   if (passes) {
-    // Student base/boosted reward + the teacher's full-marks performance bonus
+    // student reward for passing — the teacher economy no longer exists
     earned = quiz.reward_points;
     points.grant(student.id, earned, 'exam_reward', `Passed: ${quiz.title}`);
-    if (fullMarks) {
-      points.grant(quiz.teacher_id, TEACHER_FULLMARK_BONUS, 'teacher_bonus', `Student full marks: ${quiz.title}`);
-    }
   }
 
   const info = db
@@ -263,4 +237,4 @@ function attempts(studentId) {
     .all(studentId);
 }
 
-module.exports = { create, get, questionsForStudent, questionsWithKeys, boost, take, listByCourse, listAll, attempts };
+module.exports = { create, get, questionsForStudent, questionsWithKeys, take, listByCourse, listAll, attempts };

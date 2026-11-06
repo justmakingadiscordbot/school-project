@@ -8,8 +8,7 @@ function listUsers(admin) {
     .prepare(
       `SELECT u.id, u.member_no, u.name, u.email, u.role, u.created_at,
               COALESCE((SELECT SUM(amount) FROM point_transactions t WHERE t.user_id = u.id), 0) AS balance,
-              (SELECT COUNT(*) FROM gifts g WHERE g.from_id = u.id AND g.status = 'pending')
-                + (SELECT COUNT(*) FROM purchases p WHERE p.user_id = u.id AND p.status = 'pending') AS pending_items
+              (SELECT COUNT(*) FROM purchases p WHERE p.user_id = u.id AND p.status = 'pending') AS pending_items
          FROM users u WHERE u.school_id = ? ORDER BY u.role, u.name`
     )
     .all(admin.school_id);

@@ -2,8 +2,6 @@
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
-const points = require('./points.service');
-const { LEARNING_NOTE_BONUS } = require('../config/economy');
 
 function list(schoolId) {
   return db
@@ -101,15 +99,9 @@ function addLearningNote(teacher, { student_id, note }) {
     .prepare('INSERT INTO learning_notes (student_id, teacher_id, note) VALUES (?, ?, ?)')
     .run(student_id, teacher.id, note);
 
-  // Reward the teacher for tailoring the AI per this student
-  const newBalance = points.grant(teacher.id, LEARNING_NOTE_BONUS, 'learning_note_bonus',
-    `Learning note #${info.lastInsertRowid} for ${student.name}`);
-
   return {
     noteId: info.lastInsertRowid,
-    bonusEarned: LEARNING_NOTE_BONUS,
-    teacherBalance: newBalance,
-    message: `Note saved for ${student.name}. You earned ${LEARNING_NOTE_BONUS} points.`,
+    message: `Note saved for ${student.name}.`,
   };
 }
 

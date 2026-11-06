@@ -26,7 +26,7 @@ function resetAndSeed() {
   db.exec(
     'DELETE FROM chat_messages; DELETE FROM chat_members; DELETE FROM chat_groups; ' +
     'DELETE FROM ai_docs; DELETE FROM ai_tutor; DELETE FROM ai_questions; DELETE FROM ai_materials; ' +
-    'DELETE FROM gifts; DELETE FROM purchases; DELETE FROM market_items; ' +
+    'DELETE FROM purchases; DELETE FROM market_items; ' +
     'DELETE FROM point_transactions; DELETE FROM quiz_attempts; DELETE FROM quiz_questions; ' +
     'DELETE FROM quizzes; DELETE FROM learning_notes; ' +
     'DELETE FROM grades; DELETE FROM teacher_groups; ' +

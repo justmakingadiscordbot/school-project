@@ -1,38 +1,35 @@
-// marketplace items and purchases.
+// marketplace: a student economy — students earn points and shop; staff browse and manage inventory.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 const points = require('./points.service');
 
+const CATEGORIES = ['snack', 'supply', 'digital'];
+
 function catalog(user) {
   return db
     .prepare(
       `SELECT * FROM market_items
-        WHERE active = 1 AND school_id = ? AND (audience = 'student' OR (? = 'teacher' AND audience = 'teacher'))
+        WHERE active = 1 AND school_id = ? AND audience = 'student'
         ORDER BY cost_points`
     )
-    .all(user.school_id, user.role);
+    .all(user.school_id);
 }
 
-function buy(user, itemId, qty = 1) {
+function buy(student, itemId, qty = 1) {
+  if (student.role !== 'student') throw new ApiError(403, 'The market is for students — staff manage the inventory');
   if (!Number.isInteger(qty) || qty < 1) throw new ApiError(400, 'Quantity must be at least 1');
   const item = db
-    .prepare("SELECT * FROM market_items WHERE id = ? AND active = 1 AND school_id = ? AND audience = ?")
-    .get(itemId, user.school_id, user.role === 'teacher' ? 'teacher' : 'student');
-  if (!item) throw new ApiError(404, 'Item not available for your account tier');
+    .prepare("SELECT * FROM market_items WHERE id = ? AND active = 1 AND school_id = ? AND audience = 'student'")
+    .get(itemId, student.school_id);
+  if (!item) throw new ApiError(404, 'Item not available');
 
   if (item.stock !== -1) {
     if (item.stock < qty) throw new ApiError(409, `Only ${item.stock} left in stock`);
   }
 
   const costTotal = item.cost_points * qty;
-  if (item.audience === 'teacher' && item.category === 'salary') {
-    // Salary cash-out: convert points into the monthly payout
-    const newBalance = points.spend(user.id, costTotal, 'salary_cashout', `Salary conversion: ${qty}x ${item.name}`);
-    return { purchased: item.name, instantlyDelivered: false, convertedToSalary: costTotal, balance: newBalance };
-  }
-
-  const newBalance = points.spend(user.id, costTotal, 'purchase', `${qty}x ${item.name} (market item #${item.id})`);
+  const newBalance = points.spend(student.id, costTotal, 'purchase', `${qty}x ${item.name} (market item #${item.id})`);
 
   const stockDec = db.transaction(() => {
     if (item.stock !== -1) {
@@ -40,7 +37,7 @@ function buy(user, itemId, qty = 1) {
     }
     const instant = item.category === 'digital';
     db.prepare('INSERT INTO purchases (item_id, user_id, qty, cost_total, status) VALUES (?, ?, ?, ?, ?)')
-      .run(item.id, user.id, qty, costTotal, instant ? 'fulfilled' : 'pending');
+      .run(item.id, student.id, qty, costTotal, instant ? 'fulfilled' : 'pending');
   });
   stockDec();
 
@@ -53,24 +50,23 @@ function buy(user, itemId, qty = 1) {
   };
 }
 
-function createItem(admin, { name, category, audience, cost_points, stock = -1, description = '' }) {
+function createItem(admin, { name, category, cost_points, stock = -1, description = '' }) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins manage inventory');
-  requireFields({ name, category, audience, cost_points }, ['name', 'category', 'audience', 'cost_points']);
-  if (!['snack', 'supply', 'digital', 'salary'].includes(category)) throw new ApiError(400, 'Invalid category');
-  if (!['student', 'teacher'].includes(audience)) throw new ApiError(400, 'Audience must be student or teacher');
+  requireFields({ name, category, cost_points }, ['name', 'category', 'cost_points']);
+  if (!CATEGORIES.includes(category)) throw new ApiError(400, 'Invalid category');
   if (!admin.school_id) throw new ApiError(400, 'Create or join a school first');
   const info = db
-    .prepare('INSERT INTO market_items (school_id, name, category, audience, cost_points, stock, description) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(admin.school_id, name, category, audience, cost_points, stock, description);
+    .prepare("INSERT INTO market_items (school_id, name, category, audience, cost_points, stock, description) VALUES (?, ?, ?, 'student', ?, ?, ?)")
+    .run(admin.school_id, name, category, cost_points, stock, description);
   return db.prepare('SELECT * FROM market_items WHERE id = ?').get(info.lastInsertRowid);
 }
 
-// Admin: fulfillment queue for physical redemptions & salary requests (their school only)
+// Admin: fulfillment queue for physical redemptions (their school only)
 function pendingPurchases(admin) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
     .prepare(
-      `SELECT p.*, i.name AS item_name, i.category, i.audience, u.name AS buyer_name, u.role AS buyer_role
+      `SELECT p.*, i.name AS item_name, i.category, u.name AS buyer_name, u.role AS buyer_role
          FROM purchases p JOIN market_items i ON i.id = p.item_id JOIN users u ON u.id = p.user_id
         WHERE p.status = 'pending' AND i.school_id = ? ORDER BY p.created_at`
     )

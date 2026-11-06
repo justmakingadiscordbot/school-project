@@ -173,20 +173,6 @@ CREATE TABLE IF NOT EXISTS purchases (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- Student → teacher point gifts with anti-bribery review
-CREATE TABLE IF NOT EXISTS gifts (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  from_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  to_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  amount      INTEGER NOT NULL,
-  reason      TEXT NOT NULL,      -- what the teacher did to earn appreciation
-  proof       TEXT NOT NULL,      -- justification reviewed by the admin
-  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
-  reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  reviewed_at TEXT,
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
 -- Group chats + direct messages
 -- audience: who the room belongs to — custom members, a whole group, or one class
 CREATE TABLE IF NOT EXISTS chat_groups (

@@ -44,9 +44,9 @@ The portal starts **empty** — no accounts exist yet. Register, then either:
 | Dashboard | everyone | live school stats + latest lessons |
 | Courses / Lessons | everyone | browse, watch, read; teachers publish lessons; students chat with the study assistant |
 | **📤 Teacher Zone** | teacher/admin | **the only place teachers build material** — upload photos of the curriculum → ready homework draft + test draft + PDF explainer, publish in two clicks. No typing questions by hand. |
-| Quizzes | everyone | take quizzes with strict answer-key grading (teachers can boost rewards / peek at keys) |
+| Quizzes | everyone | take quizzes with strict answer-key grading (staff can peek at keys) |
 | Homework 📝 | everyone | due-dated homework & graded exams; exams pass at 80% and auto-record into the gradebook |
-| Wallet / Market | everyone | points economy: wallet, shop, redeem gifts |
+| Wallet / Market | students (+ admin) | student point economy: earn on papers, spend at the shop |
 | Chats | everyone | class rooms + direct messages |
 | News / Students / Admin | role-based | announcements, roster, admin panel |
 

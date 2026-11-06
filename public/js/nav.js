@@ -10,11 +10,17 @@
   const links = [
     ['dashboard.html', 'Dashboard'],
     ['courses.html', 'Courses'],
-    ['wallet.html', 'Wallet'],
-    ['market.html', 'Market'],
     ['chats.html', 'Chats'],
     ['announcements.html', 'News'],
   ];
+  // the market/wallet economy is student-only — admins manage it instead
+  if (user?.role === 'student') {
+    links.splice(2, 0, ['wallet.html', 'Wallet']);
+    links.splice(3, 0, ['market.html', 'Market']);
+  }
+  if (user?.role === 'admin') {
+    links.push(['market.html', 'Market']);
+  }
   if (['admin', 'teacher'].includes(user?.role)) {
     links.splice(2, 0, ['teacher.html', 'Teacher Zone']); // right after Courses
     links.push(['students.html', 'Students']);

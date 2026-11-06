@@ -39,6 +39,10 @@ if (groupsPreSchool) {
   db.exec(schema);
 }
 
+// The teacher economy (gifts, salary items, teacher bonuses) was removed on purpose —
+// drop the leftovers wherever an older database still carries them.
+db.exec('DROP TABLE IF EXISTS gifts');
+
 // Idempotent column migrations for databases created before an update.
 function ensureColumn(table, column, ddl) {
   const cols = db.pragma(`table_info(${table})`).map((c) => c.name);

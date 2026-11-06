@@ -23,9 +23,7 @@
       btn.addEventListener('click', async () => {
         try {
           const r = await API.post('/market/buy', { item_id: Number(btn.dataset.id) });
-          if (r.convertedToSalary !== undefined) {
-            API.toast(`Converted ${r.convertedToSalary} points to salary. New balance: ${r.balance}`, 'gold');
-          } else if (r.instantlyDelivered) {
+          if (r.instantlyDelivered) {
             API.toast(`Delivered instantly: ${r.purchased}. Balance: ${r.balance}`, 'ok');
           } else {
             API.toast(`Ordered: ${r.purchased} — pick up after admin fulfillment. Balance: ${r.balance}`, 'ok');
@@ -46,7 +44,6 @@
         await API.post('/market/items', {
           name: document.getElementById('item-name').value,
           category: document.getElementById('item-category').value,
-          audience: document.getElementById('item-audience').value,
           cost_points: Number(document.getElementById('item-cost').value),
           stock: document.getElementById('item-stock').value === '' ? -1 : Number(document.getElementById('item-stock').value),
           description: document.getElementById('item-desc').value,
