@@ -4,10 +4,174 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>School Portal — Log in</title>
-  <meta http-equiv="refresh" content="0;url=login-canva/" />
-  <script>location.replace('login-canva/');</script>
+  <link rel="icon" href="assets/icon-180.png" sizes="180x180" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="preload" href="login-canva/_assets/fonts/308f9ceab28146e072487be0f4f03ba8.woff" as="font" type="font/woff" crossorigin />
+  <link rel="preload" href="login-canva/_assets/fonts/42f7dc11211e9aab2fa5c25b948d2d40.woff" as="font" type="font/woff" crossorigin />
+  <style>
+    /* ===== design copied from the Canva sheet (1366x768 stage, scaled to viewport) ===== */
+    @font-face {
+      font-family: 'CD-Foda';
+      src: url('login-canva/_assets/fonts/308f9ceab28146e072487be0f4f03ba8.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: block;
+    }
+    @font-face {
+      font-family: 'CD-Kompot';
+      src: url('login-canva/_assets/fonts/42f7dc11211e9aab2fa5c25b948d2d40.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: block;
+    }
+    @font-face {
+      font-family: 'CD-Sans';
+      src: url('login-canva/_assets/fonts/8461fcb69f64bc53c83df66f88d997e5.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: block;
+    }
+    :root { --cds: 1; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      background: #0a7feb;                          /* full-bleed blue */
+      position: fixed; inset: 0;
+    }
+    .stage {
+      position: absolute; left: 0; top: 0;
+      width: 1366px; height: 768px;                 /* design units */
+      transform: scale(var(--cds)); transform-origin: 0 0;
+    }
+    .abs { position: absolute; }
+    .cd-fade { opacity: 0; }
+    .cd-fade.go { opacity: 1; transition: opacity .5s ease-out; }
+
+    /* white form card */
+    .card { left: 80.2px; top: 85.9px; width: 478.1px; height: 640.4px; background: #fff; }
+
+    /* grey input fields */
+    .field { width: 460px; height: 67.8px; background: #c8d1d9; }
+    .field input {
+      position: absolute; left: 2%; top: 20%; width: 94%; height: 60%;
+      margin: 0; border: 0; background: transparent; outline: 0;
+      font: 400 23px 'CD-Sans', Arial, sans-serif; color: #1b1b1b;
+    }
+
+    /* labels + headline + footline (Foda Display) */
+    .t-foda   { font: 400 37.07px/51.6px 'CD-Foda', Arial, sans-serif; color: #000; }
+    .t-foda-s { font: 400 33.24px/48.7px 'CD-Foda', Arial, sans-serif; color: #000; }
+    .head   { left: 107.9px; top: 125.9px; white-space: nowrap; }
+    .l-email { left: 107.9px; top: 201.4px; white-space: nowrap; }
+    .l-pass  { left: 107.9px; top: 341.7px; white-space: nowrap; }
+    .foot    { left: 113.6px; top: 623.3px; white-space: nowrap; }
+    .foot a  { color: #0a7feb; text-decoration: none; cursor: pointer; }
+
+    /* mint log-in pill */
+    .pill {
+      left: 107.9px; top: 497.3px; width: 422.6px; height: 84.9px;
+      background: #c1ff72; border-radius: 999px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font: 400 45.82px/1 'CD-Kompot', Arial, sans-serif; color: #000;
+    }
+    .pill:hover { outline: 3px solid #0a7feb; outline-offset: -3px; }
+
+    /* the app icon, right side */
+    .icon { left: 648.3px; top: 105.0px; width: 631.6px; height: 630.7px; }
+    .icon img { width: 100%; height: 100%; display: block; }
+
+    /* per-letter pop-in (Canva's pop: scale 2.4 -> 1) */
+    .pop { display: inline-block; opacity: 0; transform: scale(2.4); }
+    .go .pop { animation: popin .5s cubic-bezier(.2, .7, .3, 1) both; }
+    @keyframes popin {
+      from { opacity: 0; transform: scale(2.4); }
+      35%  { opacity: 1; }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* wrong-credentials pill */
+    .err {
+      position: absolute; left: 107.9px; top: 606px; width: 422.6px;
+      padding: 8px 0; text-align: center; display: none;
+      background: #fff; border: 2px solid #e05252; border-radius: 999px;
+      font: 600 15px 'Segoe UI', Arial, sans-serif; color: #c33;
+    }
+    .err.show { display: block; }
+  </style>
 </head>
 <body>
-  <noscript><a href="login-canva/">Open the login page</a></noscript>
+  <div class="stage" id="stage">
+    <div class="abs card cd-fade" data-delay="0"></div>
+
+    <div class="abs icon cd-fade" data-delay="1"><img src="login-canva/_assets/media/069cffb27b784613ef793a26ec531186.png" alt="School Portal" /></div>
+
+    <div class="abs t-foda head" data-pop="first">welcome back</div>
+    <div class="abs t-foda-s l-email" data-pop="em">email</div>
+    <div class="abs t-foda-s l-pass" data-pop="pw">password</div>
+
+    <form id="login-form" autocomplete="on">
+      <div class="abs field cd-fade" data-delay="2" style="left:88.8px;top:247.2px">
+        <input type="email" name="email" autocomplete="email" spellcheck="false" required />
+      </div>
+      <div class="abs field cd-fade" data-delay="3" style="left:88.8px;top:408.6px">
+        <input type="password" name="password" autocomplete="current-password" required />
+      </div>
+      <button type="submit" class="abs pill" id="login-go">log in</button>
+    </form>
+
+    <div class="abs t-foda-s foot">no account? <a href="register.html">create one</a></div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    /* fit the 1366x768 design stage to the viewport width (like Canva's export does) */
+    const stage = document.getElementById('stage');
+    const fit = () => document.documentElement.style.setProperty('--cds', document.documentElement.clientWidth / 1366);
+    fit(); window.addEventListener('resize', fit);
+
+    /* Canva "pop": split the text blocks into staggered letters */
+    const delays = { first: 0.15, em: 0.5, pw: 0.65 };
+    [...stage.querySelectorAll('[data-pop]')].forEach((el) => {
+      const base = delays[el.dataset.pop] || 0.3;
+      const text = el.textContent;
+      el.textContent = '';
+      [...text].forEach((ch, i) => {
+        const s = document.createElement('span');
+        s.className = 'pop';
+        s.textContent = ch === ' ' ? '\u00a0' : ch;
+        s.style.animationDelay = base + i * 0.04 + 's';
+        el.appendChild(s);
+      });
+    });
+
+    /* fade shapes/icon in, then release the letters */
+    const go = () => {
+      stage.querySelectorAll('.cd-fade').forEach((el) => setTimeout(() => el.classList.add('go'), 80));
+      [...stage.querySelectorAll('[data-pop]')].forEach((el) => el.classList.add('go'));
+    };
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => setTimeout(go, 60));
+    else setTimeout(go, 250);
+
+    /* real login over the design */
+    const form = document.getElementById('login-form');
+    const email = form.querySelector('input[name=email]');
+    const pass = form.querySelector('input[name=password]');
+    const errEl = document.getElementById('err');
+    let busy = false;
+    const show = (m) => { errEl.textContent = m; errEl.classList.add('show'); setTimeout(() => errEl.classList.remove('show'), 4000); };
+    const goLogin = async () => {
+      if (busy) return;
+      if (!email.value.trim() || !pass.value) { show('Enter your email and password'); return; }
+      busy = true;
+      try {
+        const data = await API.post('/auth/login', { email: email.value.trim(), password: pass.value });
+        if (!data || !data.token) throw new Error('Login failed');
+        API.saveSession(data);
+        setTimeout(() => (location.href = 'dashboard.html'), 200);
+      } catch (e) {
+        show(e.message || 'Wrong email or password');
+        busy = false;
+      }
+    };
+    form.addEventListener('submit', (e) => { e.preventDefault(); goLogin(); });
+    [email, pass].forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); goLogin(); } }));
+
+    if (API.token()) location.replace('dashboard.html');
+  </script>
 </body>
 </html>

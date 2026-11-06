@@ -21,8 +21,6 @@ app.use('/api', apiRoutes);
 // Website (public folder)
 const publicDir = path.join(__dirname, '..', 'public');
 app.use(express.static(publicDir));
-// Canva-exported login page works under its original deploy path
-app.use('/your-paragraph-text', express.static(path.join(publicDir, 'login-canva')));
 
 // 404 + errors (must be after all routes)
 app.use(notFound);
