@@ -183,73 +183,84 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .btn-block { width: 100%; }
 .btn-sm { padding: 0.32rem 0.65rem; font-size: 0.68rem; }
 
-/* ---------- hero (landing) — editorial, left-set ---------- */
-/* hero as the design sheet's big blue block — it IS the main page:
-   the viewport minus the top bar, like the mock */
-.hero-block {
-  margin: 12px;
+/* ---------- landing = the school's design sheet, straight 1:1 ----------
+   full-bleed blue, rounded grads photo, "progress" line is baked into the
+   photo for a pixel match; HTML lines continue it; column sits low-right. */
+.design-stage {
+  position: relative;
+  min-height: 100vh;
   background: var(--accent);
-  border: 2px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--ink);
-  padding: clamp(2.2rem, 5vw, 4.5rem);
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 2rem;
-  align-items: center;
-  min-height: calc(100vh - 92px);
-  color: #fff;
   overflow: hidden;
 }
-.hero-block h1 {
-  font-family: inherit;
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 0.94;
-  font-size: clamp(3rem, 8.5vw, 6.4rem);
+.stage-photo {
+  display: block;
+  width: calc(100% - 1.8vw);
+  margin: 0.76vw 0.9vw 0;
+  border-radius: 1.7vw;
+}
+.stage-head {
+  margin: 0 0 0 5.4vw;
+  font-size: 9.57vw;
+  line-height: 0.72;
+  font-weight: 600;
+  letter-spacing: -0.022em;
   color: #fff;
-  text-transform: lowercase;
+  padding-top: 0.1vw;
 }
-.hero-block .hero-copy p {
-  color: rgba(255, 255, 255, 0.88);
-  margin-top: 1.4rem;
-  max-width: 30rem;
-  font-size: 1rem;
-}
-.hero-side {
+.stage-side {
+  position: absolute;
+  right: 3.95vw;
+  bottom: 6.4vw;
+  width: 33vw;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1rem;
-  text-align: left;
+  align-items: center;
 }
-.hero-portal {
-  font-weight: 700;
-  font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+.stage-portal {
+  font-size: 4.2vw;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: #fff;
+  margin-bottom: 1.55vw;
 }
-/* mint pill + account chip, exactly like the design sheet */
-.btn-mint { background: var(--mint); color: var(--mint-ink); border-color: var(--ink); font-weight: 700; }
-.btn-mint:hover { background: var(--mint-hover); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 rgba(12, 14, 17, 0.25); }
-.btn-pill { border-radius: 999px; padding: 0.55rem 1.7rem; font-size: 0.98rem; }
-.hero-chip {
-  background: #eaf4fd;
+.stage-pill {
+  display: grid;
+  place-items: center;
+  width: 31.8vw;
+  height: 5.4vw;
+  border-radius: 999px;
+  background: var(--mint);
   color: var(--accent);
-  border: 1.5px solid rgba(10, 127, 235, 0.45);
-  padding: 0.5rem 1.1rem;
-  font-size: 0.82rem;
+  font-weight: 700;
+  font-size: 2.9vw;
   text-decoration: none;
-  transition: background var(--speed), transform var(--speed);
+  transition: transform var(--speed), filter var(--speed);
 }
-.hero-chip:hover { background: #fff; transform: translate(-1px, -1px); }
+.stage-pill:hover { filter: brightness(0.96); transform: translateY(-2px); }
+.stage-chip {
+  margin-top: 0.5vw;
+  display: grid;
+  place-items: center;
+  width: 33vw;
+  height: 3.05vw;
+  border: 2px solid #14285a;
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.25vw;
+  text-decoration: underline;
+  transition: border-color var(--speed), transform var(--speed);
+}
+.stage-chip:hover { border-color: #fff; transform: translateY(-2px); }
 
 @media (max-width: 760px) {
-  .hero-block { grid-template-columns: 1fr; gap: 1.6rem; padding: 2.4rem 1.7rem; align-items: start; min-height: calc(100vh - 130px); }
-  .hero-side { align-items: flex-start; text-align: left; }
+  .stage-photo { width: calc(100% - 3vw); margin: 1.2vw auto 0; border-radius: 3.2vw; }
+  .stage-side { right: 50%; transform: translateX(50%); bottom: 4.5vw; width: 90vw; }
+  .stage-portal { font-size: 7vw; margin-bottom: 3vw; }
+  .stage-pill { width: 78vw; height: 48px; font-size: 17px; }
+  .stage-chip { width: 82vw; height: 36px; font-size: 12px; margin-top: 8px; }
 }
 
-/* entrance animations: headline lines rise in, side content follows */
+/* entrance animations: blocks rise in like the design's build */
 @keyframes riseIn {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: translateY(0); }
