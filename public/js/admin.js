@@ -322,7 +322,7 @@
     document.getElementById('user-list').innerHTML = users
       .map(
         (u) => `<div class="review-card">
-          <strong>${u.name}</strong> <span class="muted">${u.email}</span>
+          <strong>${u.name}</strong> <code>${u.member_no ?? ''}</code> <span class="muted">${u.email}</span>
           <p>${u.role} · ${u.balance} pts · pending items: ${u.pending_items}</p>
           <div class="review-actions">
             <select data-role="${u.id}">

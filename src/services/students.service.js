@@ -8,7 +8,7 @@ const { LEARNING_NOTE_BONUS } = require('../config/economy');
 function list() {
   return db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.created_at,
+      `SELECT u.id, u.member_no, u.name, u.email, u.created_at,
               g.name  AS group_name,
               cl.name AS class_name,
               (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count
@@ -24,7 +24,7 @@ function list() {
 function get(id) {
   const student = db
     .prepare(
-      `SELECT u.id, u.name, u.email, u.created_at, u.group_id, u.class_id,
+      `SELECT u.id, u.member_no, u.name, u.email, u.created_at, u.group_id, u.class_id,
               g.name AS group_name, cl.name AS class_name
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id

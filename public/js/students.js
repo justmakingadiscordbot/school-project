@@ -12,6 +12,7 @@
     tbody.innerHTML = students
       .map(
         (s) => `<tr>
+          <td data-label="Id"><code>${s.member_no ?? '-'}</code></td>
           <td data-label="Name">${s.name}</td>
           <td data-label="Email">${s.email}</td>
           <td data-label="Group">${s.group_name ?? '<span class="muted">unassigned</span>'}</td>

@@ -50,6 +50,7 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 - Small focused modules; descriptive names; no inline `process.env` access outside config.
 - Validations: services throw new `ApiError(4xx, message)` with friendly messages (the client displays them directly).
 - Roles: `admin`, `teacher`, `student` — protect staff-only endpoints with `authRequired` + `requireRole(...)`.
+- **Every account carries a signed member number** (`users.member_no`, "SP-0004" style): unique, stable, never reused (the counter always starts above the highest issued number). `db.nextMemberNo()` is used by registration and seeding; the startup migration backfills any account missing one. It shows in the sidebar (under role), the staff student directory, and the admin user list — keep it in any user-facing payload (`/auth/login`, `/auth/me`, `/students`, `/admin/users`).
 
 ## Local environment
 
@@ -61,6 +62,6 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 ## Testing changes
 
 - After modifying the backend: kill stale node processes first (`Get-Process node | Stop-Process -Force` — zombie servers on port 3000 mask your changes), restart, and verify the affected endpoint (browser or curl). Report what you tested.
-- Full regression: `node tests/smoke.js` from a **fresh database** (delete `data/`, restart server) — 71 checks must pass.
+- Full regression: `node tests/smoke.js` from a **fresh database** (delete `data/`, restart server) — 74 checks must pass.
 - UI changes: verify layout at 1440px and 390px (no horizontal overflow, no overlapping elements).
 - PowerShell note: use the editor tools or UTF8 .NET methods for text with emoji/Unicode (Get-Content/Set-Content mangles it); send curl JSON payloads from temp files with `--data-binary "@file"`.

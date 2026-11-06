@@ -40,6 +40,8 @@ function seed() {
   const insertTx = db.prepare(
     'INSERT INTO point_transactions (user_id, amount, type, reason) VALUES (?, ?, ?, ?)'
   );
+  const setMemberNo = db.prepare('UPDATE users SET member_no = ? WHERE id = ?');
+  const signMemberNo = (id) => setMemberNo.run(db.nextMemberNo(), id);
 
   const run = db.transaction(() => {
     // Staff
@@ -63,6 +65,9 @@ function seed() {
     const student1 = insertStudent.run('Alex Chen', 'alex@student.edu', hash('student123'), 'student', s1, sec1a).lastInsertRowid;
     const student2 = insertStudent.run('Maya Patel', 'maya@student.edu', hash('student123'), 'student', s1, sec1b).lastInsertRowid;
     const student3 = insertStudent.run('Sam Rivera', 'sam@student.edu', hash('student123'), 'student', s2, sec2a).lastInsertRowid;
+
+    // Signed member numbers: every account (admin, teacher, student) gets one
+    [admin, teacher1, teacher2, student1, student2, student3].forEach(signMemberNo);
 
     // Demo course inside Secondary 1 (Ms. Harper owns it) + its starter quiz
     const course1 = insertCourse.run('CS101', 'Intro to Programming', 4, teacher1, s1).lastInsertRowid;

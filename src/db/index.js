@@ -22,11 +22,46 @@ function ensureColumn(table, column, ddl) {
 
 ensureColumn('users', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
 ensureColumn('users', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL');
+ensureColumn('users', 'member_no', 'member_no TEXT');
 ensureColumn('courses', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
 ensureColumn('chat_groups', 'audience', "audience TEXT NOT NULL DEFAULT 'custom' CHECK (audience IN ('custom', 'group', 'class'))");
 ensureColumn('chat_groups', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
 ensureColumn('chat_groups', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE CASCADE');
 ensureColumn('announcements', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
+
+// ---- member numbers ("SP-0004"): one unique signed ID per user -----------------
+// The counter starts above every already-issued number, so values are stable and never reused.
+function memberNoOf(value) {
+  const m = /^SP-(\d+)$/.exec(value || '');
+  return m ? Number(m[1]) : 0;
+}
+
+assignMemberNos = function assignMemberNos() {
+  let next = db
+    .prepare('SELECT member_no FROM users WHERE member_no IS NOT NULL')
+    .all()
+    .reduce((max, r) => Math.max(max, memberNoOf(r.member_no)), 0);
+  const pending = db.prepare('SELECT id FROM users WHERE member_no IS NULL ORDER BY id').all();
+  if (!pending.length) return;
+  db.transaction(() => {
+    const upd = db.prepare('UPDATE users SET member_no = ? WHERE id = ?');
+    for (const row of pending) {
+      next += 1;
+      upd.run(`SP-${String(next).padStart(4, '0')}`, row.id);
+    }
+  })();
+};
+
+// services use this when creating accounts (register)
+db.nextMemberNo = function nextMemberNo() {
+  const max = db
+    .prepare('SELECT member_no FROM users WHERE member_no IS NOT NULL')
+    .all()
+    .reduce((m, r) => Math.max(m, memberNoOf(r.member_no)), 0);
+  return `SP-${String(max + 1).padStart(4, '0')}`;
+};
+
+assignMemberNos();
 
 // One-shot rebuild: old databases keep the lesson-based AI tables; the portal
 // now hangs everything off groups. Data that still fits is carried over.

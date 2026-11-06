@@ -33,6 +33,9 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const student2 = await login('maya@student.edu', 'student123');    // Secondary 1 / 1B
   const student3 = await login('sam@student.edu', 'student123');     // Secondary 2 / 2A
   check('remaining student logins', student2.token && student3.token);
+  const nos = [admin, teacher, teacher2, student, student2, student3].map((a) => a.user.member_no);
+  check('accounts carry signed member numbers "SP-NNNN"', nos.every((n) => /^SP-\d{4}$/.test(n)), JSON.stringify(nos));
+  check('member numbers are unique', new Set(nos).size === nos.length && student.user.member_no === 'SP-0004', JSON.stringify(nos));
 
   // ---- School tree visibility ----
   const myGroups = (await api('/groups', { token: student.token })).data;
@@ -207,7 +210,7 @@ async function api(path, { token, method = 'GET', body } = {}) {
   // ---- Teacher privacy + directory tree ----
   const students = (await api('/students', { token: teacher.token })).data;
   const anyStudent = students.find((s) => s.email === 'alex@student.edu');
-  check('staff directory shows group placement', students.length === 3 && students.every((s) => typeof s.group_name === 'string' || s.group_name === null), JSON.stringify(students.map((s) => ({ n: s.name, g: s.group_name, c: s.class_name }))));
+  check('staff directory shows group placement', students.length === 3 && students.every((s) => (typeof s.group_name === 'string' || s.group_name === null) && /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(students.map((s) => ({ n: s.name, no: s.member_no, g: s.group_name, c: s.class_name }))));
   const noStudents = await api('/students', { token: student.token });
   check('students cannot browse the directory', noStudents.status === 403);
   const priv = await api(`/grades/student/${anyStudent.id}`, { token: teacher.token });
@@ -246,6 +249,13 @@ async function api(path, { token, method = 'GET', body } = {}) {
   check('admin user list with balances', users.length === 6 && users.every((u) => 'balance' in u), `len=${users.length}`);
   const teacherBlocked = await api('/admin/users', { token: teacher.token });
   check('non-admin receives 403 on admin routes', teacherBlocked.status === 403);
+
+  // ---- Member numbers on new accounts ----
+  const reg = await api('/auth/register', {
+    method: 'POST',
+    body: { name: 'Smoke New Kid', email: 'newkid@student.edu', password: 'student123' },
+  });
+  check('register assigns the next free member number', reg.status === 201 && reg.data.user.member_no === 'SP-0007', JSON.stringify(reg.data).slice(0, 140));
 
   const adminRooms = (await api('/messages/admin/rooms', { token: admin.token })).data;
   check('admin room list carries scopes', adminRooms.length === 2 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));

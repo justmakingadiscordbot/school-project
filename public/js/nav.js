@@ -38,7 +38,7 @@
         <span class="avi">${initials}</span>
         <span class="rail-user-text">
           <strong>${user?.name}</strong>
-          <small>${user?.role}</small>
+          <small>${user?.role}${user?.member_no ? ' · ' + user.member_no : ''}</small>
         </span>
       </div>
       <span class="rail-label">Sections</span>

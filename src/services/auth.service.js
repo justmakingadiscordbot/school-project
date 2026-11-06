@@ -21,11 +21,11 @@ function register({ name, email, password }) {
   if (exists) throw new ApiError(409, 'An account with that email already exists');
 
   const info = db
-    .prepare("INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'student')")
-    .run(name, email, bcrypt.hashSync(password, 10));
+    .prepare("INSERT INTO users (name, email, password_hash, role, member_no) VALUES (?, ?, ?, 'student', ?)")
+    .run(name, email, bcrypt.hashSync(password, 10), db.nextMemberNo());
 
-  const user = { id: info.lastInsertRowid, name, role: 'student' };
-  return { user, token: signToken(user) };
+  const created = db.prepare('SELECT id, name, email, role, member_no FROM users WHERE id = ?').get(info.lastInsertRowid);
+  return { user: created, token: signToken(created) };
 }
 
 function login({ email, password }) {
@@ -35,14 +35,14 @@ function login({ email, password }) {
     throw new ApiError(401, 'Wrong email or password');
   }
   return {
-    user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    user: { id: user.id, name: user.name, email: user.email, role: user.role, member_no: user.member_no },
     token: signToken(user),
   };
 }
 
 function me(userId) {
   const user = db
-    .prepare('SELECT id, name, email, role, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, name, email, role, member_no, created_at FROM users WHERE id = ?')
     .get(userId);
   if (!user) throw new ApiError(404, 'User not found');
   return user;
