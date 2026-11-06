@@ -74,13 +74,14 @@ async function analyzeCurriculum(teacher, lessonId, images = []) {
   const questions = (Array.isArray(out.questions) ? out.questions : []).filter((q) => q?.prompt && q?.answer);
 
   const info = db
-    .prepare('INSERT INTO ai_materials (lesson_id, course_id, teacher_id, images, extracted) VALUES (?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO ai_materials (lesson_id, course_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?, ?)')
     .run(
       lessonId,
       lesson.course_id,
       teacher.id,
       JSON.stringify(parsed.map((p) => ({ file: p.file, mime: p.mime }))),
-      JSON.stringify({ summary, keyTopics, questions })
+      JSON.stringify({ summary, keyTopics, questions }),
+      summary
     );
 
   const qIns = db.prepare(
@@ -415,7 +416,15 @@ function listPacks(user) {
     p.homework = t.homework;
     p.exam = t.exam;
     p.docs = listDocs(p.id);
-    p.summary = (p.summary || '').slice(0, 180);
+    let summary = p.summary || '';
+    if (!summary) {
+      try {
+        summary = String(JSON.parse(p.extracted || '{}').summary || '');
+      } catch {
+        summary = '';
+      }
+    }
+    p.summary = summary.slice(0, 180);
     return p;
   });
 }
@@ -447,6 +456,7 @@ function packDetail(user, packId) {
     doc = {};
   }
   pack.keyTopics = Array.isArray(doc.keyTopics) ? doc.keyTopics : [];
+  if (!pack.summary) pack.summary = String(doc.summary || '');
   delete pack.extracted;
   delete pack.images;
 

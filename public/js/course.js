@@ -49,9 +49,9 @@
     const topics = (pack.keyTopics || [])
       .map((t) => `<span class="tag blue">${t}</span>`)
       .join(' ');
-    const docLinks = (docs || [])
-      .map((d) => `<a class="btn btn-primary btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank" rel="noopener">Open the explainer PDF</a>`)
-      .join(' ');
+    const docLinks = (docs || []).length
+      ? `<a class="btn btn-primary btn-sm" href="/api/ai/docs/${docs[docs.length - 1].id}/download" target="_blank" rel="noopener">Open the explainer PDF</a>`
+      : '';
     return `
       <div class="panel-card">
         <h2>Explained</h2>

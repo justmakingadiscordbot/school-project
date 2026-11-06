@@ -23,8 +23,10 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 ## Feature rules (do not regress)
 
-- **Teacher Zone (`teacher.html` + `public/js/teacher.js`) is the only place teachers create material.** Do NOT re-add manual question-typing forms to the Quizzes or Homework pages — the team explicitly removed them. The backend `POST /api/quizzes` stays as an internal/API endpoint (the AI publish flow uses `quizzes.create`), but the UI must stay form-free.
-- Teacher flow: photo upload → `/api/ai/lessons/:id/analyze` → per-question slot picker (homework / test / off) → `/api/ai/materials/:id/publish` with `{ kind, due_at, question_ids }` → optional PDF `/api/ai/materials/:id/pdf`.
+- **Teacher Zone (`teacher.html` + `public/js/teacher.js`) is the only place teachers create material.** Do NOT re-add manual question-typing forms anywhere — the team explicitly removed them. The backend `POST /api/quizzes` stays as an internal/API endpoint (the AI publish flows use `quizzes.create`), but the UI must stay form-free.
+- **Courses are the center of the student UI.** There are NO standalone Quizzes or Homework tabs/pages — everything lives inside a course (`course.html#m=<materialId>`) with four panels: Explanation (summary + explainer PDF), AI assistant (tutor chat), Exam, Homework. `quizzes.html` / `homework.html` were deleted on purpose; do not recreate them.
+- Teacher flow (one button): photo upload → `/api/ai/lessons/:id/analyze` → review drafts + per-question slot picker (homework / test / off) → **Publish course** → `/api/ai/materials/:id/publish-course` with `{ title, reward_points, homework_due_at, homework_question_ids, exam_question_ids }`. That endpoint creates the homework quiz + exam quiz, writes the explainer PDF automatically, and flags the material as a course (`ai_materials.is_course`, idempotently migrated in `src/db/index.js`). The older `POST /api/ai/materials/:id/publish` remains as an API endpoint but the UI no longer uses it.
+- Students see their packs at `GET /api/ai/course-packs` (enrollment required per course) and open one at `GET /api/ai/course-packs/:id`. Enrollments are managed by staff on the Students page.
 - Quizzes are `kind: 'quiz' | 'homework' | 'exam'`. Homework = full-marks points, blocked after `due_at`. Exams pass at `EXAM_PASS_PERCENT` (80%, in `src/config`) and insert a row in `grades`.
 - Dashboard has no "quick links" section — it shows stats + latest lessons.
 

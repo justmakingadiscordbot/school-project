@@ -1,4 +1,4 @@
-// teacher zone page script: photos in, a course out.
+﻿// teacher zone page script: photos in, a course out.
 (async () => {
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
@@ -14,7 +14,7 @@
   const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-  // 1. course → lesson pickers
+  // 1. course â†’ lesson pickers
   let lessons = [];
   try { lessons = await API.get('/lessons'); } catch (err) { API.toast(err.message, 'err'); }
   const byCourse = new Map();
@@ -23,7 +23,7 @@
     byCourse.get(l.course_code).lessons.push(l);
   }
   courseSel.innerHTML = [...byCourse.values()]
-    .map((c) => `<option value="${c.code}">${c.code} — ${c.title}</option>`)
+    .map((c) => `<option value="${c.code}">${c.code} â€” ${c.title}</option>`)
     .join('');
 
   function fillLessons() {
@@ -34,7 +34,7 @@
   }
   courseSel.addEventListener('change', fillLessons);
   fillLessons();
-  if (!lessons.length) API.toast('Publish a lesson first — Teacher Zone works per lesson', 'err');
+  if (!lessons.length) API.toast('Publish a lesson first â€” Teacher Zone works per lesson', 'err');
 
   // 2. photos
   let files = [];
@@ -55,16 +55,16 @@
     });
 
   let material = null;
-  const slots = new Map(); // question id → 'homework' | 'test' | 'off'
+  const slots = new Map(); // question id â†’ 'homework' | 'test' | 'off'
 
   analyzeBtn.addEventListener('click', async () => {
     analyzeBtn.disabled = true;
-    API.toast('Reading your photos…', 'info');
+    API.toast('Reading your photosâ€¦', 'info');
     try {
       const images = await Promise.all(files.map(fileToDataUrl));
       const r = await API.post(`/ai/lessons/${lessonSel.value}/analyze`, { images });
       material = r.materialId;
-      API.toast('Drafts ready — review below', 'gold');
+      API.toast('Drafts ready â€” review below', 'gold');
       work.hidden = false;
       await loadWork();
       work.scrollIntoView({ behavior: 'smooth' });
@@ -90,8 +90,8 @@
         (q) => `<div class="review-card q-row">
         <div>
           <div class="q-prompt">${q.prompt}</div>
-          <div class="q-key">answer key: <code>${q.answer}</code> · ${q.points} pt
-            ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
+          <div class="q-key">answer key: <code>${q.answer}</code> Â· ${q.points} pt
+            ${q.status === 'published' ? ' Â· <span class="badge-pass">published</span>' : ''}</div>
         </div>
         ${q.status === 'published'
           ? `<a class="btn btn-ghost btn-sm" href="/course.html#m=${m.id}">open course</a>`
@@ -111,10 +111,10 @@
       sel.value = slots.get(key);
       sel.addEventListener('change', () => {
         slots.set(key, sel.value);
-        syncPanel(m.questions);
+        syncPanel();
       });
     });
-    syncPanel(m.questions);
+    syncPanel();
 
     document.getElementById('tz-docs').innerHTML = (m.docs || [])
       .map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">Download PDF</a>`)
@@ -136,18 +136,17 @@
     return chosen;
   }
 
-  function syncPanel(questions) {
+  function syncPanel() {
     const hw = pick('homework');
     const test = pick('test');
     const lessonTitle = lessonSel.selectedOptions[0]?.textContent || 'this lesson';
     const title = document.getElementById('tz-title');
-    if (!title.value) title.value = `${lessonTitle} — course`;
+    if (!title.value) title.value = `${lessonTitle} â€” course`;
     goBtn.disabled = hw.length === 0 || test.length === 0;
     goBtn.textContent =
       hw.length === 0 || test.length === 0
         ? `Publish course (need homework + test)`
-        : `Publish course — ${hw.length} homework · ${test.length} exam questions`;
-    void questions;
+        : `Publish course â€” ${hw.length} homework Â· ${test.length} exam questions`;
   }
 
   // 4. publish the whole course in one shot
@@ -156,7 +155,7 @@
     const hwIds = pick('homework').map((q) => q.id);
     const examIds = pick('test').map((q) => q.id);
     goBtn.disabled = true;
-    API.toast('Publishing the course…', 'info');
+    API.toast('Publishing the courseâ€¦', 'info');
     try {
       const r = await API.post(`/ai/materials/${material}/publish-course`, {
         title: document.getElementById('tz-title').value.trim(),
@@ -165,8 +164,8 @@
         homework_question_ids: hwIds,
         exam_question_ids: examIds,
       });
-      API.toast('Course published — homework, exam and PDF are live', 'gold');
-      goBtn.textContent = 'Published — open the course';
+      API.toast('Course published â€” homework, exam and PDF are live', 'gold');
+      goBtn.textContent = 'Published â€” open the course';
       const link = document.createElement('a');
       link.href = r.pdf?.download ? r.pdf.download : '/courses.html';
       link.className = 'btn btn-ghost btn-sm';
@@ -190,7 +189,7 @@
     const btn = document.getElementById('tz-pdf');
     if (!material) return API.toast('Run a photo analysis first', 'err');
     btn.disabled = true;
-    API.toast('Writing the explainer PDF…', 'info');
+    API.toast('Writing the explainer PDFâ€¦', 'info');
     try {
       const r = await API.post(`/ai/materials/${material}/pdf`);
       API.toast('PDF ready!', 'gold');
