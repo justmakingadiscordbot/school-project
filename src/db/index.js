@@ -9,24 +9,98 @@ fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
 
 // Load schema (idempotent — CREATE TABLE IF NOT EXISTS everywhere)
 const schema = require('node:fs').readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
 
-// Idempotent column migrations for databases created before the homework/exams update.
+// Idempotent column migrations for databases created before an update.
 function ensureColumn(table, column, ddl) {
   const cols = db.pragma(`table_info(${table})`).map((c) => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
-ensureColumn(
-  'quizzes',
-  'kind',
-  "kind TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'homework', 'exam'))"
-);
-ensureColumn('quizzes', 'due_at', 'due_at TEXT');
-ensureColumn('ai_materials', 'is_course', 'is_course INTEGER NOT NULL DEFAULT 0');
-ensureColumn('ai_materials', 'title', 'title TEXT');
+
+ensureColumn('users', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
+ensureColumn('users', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL');
+ensureColumn('courses', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
+ensureColumn('chat_groups', 'audience', "audience TEXT NOT NULL DEFAULT 'custom' CHECK (audience IN ('custom', 'group', 'class'))");
+ensureColumn('chat_groups', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
+ensureColumn('chat_groups', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE CASCADE');
+
+// One-shot rebuild: old databases keep the lesson-based AI tables; the portal
+// now hangs everything off groups. Data that still fits is carried over.
+const legacyMaterials = db.pragma('table_info(ai_materials)').some((c) => c.name === 'lesson_id');
+const legacyQuestions = db.pragma('table_info(ai_questions)').some((c) => c.name === 'course_id');
+const legacyTutor = db.pragma('table_info(ai_tutor)').some((c) => c.name === 'lesson_id');
+const legacyClasses = db.pragma('table_info(classes)').some((c) => c.name === 'created_by');
+
+if (legacyMaterials || legacyQuestions || legacyTutor || legacyClasses) {
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      if (legacyMaterials) {
+        db.exec(`DROP TABLE IF EXISTS ai_materials_new`);
+        db.exec(`CREATE TABLE ai_materials_new (
+          id          INTEGER PRIMARY KEY AUTOINCREMENT,
+          course_id   INTEGER REFERENCES courses(id) ON DELETE SET NULL,
+          group_id    INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+          teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          images      TEXT NOT NULL DEFAULT '[]',
+          extracted   TEXT NOT NULL DEFAULT '',
+          summary     TEXT NOT NULL DEFAULT '',
+          is_course   INTEGER NOT NULL DEFAULT 0,
+          title       TEXT,
+          created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        )`);
+        db.exec(`INSERT INTO ai_materials_new (id, course_id, group_id, teacher_id, images, extracted, summary, is_course, title, created_at)
+                 SELECT id, course_id, NULL, teacher_id, images, extracted, summary, is_course, title, created_at FROM ai_materials`);
+        db.exec(`DROP TABLE ai_materials`);
+        db.exec(`ALTER TABLE ai_materials_new RENAME TO ai_materials`);
+      }
+
+      if (legacyQuestions) {
+        db.exec(`CREATE TABLE ai_questions_new (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
+          quiz_id    INTEGER REFERENCES quizzes(id) ON DELETE SET NULL,
+          prompt     TEXT NOT NULL,
+          answer     TEXT NOT NULL,
+          points     INTEGER NOT NULL DEFAULT 1,
+          status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'published')),
+          created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+        )`);
+        db.exec(`INSERT INTO ai_questions_new (id, material_id, quiz_id, prompt, answer, points, status, created_by)
+                 SELECT id, material_id, quiz_id, prompt, answer, points, status, created_by FROM ai_questions`);
+        db.exec(`DROP TABLE ai_questions`);
+        db.exec(`ALTER TABLE ai_questions_new RENAME TO ai_questions`);
+      }
+
+      if (legacyTutor) {
+        db.exec(`DROP TABLE ai_tutor`);
+        db.exec(`CREATE TABLE ai_tutor (
+          id         INTEGER PRIMARY KEY AUTOINCREMENT,
+          material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
+          student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          role       TEXT NOT NULL CHECK (role IN ('student', 'ai')),
+          text       TEXT NOT NULL,
+          created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )`);
+      }
+
+      if (legacyClasses) {
+        db.exec(`DROP TABLE IF EXISTS class_members`);
+        db.exec(`DROP TABLE classes`);
+      }
+      // dead weight from the lesson/catalog era
+      db.exec(`DROP TABLE IF EXISTS lessons`);
+      db.exec(`DROP TABLE IF EXISTS follows`);
+      db.exec(`DROP TABLE IF EXISTS enrollments`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+  // legacy shapes were dropped above; recreate any replaced tables (e.g. classes)
+  db.exec(schema);
+}
 
 module.exports = db;

@@ -23,12 +23,15 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 
 ## Feature rules (do not regress)
 
-- **Teacher Zone (`teacher.html` + `public/js/teacher.js`) is the only place teachers create material.** Do NOT re-add manual question-typing forms anywhere — the team explicitly removed them. The backend `POST /api/quizzes` stays as an internal/API endpoint (the AI publish flows use `quizzes.create`), but the UI must stay form-free.
-- **Courses are the center of the student UI.** There are NO standalone Quizzes or Homework tabs/pages — everything lives inside a course (`course.html#m=<materialId>`) with four panels: Explanation (summary + explainer PDF), AI assistant (tutor chat), Exam, Homework. `quizzes.html` / `homework.html` were deleted on purpose; do not recreate them.
-- Teacher flow (one button): photo upload → `/api/ai/lessons/:id/analyze` → review drafts + per-question slot picker (homework / test / off) → **Publish course** → `/api/ai/materials/:id/publish-course` with `{ title, reward_points, homework_due_at, homework_question_ids, exam_question_ids }`. That endpoint creates the homework quiz + exam quiz, writes the explainer PDF automatically, and flags the material as a course (`ai_materials.is_course`, idempotently migrated in `src/db/index.js`). The older `POST /api/ai/materials/:id/publish` remains as an API endpoint but the UI no longer uses it.
-- Students see their packs at `GET /api/ai/course-packs` (enrollment required per course) and open one at `GET /api/ai/course-packs/:id`. Enrollments are managed by staff on the Students page.
+- **The school tree is the backbone: groups → classes → students.** Admin creates groups ("Secondary 1…") and classes ("1A…") on the Admin page (`/api/groups`), grants teachers per-group access (`teacher_groups`), and moves students into a group+class. Everything else scopes off it: students only ever see their own group's courses/quizzes/rooms; teachers only their granted groups (+ their own material); admins see all.
+- **Teacher Zone (`teacher.html` + `public/js/teacher.js`) is the only place teachers create material.** Do NOT re-add manual question-typing forms anywhere — the team explicitly removed them. The backend `POST /api/quizzes` stays as an internal/API endpoint (the AI publish flow uses `quizzes.create`), but the UI must stay form-free.
+- **Courses are the center of the student UI, and there is NO catalog.** There are no standalone Quizzes or Homework tabs/pages and no course list to browse — everything lives inside a course pack (`course.html#m=<materialId>`) with four panels: Explanation (summary + explainer PDF), AI assistant (tutor chat), Exam, Homework. Course rows are only created by the AI publish flow, scoped to a group (`courses.group_id`); `/api/courses` is read-only.
+- Teacher flow (one button): pick granted group → photo upload → `POST /api/ai/materials/analyze { group_id, images }` → review drafts + per-question slot picker (homework / test / off) → **Publish course** → `POST /api/ai/materials/:id/publish-course` with `{ title, reward_points, homework_due_at, homework_question_ids, exam_question_ids }`. That endpoint creates the group-scoped course row, the homework quiz + exam quiz, writes the explainer PDF automatically, and flags the material as a published pack (`ai_materials.is_course`). There is no other publish endpoint.
+- Students see their packs at `GET /api/ai/course-packs` (group-matched, no enrollment system) and open one at `GET /api/ai/course-packs/:id`. Admins place students in groups/classes on the Admin page; the Students page is a staff directory with tree placement.
 - Quizzes are `kind: 'quiz' | 'homework' | 'exam'`. Homework = full-marks points, blocked after `due_at`. Exams pass at `EXAM_PASS_PERCENT` (80%, in `src/config`) and insert a row in `grades`.
-- Dashboard has no "quick links" section — it shows stats + latest lessons.
+- **Chats are scoped like everything else.** Admins create official rooms with `audience: 'custom' | 'group' | 'class'` (`chat_groups`); students create custom-member study rooms from their contacts (contacts = same-group students + their group's teachers). Messenger-style conversation UI uses the `chat-row` / `chat-bubble` CSS in `app.css`; the course AI-assistant chat reuses the same classes. `chats.html` has no Quizzes/Lessons remnants.
+- `lessons` / `enrollments` / `follows` tables and their routes are deleted on purpose — do not recreate them (the migration in `src/db/index.js` drops them). `/api/ai/lessons/*` paths are gone; tutor endpoints are `/api/ai/materials/:id/tutor`.
+- Dashboard has no "quick links" section — it shows stats + latest courses (group-scoped).
 
 ## UI conventions
 
@@ -57,6 +60,6 @@ This is a shared team project. Every teammate edits the same GitHub repo. Follow
 ## Testing changes
 
 - After modifying the backend: kill stale node processes first (`Get-Process node | Stop-Process -Force` — zombie servers on port 3000 mask your changes), restart, and verify the affected endpoint (browser or curl). Report what you tested.
-- Full regression: `node tests/smoke.js` from a **fresh database** (delete `data/`, restart server) — 38 checks must pass.
+- Full regression: `node tests/smoke.js` from a **fresh database** (delete `data/`, restart server) — 63 checks must pass.
 - UI changes: verify layout at 1440px and 390px (no horizontal overflow, no overlapping elements).
 - PowerShell note: use the editor tools or UTF8 .NET methods for text with emoji/Unicode (Get-Content/Set-Content mangles it); send curl JSON payloads from temp files with `--data-binary "@file"`.

@@ -9,14 +9,13 @@
   const links = [
     ['dashboard.html', 'Dashboard'],
     ['courses.html', 'Courses'],
-    ['lessons.html', 'Lessons'],
     ['wallet.html', 'Wallet'],
     ['market.html', 'Market'],
     ['chats.html', 'Chats'],
     ['announcements.html', 'News'],
   ];
   if (['admin', 'teacher'].includes(user?.role)) {
-    links.splice(3, 0, ['teacher.html', 'Teacher Zone']); // right after Lessons
+    links.splice(2, 0, ['teacher.html', 'Teacher Zone']); // right after Courses
     links.push(['students.html', 'Students']);
   }
   if (user?.role === 'admin') links.push(['admin.html', 'Admin']);

@@ -1,22 +1,25 @@
-// endpoints for every Gemini-powered feature.
+// endpoints for every AI-powered feature: analyze → review → publish course.
 const express = require('express');
 const service = require('../services/ai.service');
 const { authRequired, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
+const staffOnly = [authRequired, requireRole('teacher', 'admin')];
 
-// Curriculum analysis (teacher uploads photos, Gemini reads them)
-router.post(
-  '/lessons/:id/analyze',
-  authRequired,
-  requireRole('teacher', 'admin'),
-  (req, res, next) => {
-    service.analyzeCurriculum(req.user, req.params.id, req.body.images).then((r) => res.status(201).json(r)).catch(next);
+// Curriculum analysis (teacher uploads photos for a group, Gemini reads them)
+router.post('/materials/analyze', ...staffOnly, (req, res, next) => {
+  service
+    .analyzeCurriculum(req.user, Number(req.body.group_id), req.body.images)
+    .then((r) => res.status(201).json(r))
+    .catch(next);
+});
+
+router.get('/materials/:id', authRequired, requireRole('teacher', 'admin'), (req, res, next) => {
+  try {
+    res.json(service.materialForTeacher(Number(req.params.id)));
+  } catch (err) {
+    next(err);
   }
-);
-
-router.get('/materials/:id', authRequired, requireRole('teacher', 'admin'), (req, res) => {
-  res.json(service.materialForTeacher(req.params.id));
 });
 
 // Question review: approve / edit, then publish the approved set as a quiz
@@ -28,21 +31,17 @@ router.patch('/questions/:id', authRequired, requireRole('teacher', 'admin'), (r
   res.json(service.editQuestion(req.user, req.params.id, req.body));
 });
 
-router.post('/materials/:id/publish', authRequired, requireRole('teacher', 'admin'), (req, res) => {
-  res.status(201).json(service.publish(req.user, req.params.id, req.body));
+// One-button course publish: homework + exam + explainer PDF + course pack flag
+router.post('/materials/:id/publish-course', ...staffOnly, (req, res, next) => {
+  Promise.resolve(service.publishCourse(req.user, Number(req.params.id), req.body))
+    .then((r) => res.status(201).json(r))
+    .catch(next);
 });
 
-// One-button course publish: homework + exam + explainer PDF + course pack flag
-router.post(
-  '/materials/:id/publish-course',
-  authRequired,
-  requireRole('teacher', 'admin'),
-  (req, res, next) => {
-    Promise.resolve(service.publishCourse(req.user, req.params.id, req.body))
-      .then((r) => res.status(201).json(r))
-      .catch(next);
-  }
-);
+// Regenerate the explainer PDF on demand
+router.post('/materials/:id/pdf', ...staffOnly, (req, res, next) => {
+  service.generateExplainerPdf(req.user, Number(req.params.id)).then((r) => res.json(r)).catch(next);
+});
 
 // Course packs the signed-in user may open
 router.get('/course-packs', authRequired, (req, res) => {
@@ -55,37 +54,32 @@ router.get('/course-packs', authRequired, (req, res) => {
 
 router.get('/course-packs/:id', authRequired, (req, res) => {
   try {
-    res.json(service.packDetail(req.user, req.params.id));
+    res.json(service.packDetail(req.user, Number(req.params.id)));
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }
 });
 
-// PDF explainer
-router.post('/materials/:id/pdf', authRequired, requireRole('teacher', 'admin'), (req, res, next) => {
-  service.generateExplainerPdf(req.user, req.params.id).then((r) => res.status(201).json(r)).catch(next);
+// tutor chat + history (per course pack, students only)
+router.post('/materials/:id/tutor', authRequired, requireRole('student'), (req, res, next) => {
+  service.tutorAsk(req.user, Number(req.params.id), req.body.question).then((r) => res.json(r)).catch(next);
 });
 
-router.get('/materials/:id/docs', authRequired, requireRole('teacher', 'admin'), (req, res) => {
-  res.json(service.listDocs(req.params.id));
-});
-
-router.get('/docs/:id/download', authRequired, (req, res) => {
+router.get('/materials/:id/tutor', authRequired, requireRole('student'), (req, res, next) => {
   try {
-    service.docStream(req.user, req.params.id, res);
+    res.json(service.tutorHistory(req.user.id, Number(req.params.id)));
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.message });
+    next(err);
   }
 });
 
-// tutor chat (anchors the analysis context when a specific pack is open)
-router.post('/lessons/:id/tutor', authRequired, requireRole('student'), (req, res, next) => {
-  service.tutorAsk(req.user, req.params.id, req.body.question, req.query.material ? Number(req.query.material) : null)
-    .then((r) => res.json(r)).catch(next);
-});
-
-router.get('/lessons/:id/tutor', authRequired, requireRole('student'), (req, res) => {
-  res.json(service.tutorHistory(req.user.id, req.params.id));
+// PDF documents
+router.get('/docs/:id/download', authRequired, (req, res, next) => {
+  try {
+    service.docStream(req.user, Number(req.params.id), res);
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

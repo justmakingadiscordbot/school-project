@@ -17,30 +17,27 @@
   <main class="container page">
     <header class="page-head reveal">
       <h1>Chats</h1>
-      <p>Group chats and direct messages.</p>
+      <p>Class rooms and direct messages — your own school conversations only.</p>
     </header>
 
     <section class="chat-layout">
-      <aside class="card reveal">
-        <h2>Conversations</h2>
-        <div id="group-list"></div>
-        <button type="button" class="btn btn-ghost btn-sm" id="new-group-btn">+ New group</button>
-        <h2 style="margin-top:1rem">Direct messages</h2>
-        <div id="dm-list"><p class="muted">Start a DM from Contacts below.</p></div>
-        <details style="margin-top:.5rem">
-          <summary class="btn btn-ghost btn-sm">Contacts</summary>
-          <div id="contact-list" style="margin-top:.5rem"></div>
-        </details>
-        <form id="group-form" class="post-form" hidden style="margin-top:1rem">
-          <input type="text" id="group-name" placeholder="Group name" required />
-          <button class="btn btn-primary" type="submit">Create group</button>
+      <aside class="chat-side reveal">
+        <div class="chat-side-head">
+          <h2>Conversations</h2>
+        </div>
+        <div class="chat-list" id="room-list"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="new-room-btn" style="margin:.45rem;border:1.5px solid var(--ink)">+ New study group</button>
+        <form id="room-form" class="post-form" hidden style="margin:.45rem;border-top:1px solid var(--border);padding-top:.6rem">
+          <input type="text" id="room-name" placeholder="Study group name" required />
+          <div id="room-contacts" style="max-height:9rem;overflow:auto;margin:.5rem 0"></div>
+          <button class="btn btn-primary" type="submit">Create</button>
         </form>
       </aside>
 
-      <section class="card reveal" id="chat-panel" style="--d:.1s">
-        <div id="chat-title"><h2>Select a conversation</h2></div>
+      <section class="chat-side reveal" id="chat-panel" style="--d:.1s">
+        <div class="chat-panel-head" id="chat-title"><h2>Select a conversation</h2></div>
         <div class="msg-list" id="msg-list"></div>
-        <form id="chat-form" class="chat-input" hidden>
+        <form id="chat-form" class="chat-composer" hidden>
           <input type="text" id="chat-body" placeholder="Type a message…" autocomplete="off" />
           <button class="btn btn-primary" type="submit">Send</button>
         </form>

@@ -1,40 +1,24 @@
-﻿// teacher zone page script: photos in, a course out.
+﻿// teacher zone page script: photos in, a course for the group out.
 (async () => {
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
 
-  const courseSel = document.getElementById('tz-course');
-  const lessonSel = document.getElementById('tz-lesson');
+  const groupSel = document.getElementById('tz-group');
   const fileInput = document.getElementById('tz-images');
   const analyzeBtn = document.getElementById('tz-analyze');
   const previews = document.getElementById('tz-previews');
   const work = document.getElementById('tz-work');
   const goBtn = document.getElementById('tz-go');
 
-  const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-  // 1. course â†’ lesson pickers
-  let lessons = [];
-  try { lessons = await API.get('/lessons'); } catch (err) { API.toast(err.message, 'err'); }
-  const byCourse = new Map();
-  for (const l of lessons) {
-    if (!byCourse.has(l.course_code)) byCourse.set(l.course_code, { code: l.course_code, title: l.course_title, lessons: [] });
-    byCourse.get(l.course_code).lessons.push(l);
-  }
-  courseSel.innerHTML = [...byCourse.values()]
-    .map((c) => `<option value="${c.code}">${c.code} â€” ${c.title}</option>`)
+  // 1. the groups this teacher was granted
+  let myGroups = [];
+  try { myGroups = await API.get('/groups'); } catch (err) { API.toast(err.message, 'err'); }
+  groupSel.innerHTML = myGroups
+    .map((g) => `<option value="${g.id}">${g.name}</option>`)
     .join('');
-
-  function fillLessons() {
-    const courses = byCourse.get(courseSel.value);
-    lessonSel.innerHTML = (courses?.lessons || [])
-      .map((l) => `<option value="${l.id}">${l.title}</option>`)
-      .join('');
-  }
-  courseSel.addEventListener('change', fillLessons);
-  fillLessons();
-  if (!lessons.length) API.toast('Publish a lesson first â€” Teacher Zone works per lesson', 'err');
+  if (!myGroups.length) API.toast('No groups assigned to you yet — ask the admin to grant access', 'err');
 
   // 2. photos
   let files = [];
@@ -43,7 +27,7 @@
     previews.innerHTML = files
       .map((f) => `<img src="${URL.createObjectURL(f)}" alt="" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />`)
       .join('');
-    analyzeBtn.disabled = !files.length;
+    analyzeBtn.disabled = !files.length || !myGroups.length;
   });
 
   const fileToDataUrl = (f) =>
@@ -55,16 +39,16 @@
     });
 
   let material = null;
-  const slots = new Map(); // question id â†’ 'homework' | 'test' | 'off'
+  const slots = new Map(); // question id → 'homework' | 'test' | 'off'
 
   analyzeBtn.addEventListener('click', async () => {
     analyzeBtn.disabled = true;
-    API.toast('Reading your photosâ€¦', 'info');
+    API.toast('Reading your photos…', 'info');
     try {
       const images = await Promise.all(files.map(fileToDataUrl));
-      const r = await API.post(`/ai/lessons/${lessonSel.value}/analyze`, { images });
+      const r = await API.post('/ai/materials/analyze', { group_id: Number(groupSel.value), images });
       material = r.materialId;
-      API.toast('Drafts ready â€” review below', 'gold');
+      API.toast('Drafts ready — review below', 'gold');
       work.hidden = false;
       await loadWork();
       work.scrollIntoView({ behavior: 'smooth' });
@@ -90,8 +74,8 @@
         (q) => `<div class="review-card q-row">
         <div>
           <div class="q-prompt">${q.prompt}</div>
-          <div class="q-key">answer key: <code>${q.answer}</code> Â· ${q.points} pt
-            ${q.status === 'published' ? ' Â· <span class="badge-pass">published</span>' : ''}</div>
+          <div class="q-key">answer key: <code>${q.answer}</code> · ${q.points} pt
+            ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
         </div>
         ${q.status === 'published'
           ? `<a class="btn btn-ghost btn-sm" href="/course.html#m=${m.id}">open course</a>`
@@ -104,7 +88,7 @@
       )
       .join('');
 
-    // defaults: first unanswered question drives the exam, the rest homework
+    // defaults: the first pending question drives the exam, the rest homework
     document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel, i) => {
       const key = Number(sel.dataset.qid);
       if (!slots.has(key)) slots.set(key, i === 0 ? 'test' : 'homework');
@@ -139,14 +123,14 @@
   function syncPanel() {
     const hw = pick('homework');
     const test = pick('test');
-    const lessonTitle = lessonSel.selectedOptions[0]?.textContent || 'this lesson';
     const title = document.getElementById('tz-title');
-    if (!title.value) title.value = `${lessonTitle} â€” course`;
+    const groupName = groupSel.selectedOptions[0]?.textContent || 'this group';
+    if (!title.value) title.value = `${groupName} — new course`;
     goBtn.disabled = hw.length === 0 || test.length === 0;
     goBtn.textContent =
       hw.length === 0 || test.length === 0
-        ? `Publish course (need homework + test)`
-        : `Publish course â€” ${hw.length} homework Â· ${test.length} exam questions`;
+        ? 'Publish course (need homework + test)'
+        : `Publish course — ${hw.length} homework · ${test.length} exam questions`;
   }
 
   // 4. publish the whole course in one shot
@@ -155,7 +139,7 @@
     const hwIds = pick('homework').map((q) => q.id);
     const examIds = pick('test').map((q) => q.id);
     goBtn.disabled = true;
-    API.toast('Publishing the courseâ€¦', 'info');
+    API.toast('Publishing the course…', 'info');
     try {
       const r = await API.post(`/ai/materials/${material}/publish-course`, {
         title: document.getElementById('tz-title').value.trim(),
@@ -164,16 +148,24 @@
         homework_question_ids: hwIds,
         exam_question_ids: examIds,
       });
-      API.toast('Course published â€” homework, exam and PDF are live', 'gold');
-      goBtn.textContent = 'Published â€” open the course';
+      API.toast('Course published — homework, exam and PDF are live', 'gold');
+      goBtn.textContent = 'Published — open the course';
       const link = document.createElement('a');
-      link.href = r.pdf?.download ? r.pdf.download : '/courses.html';
+      link.href = '/course.html#m=' + material;
       link.className = 'btn btn-ghost btn-sm';
       link.style.marginLeft = '.6rem';
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = 'Open the new PDF';
+      link.textContent = 'Open the course';
       goBtn.after(link);
+      if (r.pdf?.download) {
+        const pdfLink = document.createElement('a');
+        pdfLink.href = r.pdf.download;
+        pdfLink.target = '_blank';
+        pdfLink.rel = 'noopener';
+        pdfLink.className = 'btn btn-ghost btn-sm';
+        pdfLink.style.marginLeft = '.6rem';
+        pdfLink.textContent = 'Open the new PDF';
+        goBtn.after(pdfLink);
+      }
       await loadWork();
     } catch (err) {
       API.toast(err.message, 'err');
@@ -189,7 +181,7 @@
     const btn = document.getElementById('tz-pdf');
     if (!material) return API.toast('Run a photo analysis first', 'err');
     btn.disabled = true;
-    API.toast('Writing the explainer PDFâ€¦', 'info');
+    API.toast('Writing the explainer PDF…', 'info');
     try {
       const r = await API.post(`/ai/materials/${material}/pdf`);
       API.toast('PDF ready!', 'gold');

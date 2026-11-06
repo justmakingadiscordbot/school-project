@@ -1,4 +1,4 @@
-// material analysis, question publishing, pdf explainers, tutor.
+// material analysis, course publishing, pdf explainers, tutor.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -8,24 +8,14 @@ const gemini = require('../utils/gemini');
 const { buildPdf } = require('../utils/pdf');
 const config = require('../config');
 const quizzes = require('./quizzes.service');
+const groups = require('./groups.service');
 
 const uploadsDir = path.resolve(__dirname, '../..', config.ai.uploadsDir);
 
 // helpers
-function getLessonWithCourse(lessonId) {
-  const lesson = db
-    .prepare(
-      `SELECT l.*, c.title AS course_title, c.code AS course_code, c.teacher_id AS course_teacher_id
-         FROM lessons l JOIN courses c ON c.id = l.course_id WHERE l.id = ?`
-    )
-    .get(lessonId);
-  if (!lesson) throw new ApiError(404, 'Lesson not found');
-  return lesson;
-}
-
-function assertOwn(user, lesson) {
-  if (user.role !== 'admin' && lesson.teacher_id !== user.id) {
-    throw new ApiError(403, 'Only the lesson author or an admin can manage AI material here');
+function assertOwn(user, material) {
+  if (user.role !== 'admin' && material.teacher_id !== user.id) {
+    throw new ApiError(403, 'Only the author or an admin can manage AI material here');
   }
 }
 
@@ -34,15 +24,15 @@ const ANALYZE_SYSTEM =
   'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
   'You also author fair quiz questions whose answer keys are unambiguous and factual.';
 
-// 1. Analyze curriculum photos
-async function analyzeCurriculum(teacher, lessonId, images = []) {
+// 1. Analyze curriculum photos for a school group
+async function analyzeCurriculum(teacher, groupId, images = []) {
   if (!Array.isArray(images) || images.length === 0) {
     throw new ApiError(400, 'Upload at least one photo of the curriculum material');
   }
   if (images.length > 8) throw new ApiError(400, 'Up to 8 photos per analysis — split big curricula');
 
-  const lesson = getLessonWithCourse(lessonId);
-  assertOwn(teacher, lesson);
+  const group = groups.assertGroupExists(groupId);
+  groups.assertTeacherAuthorized(teacher, groupId);
 
   // Decode + persist each photo ONCE, collect inline parts for Gemini
   const parsed = images.map((img) => {
@@ -56,8 +46,8 @@ async function analyzeCurriculum(teacher, lessonId, images = []) {
   });
 
   const prompt =
-    `Lesson: "${lesson.title}" (course ${lesson.course_code} — ${lesson.course_title}).\n` +
-    'These are photos of the curriculum material for this lesson. Read every bit of text. ' +
+    `This material will become one course for the student group "${group.name}".\n` +
+    'These are photos of the teaching material. Read every bit of text. ' +
     'Return STRICT JSON with exactly this shape:\n' +
     '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
     ' "keyTopics": ["topic"],\n' +
@@ -74,10 +64,9 @@ async function analyzeCurriculum(teacher, lessonId, images = []) {
   const questions = (Array.isArray(out.questions) ? out.questions : []).filter((q) => q?.prompt && q?.answer);
 
   const info = db
-    .prepare('INSERT INTO ai_materials (lesson_id, course_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO ai_materials (group_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?)')
     .run(
-      lessonId,
-      lesson.course_id,
+      groupId,
       teacher.id,
       JSON.stringify(parsed.map((p) => ({ file: p.file, mime: p.mime }))),
       JSON.stringify({ summary, keyTopics, questions }),
@@ -85,10 +74,10 @@ async function analyzeCurriculum(teacher, lessonId, images = []) {
     );
 
   const qIns = db.prepare(
-    "INSERT INTO ai_questions (material_id, course_id, prompt, answer, points, status, created_by) VALUES (?, ?, ?, ?, ?, 'pending', ?)"
+    "INSERT INTO ai_questions (material_id, prompt, answer, points, status, created_by) VALUES (?, ?, ?, ?, 'pending', ?)"
   );
   const qIds = questions.map((q) =>
-    qIns.run(info.lastInsertRowid, lesson.course_id, q.prompt, q.answer, q.points || 1, teacher.id).lastInsertRowid
+    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.points || 1, teacher.id).lastInsertRowid
   );
 
   return {
@@ -110,7 +99,7 @@ function materialForTeacher(materialId) {
   return m;
 }
 
-// 2. Review & publish proposed questions as a real quiz
+// 2. Review & edit proposed questions
 function approveQuestion(user, questionId) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status = 'pending'").get(questionId);
   if (!q) throw new ApiError(404, 'Pending question not found');
@@ -132,46 +121,9 @@ function editQuestion(user, questionId, { prompt, answer, points }) {
   return { id: questionId, updated: true };
 }
 
-function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', due_at = null, question_ids = null }) {
-  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
-  if (!material) throw new ApiError(404, 'Material not found');
-  assertOwn(user, material);
-
-  // Teacher picks exactly which questions go into this homework/test (slot picker in the UI)
-  let chosen;
-  if (Array.isArray(question_ids) && question_ids.length) {
-    const ids = question_ids.map(Number).filter(Number.isInteger);
-    chosen = ids
-      .map((id) => db.prepare('SELECT id, prompt, answer, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, id))
-      .filter(Boolean);
-  } else {
-    chosen = db
-      .prepare("SELECT id, prompt, answer, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
-      .all(materialId);
-  }
-  if (!chosen.length) throw new ApiError(400, 'Pick at least one question to publish');
-  const lesson = getLessonWithCourse(material.lesson_id);
-
-  const quiz = quizzes.create(user, {
-    course_id: material.course_id,
-    title,
-    reward_points,
-    questions: chosen,
-    kind,
-    due_at,
-  });
-  const marks = chosen
-    .map(() => '?')
-    .join(',');
-  db.prepare(`UPDATE ai_questions SET status = 'published', quiz_id = ? WHERE id IN (${marks})`).run(
-    quiz.id,
-    ...chosen.map((q) => q.id)
-  );
-  return { quizId: quiz.id, kind: quiz.kind, published: chosen.length, quiz };
-}
-
 // One-button course publish: chosen questions split into homework + exam,
-// an explainer PDF is written, and the material becomes a course pack.
+// a course record is created for the group, an explainer PDF is written,
+// and the material becomes the course pack students open.
 async function publishCourse(user, materialId, {
   title,
   reward_points = 2,
@@ -179,6 +131,7 @@ async function publishCourse(user, materialId, {
   exam_due_at = null,
   homework_question_ids = null,
   exam_question_ids = null,
+  group_id = null,
 }) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
@@ -186,6 +139,11 @@ async function publishCourse(user, materialId, {
   if (material.is_course) throw new ApiError(409, 'This material is already a published course');
   if (!title || !String(title).trim()) throw new ApiError(400, 'Give the course a title');
   title = String(title).trim();
+
+  const groupId = material.group_id || (group_id != null ? Number(group_id) : null);
+  if (!groupId) throw new ApiError(400, 'Materials must belong to a school group before they become courses');
+  groups.assertTeacherAuthorized(user, groupId);
+  const group = groups.assertGroupExists(groupId);
 
   const chosenFor = (ids, label) => {
     let list;
@@ -211,13 +169,22 @@ async function publishCourse(user, materialId, {
   const dup = homework.filter((h) => exam.some((e) => e.id === h.id));
   if (dup.length) throw new ApiError(409, 'A question cannot be in both the homework and the exam');
 
-  getLessonWithCourse(material.lesson_id);
+  // the pack hangs off its own course record for this group
+  let code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  while (db.prepare('SELECT 1 FROM courses WHERE code = ?').get(code)) {
+    code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+  }
+  const courseInfo = db
+    .prepare('INSERT INTO courses (code, title, teacher_id, group_id) VALUES (?, ?, ?, ?)')
+    .run(code, title, user.id, groupId);
+  const courseId = courseInfo.lastInsertRowid;
+
   const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString();
   const hwDue = homework_due_at && !Number.isNaN(Date.parse(homework_due_at)) ? new Date(homework_due_at).toISOString() : day(7);
   const exDue = exam_due_at && !Number.isNaN(Date.parse(exam_due_at)) ? new Date(exam_due_at).toISOString() : day(14);
 
   const hwQuiz = quizzes.create(user, {
-    course_id: material.course_id,
+    course_id: courseId,
     title: `${title} — Homework`,
     reward_points,
     questions: homework,
@@ -225,7 +192,7 @@ async function publishCourse(user, materialId, {
     due_at: hwDue,
   });
   const exQuiz = quizzes.create(user, {
-    course_id: material.course_id,
+    course_id: courseId,
     title: `${title} — Exam`,
     reward_points,
     questions: exam,
@@ -237,7 +204,7 @@ async function publishCourse(user, materialId, {
   db.prepare(`UPDATE ai_questions SET status = 'published' WHERE id IN (${marks})`).run(...all.map((q) => q.id));
   db.prepare('UPDATE ai_questions SET quiz_id = ? WHERE id IN (' + homework.map(() => '?').join(',') + ')').run(hwQuiz.id, ...homework.map((q) => q.id));
   db.prepare('UPDATE ai_questions SET quiz_id = ? WHERE id IN (' + exam.map(() => '?').join(',') + ')').run(exQuiz.id, ...exam.map((q) => q.id));
-  db.prepare('UPDATE ai_materials SET is_course = 1, title = ? WHERE id = ?').run(title, materialId);
+  db.prepare('UPDATE ai_materials SET is_course = 1, title = ?, course_id = ? WHERE id = ?').run(title, courseId, materialId);
 
   // Explainer PDF fits the course panel; a failed call does not undo the publish.
   let pdf = null;
@@ -249,6 +216,8 @@ async function publishCourse(user, materialId, {
 
   return {
     courseId: materialId,
+    courseRecordId: courseId,
+    group: group.name,
     title,
     homework: { quizId: hwQuiz.id, questions: homework.length, due_at: hwDue },
     exam: { quizId: exQuiz.id, questions: exam.length, due_at: exDue },
@@ -261,13 +230,13 @@ async function generateExplainerPdf(user, materialId) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
-  const lesson = getLessonWithCourse(material.lesson_id);
+  const group = material.group_id ? db.prepare('SELECT name FROM groups WHERE id = ?').get(material.group_id) : null;
 
   const doc = await gemini.generateJson(
     [
       {
         text:
-          `Material title: "${lesson.title}" (course ${lesson.course_code}).\n` +
+          `Material title: "${material.title || 'Course material'}" (for ${group ? `student group ${group.name}` : 'the school'}). \n` +
           'Here is the analyzed curriculum material:\n' +
           (material.extracted || '') + '\n\n' +
           'Write a complete, student-friendly explainer document that teaches EVERY part of this material. ' +
@@ -281,7 +250,7 @@ async function generateExplainerPdf(user, materialId) {
 
   const result = await buildPdf(
     {
-      title: doc.title || lesson.title,
+      title: doc.title || material.title || 'Course explainer',
       sections: Array.isArray(doc.sections) ? doc.sections : [],
     },
     uploadsDir
@@ -303,58 +272,51 @@ function docStream(user, docId, res) {
   if (!doc) throw new ApiError(404, 'Document not found');
   const p = path.join(uploadsDir, doc.file);
   if (!fs.existsSync(p)) throw new ApiError(404, 'File missing on disk');
-  res.download(p, `lesson-explainer.pdf`);
+  res.download(p, 'course-explainer.pdf');
   return;
 }
 
-// tutor chat
+// tutor chat — grounded in one course pack
 const TUTOR_SYSTEM =
-  'You are a friendly school tutor inside a student portal. You ONLY help with lesson-related questions ' +
-  'and general study help for the given lesson. Explain at a student level with short paragraphs, ' +
+  'You are a friendly school tutor inside a student portal. You ONLY help with questions about the ' +
+  'course material provided and general study help around it. Explain at a student level with short paragraphs, ' +
   'concrete examples, and when helpful, numbered steps. Keep answers under ~180 words unless asked for more.';
 
-async function tutorAsk(student, lessonId, question, materialId = null) {
-  const lesson = getLessonWithCourse(lessonId);
-  const enrolled = db.prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
-    .get(student.id, lesson.course_id);
-  if (!enrolled) throw new ApiError(403, 'Enroll in the course before chatting with its tutor');
+async function tutorAsk(student, materialId, question) {
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
-  const material = materialId
-    ? db.prepare('SELECT extracted, summary FROM ai_materials WHERE id = ? AND lesson_id = ?').get(materialId, lessonId)
-    : db.prepare('SELECT extracted, summary FROM ai_materials WHERE lesson_id = ? ORDER BY id DESC').get(lessonId);
+  const pack = packDetail(student, materialId); // group/visibility guards run here
+
   const note = db.prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1').get(student.id);
   const history = db
-    .prepare("SELECT role, text FROM ai_tutor WHERE lesson_id = ? AND student_id = ? ORDER BY id")
-    .all(lessonId, student.id);
+    .prepare('SELECT role, text FROM ai_tutor WHERE material_id = ? AND student_id = ? ORDER BY id')
+    .all(materialId, student.id);
 
   const roleLabel = { student: 'Student', ai: 'Tutor' };
   const context = [
-    `Lesson: ${lesson.title} (course ${lesson.course_code})`,
-    lesson.type === 'written' ? `Lesson text:\n${lesson.content}` : `Lesson is a video: ${lesson.content}`,
-    lesson.notes ? `Teacher notes: ${lesson.notes}` : '',
-    lesson.summary ? `Lesson summary: ${lesson.summary}` : '',
-    material?.extracted ? `Curriculum analysis (from photos):\n${material.extracted.slice(0, 6000)}` : '',
+    `Course: ${pack.pack.title} (student group: ${pack.pack.group_name})`,
+    pack.pack.summary ? `Course explainer:\n${pack.pack.summary}` : '',
+    pack.pack.keyTopics?.length ? `Key topics: ${pack.pack.keyTopics.join(', ')}` : '',
     note ? `IMPORTANT personalization for THIS student from their teacher: ${note.note}` : '',
   ].filter(Boolean).join('\n\n');
 
   const parts = [
-    { text: `LESSON MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}` },
+    { text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}` },
   ];
 
   const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM });
 
-  const ins = db.prepare('INSERT INTO ai_tutor (lesson_id, student_id, role, text) VALUES (?, ?, ?, ?)');
-  ins.run(lessonId, student.id, 'student', String(question).slice(0, 2000));
-  ins.run(lessonId, student.id, 'ai', answer);
+  const ins = db.prepare('INSERT INTO ai_tutor (material_id, student_id, role, text) VALUES (?, ?, ?, ?)');
+  ins.run(materialId, student.id, 'student', String(question).slice(0, 2000));
+  ins.run(materialId, student.id, 'ai', answer);
 
   return { answer };
 }
 
-function tutorHistory(studentId, lessonId) {
+function tutorHistory(studentId, materialId) {
   return db
-    .prepare('SELECT role, text, created_at FROM ai_tutor WHERE lesson_id = ? AND student_id = ? ORDER BY id')
-    .all(lessonId, studentId);
+    .prepare('SELECT role, text, created_at FROM ai_tutor WHERE material_id = ? AND student_id = ? ORDER BY id')
+    .all(materialId, studentId);
 }
 
 // Course packs: a published material with its homework + exam + PDF panels.
@@ -393,60 +355,79 @@ function questionsWithKeysLike(quizId) {
   return db.prepare('SELECT id, prompt, answer, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
 }
 
+// which materials a user may open, by role
+function packScopeWhere(user) {
+  if (user.role === 'admin') return { where: '', params: [] };
+  if (user.role === 'teacher') {
+    return {
+      where:
+        ' AND (m.teacher_id = ? OR m.group_id IN (SELECT group_id FROM teacher_groups WHERE teacher_id = ?))',
+      params: [user.id, user.id],
+    };
+  }
+  return {
+    where: ' AND c.group_id = (SELECT group_id FROM users WHERE id = ?)',
+    params: [user.id],
+  };
+}
+
+function packSummarySnippet(m) {
+  let summary = m.summary || '';
+  if (!summary) {
+    try {
+      summary = String(JSON.parse(m.extracted || '{}').summary || '');
+    } catch {
+      summary = '';
+    }
+  }
+  return summary.slice(0, 180);
+}
+
 function listPacks(user) {
-  const staff = user.role !== 'student';
-  const where = staff
-    ? (user.role === 'admin' ? 'WHERE m.is_course = 1' : 'WHERE m.is_course = 1 AND m.teacher_id = ?')
-    : `WHERE m.is_course = 1 AND EXISTS (
-         SELECT 1 FROM enrollments e WHERE e.course_id = m.course_id AND e.student_id = ?
-       )`;
+  const scope = packScopeWhere(user);
   const rows = db
     .prepare(
-      `SELECT m.id, m.title, m.summary, m.created_at, m.course_id,
-              c.code AS course_code, c.title AS course_title, l.title AS lesson_title
+      `SELECT m.id, m.title, m.summary, m.extracted, m.created_at, m.course_id, m.group_id, m.teacher_id,
+              c.code AS course_code, c.title AS course_title,
+              g.name AS group_name, u.name AS teacher_name
          FROM ai_materials m
-         JOIN lessons l ON l.id = m.lesson_id
          JOIN courses c ON c.id = m.course_id
-         ${where}
+         LEFT JOIN groups g ON g.id = m.group_id
+         LEFT JOIN users u ON u.id = m.teacher_id
+        WHERE m.is_course = 1${scope.where}
         ORDER BY m.id DESC`
     )
-    .all(...(staff ? (user.role === 'admin' ? [] : [user.id]) : [user.id]));
+    .all(...scope.params);
   return rows.map((p) => {
-    const t = packQuizzes(p.id, { studentId: staff ? null : user.id });
+    const t = packQuizzes(p.id, { studentId: user.role === 'student' ? user.id : null });
     p.homework = t.homework;
     p.exam = t.exam;
     p.docs = listDocs(p.id);
-    let summary = p.summary || '';
-    if (!summary) {
-      try {
-        summary = String(JSON.parse(p.extracted || '{}').summary || '');
-      } catch {
-        summary = '';
-      }
-    }
-    p.summary = summary.slice(0, 180);
+    p.mine = p.teacher_id === user.id;
+    p.summary = packSummarySnippet(p);
+    delete p.extracted;
+    delete p.teacher_id;
     return p;
   });
 }
 
 function packDetail(user, packId) {
+  const scope = packScopeWhere(user);
   const pack = db
     .prepare(
-      `SELECT m.*, c.code AS course_code, c.title AS course_title, l.title AS lesson_title
+      `SELECT m.*, c.code AS course_code, c.title AS course_title,
+              g.name AS group_name, u.name AS teacher_name
          FROM ai_materials m
-         JOIN lessons l ON l.id = m.lesson_id
          JOIN courses c ON c.id = m.course_id
-        WHERE m.id = ? AND m.is_course = 1`
+         LEFT JOIN groups g ON g.id = m.group_id
+         LEFT JOIN users u ON u.id = m.teacher_id
+        WHERE m.id = ? AND m.is_course = 1${scope.where}`
     )
-    .get(packId);
+    .get(packId, ...scope.params);
   if (!pack) throw new ApiError(404, 'Course not found');
 
   const staff = user.role !== 'student';
   const isOwner = staff && (user.role === 'admin' || pack.teacher_id === user.id);
-  if (!staff) {
-    const enrolled = db.prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?').get(user.id, pack.course_id);
-    if (!enrolled) throw new ApiError(403, 'Enroll in this course before opening it');
-  }
 
   const panels = packQuizzes(packId, { keys: isOwner, studentId: staff ? null : user.id });
   let doc;
@@ -459,6 +440,7 @@ function packDetail(user, packId) {
   if (!pack.summary) pack.summary = String(doc.summary || '');
   delete pack.extracted;
   delete pack.images;
+  delete pack.teacher_id;
 
   return {
     pack,
@@ -474,7 +456,6 @@ module.exports = {
   materialForTeacher,
   approveQuestion,
   editQuestion,
-  publish,
   publishCourse,
   generateExplainerPdf,
   listDocs,

@@ -1,4 +1,4 @@
-﻿// dashboard.js — live stats + useful "latest lessons" instead of quick links.
+﻿// dashboard.js — live stats + the latest courses instead of quick links.
 (async () => {
   API.requireLogin();
   try {
@@ -14,16 +14,16 @@
 
     API.reveal('#stat-grid .stat-card', 0.1, 0.12);
 
-    const lessons = await API.get('/lessons');
+    const packs = await API.get('/ai/course-packs');
     const box = document.getElementById('dash-lessons');
-    box.innerHTML = lessons
+    box.innerHTML = packs
       .slice(0, 4)
       .map(
-        (l, i) => `<a href="lessons.html" class="review-card" style="display:flex;justify-content:space-between;gap:.7rem;text-decoration:none;--d:${(i * 0.08).toFixed(2)}s">
-        <span><strong>${l.title}</strong><br><span class="muted" style="font-size:.86rem">${l.course_code} · ${l.teacher_name}</span></span>
+        (p, i) => `<a href="course.html#m=${p.id}" class="review-card" style="display:flex;justify-content:space-between;gap:.7rem;text-decoration:none;--d:${(i * 0.08).toFixed(2)}s">
+        <span><strong>${p.title}</strong><br><span class="muted" style="font-size:.86rem">${p.group_name} · ${p.teacher_name}</span></span>
       </a>`
       )
-      .join('') || '<p class="muted">No lessons yet.</p>';
+      .join('') || '<p class="muted">No courses yet.</p>';
   } catch (err) {
     console.error(err);
     API.toast(err.message, 'err');

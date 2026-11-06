@@ -1,24 +1,24 @@
-// course catalog CRUD (create/edit/delete = admin)
+// course records read-only (creation happens through the AI publish flow)
 const express = require('express');
 const service = require('../services/courses.service');
-const { authRequired, requireRole } = require('../middleware/auth');
+const { authRequired } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/', authRequired, (_req, res) => res.json(service.list()));
-
-router.get('/:id', authRequired, (req, res) => res.json(service.get(req.params.id)));
-
-router.post('/', authRequired, requireRole('admin'), (req, res) => {
-  res.status(201).json(service.create(req.body));
+router.get('/', authRequired, (req, res, next) => {
+  try {
+    res.json(service.list(req.user));
+  } catch (err) {
+    next(err);
+  }
 });
 
-router.patch('/:id', authRequired, requireRole('admin'), (req, res) => {
-  res.json(service.update(req.params.id, req.body));
-});
-
-router.delete('/:id', authRequired, requireRole('admin'), (req, res) => {
-  res.json(service.remove(req.params.id));
+router.get('/:id', authRequired, (req, res, next) => {
+  try {
+    res.json(service.get(req.user, Number(req.params.id)));
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

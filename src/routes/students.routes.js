@@ -1,4 +1,4 @@
-// directory, details, enroll/unenroll (admin/teacher)
+// student directory, group/class assignment, learning notes (admin/teacher)
 const express = require('express');
 const service = require('../services/students.service');
 const { authRequired, requireRole } = require('../middleware/auth');
@@ -19,12 +19,14 @@ router.delete('/:id', authRequired, requireRole('admin'), (req, res) => {
   res.json(service.remove(req.params.id));
 });
 
-router.post('/:id/enroll', ...staffOnly, (req, res) => {
-  res.status(201).json(service.enroll(req.params.id, req.body.course_id));
+// move a student into a group / class of the school tree
+router.post('/:id/assign', authRequired, requireRole('admin'), (req, res) => {
+  res.json(service.assign(req.user, req.params.id, req.body));
 });
 
-router.delete('/:id/enroll/:courseId', ...staffOnly, (req, res) => {
-  res.json(service.unenroll(req.params.id, req.params.courseId));
+// teacher note that personalizes the AI tutor for this student
+router.post('/:id/learning-note', ...staffOnly, (req, res) => {
+  res.json(service.addLearningNote(req.user, { ...req.body, student_id: Number(req.params.id) }));
 });
 
 module.exports = router;

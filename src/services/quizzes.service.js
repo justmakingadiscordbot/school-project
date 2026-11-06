@@ -92,10 +92,11 @@ function boost(teacher, quizId, extra) {
 // The strict-marking attempt engine — instant result, zero subjectivity.
 function take(student, quizId, answers) {
   const quiz = get(quizId);
-  const enrolled = db
-    .prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
-    .get(student.id, quiz.course_id);
-  if (!enrolled) throw new ApiError(403, 'Enroll in this course before taking its quizzes');
+  const course = db.prepare('SELECT group_id FROM courses WHERE id = ?').get(quiz.course_id);
+  const me = db.prepare('SELECT group_id FROM users WHERE id = ?').get(student.id);
+  if (!course || !me || me.group_id !== course.group_id) {
+    throw new ApiError(403, 'This course belongs to another group of students');
+  }
 
   // Homework & exams close at their deadline
   if (quiz.due_at && new Date(quiz.due_at).getTime() < Date.now()) {
@@ -162,7 +163,7 @@ function listByCourse(courseId) {
 }
 
 function listAll(student) {
-  // Students only see quizzes for courses they're enrolled in
+  // Students only see quizzes published for their group's courses
   const rows = db
     .prepare(
       `SELECT q.id, q.title, q.kind, q.due_at, q.reward_points, q.created_at, c.code AS course_code,
@@ -170,7 +171,7 @@ function listAll(student) {
               (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.student_id = ?) AS attempted
          FROM quizzes q JOIN courses c ON c.id = q.course_id
         WHERE (? = 'admin' OR ? = 'teacher'
-               OR q.course_id IN (SELECT course_id FROM enrollments WHERE student_id = ?))
+               OR c.group_id = (SELECT group_id FROM users WHERE id = ?))
         ORDER BY q.created_at DESC`
     )
     .all(student.id, student.role, student.role, student.id);

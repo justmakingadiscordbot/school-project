@@ -1,36 +1,54 @@
-// student directory + enrollment management (admin/teacher).
+// student directory + group/class assignment management (admin/teacher).
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
+const { requireFields } = require('../utils/validators');
+const points = require('./points.service');
+const { LEARNING_NOTE_BONUS } = require('../config/economy');
 
 function list() {
   return db
     .prepare(
-      `SELECT id, name, email, role, created_at,
-              (SELECT COUNT(*) FROM enrollments e WHERE e.student_id = users.id) AS course_count
-         FROM users
-        WHERE role = 'student'
-        ORDER BY name`
+      `SELECT u.id, u.name, u.email, u.created_at,
+              g.name  AS group_name,
+              cl.name AS class_name,
+              (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count
+         FROM users u
+         LEFT JOIN groups  g  ON g.id  = u.group_id
+         LEFT JOIN classes cl ON cl.id = u.class_id
+        WHERE u.role = 'student'
+        ORDER BY u.name`
     )
     .all();
 }
 
 function get(id) {
   const student = db
-    .prepare("SELECT id, name, email, created_at FROM users WHERE id = ? AND role = 'student'")
+    .prepare(
+      `SELECT u.id, u.name, u.email, u.created_at, u.group_id, u.class_id,
+              g.name AS group_name, cl.name AS class_name
+         FROM users u
+         LEFT JOIN groups  g  ON g.id  = u.group_id
+         LEFT JOIN classes cl ON cl.id = u.class_id
+        WHERE u.id = ? AND u.role = 'student'`
+    )
     .get(id);
   if (!student) throw new ApiError(404, 'Student not found');
-  student.courses = db
-    .prepare(
-      `SELECT c.id, c.code, c.title, c.credits FROM courses c
-         JOIN enrollments e ON e.course_id = c.id
-        WHERE e.student_id = ? ORDER BY c.code`
-    )
-    .all(id);
+  // courses of the student's group (every pack published for it)
+  if (student.group_id) {
+    student.courses = db
+      .prepare(
+        `SELECT c.id, c.code, c.title, c.credits FROM courses c
+          WHERE c.group_id = ? ORDER BY c.id DESC`
+      )
+      .all(student.group_id);
+  } else {
+    student.courses = [];
+  }
   student.grades = db
     .prepare(
       `SELECT g.score, g.max_score, g.term, c.code, c.title FROM grades g
          JOIN courses c ON c.id = g.course_id
-        WHERE g.student_id = ? ORDER BY g.created_at DESC`
+        WHERE g.student_id = ? ORDER BY g.created_at`
     )
     .all(id);
   return student;
@@ -39,28 +57,58 @@ function get(id) {
 function remove(id) {
   const info = db.prepare("DELETE FROM users WHERE id = ? AND role = 'student'").run(id);
   if (!info.changes) throw new ApiError(404, 'Student not found');
-  return { removed: info.changes };
+  return { removed: true };
 }
 
-function enroll(studentId, courseId) {
-  const student = db.prepare("SELECT id FROM users WHERE id = ? AND role = 'student'").get(studentId);
+// Move a student into a group (and optionally a class inside it)
+function assign(admin, id, { group_id, class_id = null }) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Only admins move students between groups');
+  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student'").get(id);
   if (!student) throw new ApiError(404, 'Student not found');
-  const course = db.prepare('SELECT id FROM courses WHERE id = ?').get(courseId);
-  if (!course) throw new ApiError(404, 'Course not found');
-  try {
-    db.prepare('INSERT INTO enrollments (student_id, course_id) VALUES (?, ?)').run(studentId, courseId);
-  } catch {
-    throw new ApiError(409, 'Student is already enrolled in this course');
+
+  let klass = null;
+  if (group_id != null) {
+    const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(group_id));
+    if (!group) throw new ApiError(404, 'Group not found');
+    if (class_id != null) {
+      klass = db.prepare('SELECT * FROM classes WHERE id = ? AND group_id = ?').get(Number(class_id), group.id);
+      if (!klass) throw new ApiError(400, "That class is not part of this group");
+    }
+  } else if (class_id != null) {
+    throw new ApiError(400, 'Pick a group first — classes live inside groups');
   }
-  return { enrolled: true };
+
+  db.prepare('UPDATE users SET group_id = ?, class_id = ? WHERE id = ?').run(
+    group_id != null ? Number(group_id) : null,
+    klass ? klass.id : null,
+    id
+  );
+  return { assigned: student.name };
 }
 
-function unenroll(studentId, courseId) {
+// Teacher note on a student — fuels the AI tutor's personalization
+function addLearningNote(teacher, { student_id, note }) {
+  requireFields({ student_id, note }, ['student_id', 'note']);
+  if (teacher.role !== 'teacher' && teacher.role !== 'admin') {
+    throw new ApiError(403, 'Only teachers can add learning notes');
+  }
+  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student'").get(student_id);
+  if (!student) throw new ApiError(404, 'Student not found');
+
   const info = db
-    .prepare('DELETE FROM enrollments WHERE student_id = ? AND course_id = ?')
-    .run(studentId, courseId);
-  if (!info.changes) throw new ApiError(404, 'Enrollment not found');
-  return { removed: info.changes };
+    .prepare('INSERT INTO learning_notes (student_id, teacher_id, note) VALUES (?, ?, ?)')
+    .run(student_id, teacher.id, note);
+
+  // Reward the teacher for tailoring the AI per this student
+  const newBalance = points.grant(teacher.id, LEARNING_NOTE_BONUS, 'learning_note_bonus',
+    `Learning note #${info.lastInsertRowid} for ${student.name}`);
+
+  return {
+    noteId: info.lastInsertRowid,
+    bonusEarned: LEARNING_NOTE_BONUS,
+    teacherBalance: newBalance,
+    message: `Note saved for ${student.name}. You earned ${LEARNING_NOTE_BONUS} points.`,
+  };
 }
 
-module.exports = { list, get, remove, enroll, unenroll };
+module.exports = { list, get, remove, assign, addLearningNote };

@@ -1,4 +1,4 @@
-// Seeds the database with demo accounts + data so the portal is usable right away.
+// Seeds the database with demo accounts + a demo school tree so the portal is usable right away.
 // Run automatically on first start, or manually: npm run seed
 const bcrypt = require('bcryptjs');
 const db = require('./index');
@@ -11,26 +11,22 @@ function seed() {
   const hash = (pw) => bcrypt.hashSync(pw, 10);
 
   const insertUser = db.prepare(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
+    "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ? || '')"
   );
+  const insertStudent = db.prepare(
+    'INSERT INTO users (name, email, password_hash, role, group_id, class_id) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const insertGroup = db.prepare('INSERT INTO groups (name) VALUES (?)');
+  const insertClass = db.prepare('INSERT INTO classes (group_id, name) VALUES (?, ?)');
+  const insertTeacherGroup = db.prepare('INSERT INTO teacher_groups (teacher_id, group_id) VALUES (?, ?)');
   const insertCourse = db.prepare(
-    'INSERT INTO courses (code, title, credits, teacher_id) VALUES (?, ?, ?, ?)'
-  );
-  const insertEnrollment = db.prepare(
-    'INSERT INTO enrollments (student_id, course_id) VALUES (?, ?)'
+    'INSERT INTO courses (code, title, credits, teacher_id, group_id) VALUES (?, ?, ?, ?, ?)'
   );
   const insertGrade = db.prepare(
     'INSERT INTO grades (student_id, course_id, score, max_score, term) VALUES (?, ?, ?, ?, ?)'
   );
   const insertAnnouncement = db.prepare(
     'INSERT INTO announcements (author_id, title, body) VALUES (?, ?, ?)'
-  );
-
-  const insertFollow = db.prepare(
-    'INSERT INTO follows (student_id, teacher_id) VALUES (?, ?)'
-  );
-  const insertLesson = db.prepare(
-    'INSERT INTO lessons (course_id, teacher_id, title, type, content, notes, summary) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
   const insertQuiz = db.prepare(
     'INSERT INTO quizzes (course_id, teacher_id, title, reward_points) VALUES (?, ?, ?, ?)'
@@ -51,57 +47,37 @@ function seed() {
     const teacher1 = insertUser.run('Ms. Harper', 'harperr@school.edu', hash('teacher123'), 'teacher').lastInsertRowid;
     const teacher2 = insertUser.run('Mr. Okafor', 'okafor@school.edu', hash('teacher123'), 'teacher').lastInsertRowid;
 
-    // Students
-    const s1 = insertUser.run('Alex Chen', 'alex@student.edu', hash('student123'), 'student').lastInsertRowid;
-    const s2 = insertUser.run('Maya Patel', 'maya@student.edu', hash('student123'), 'student').lastInsertRowid;
-    const s3 = insertUser.run('Sam Rivera', 'sam@student.edu', hash('student123'), 'student').lastInsertRowid;
+    // School tree: groups + classes
+    const s1 = insertGroup.run('Secondary 1').lastInsertRowid;
+    const s2 = insertGroup.run('Secondary 2').lastInsertRowid;
+    const sec1a = insertClass.run(s1, '1A').lastInsertRowid;
+    const sec1b = insertClass.run(s1, '1B').lastInsertRowid;
+    const sec2a = insertClass.run(s2, '2A').lastInsertRowid;
 
-    // Courses
-    const c1 = insertCourse.run('CS101', 'Intro to Programming', 4, teacher1).lastInsertRowid;
-    const c2 = insertCourse.run('MA201', 'Discrete Mathematics', 3, teacher2).lastInsertRowid;
-    const c3 = insertCourse.run('WE220', 'Web Development', 3, teacher1).lastInsertRowid;
+    // Teacher access to groups
+    insertTeacherGroup.run(teacher1, s1);
+    insertTeacherGroup.run(teacher1, s2);
+    insertTeacherGroup.run(teacher2, s2);
 
-    // Enrollments
-    for (const [sid, cid] of [[s1, c1], [s1, c3], [s2, c1], [s2, c2], [s3, c2], [s3, c3]]) {
-      insertEnrollment.run(sid, cid);
-    }
+    // Students, placed in the tree
+    const student1 = insertStudent.run('Alex Chen', 'alex@student.edu', hash('student123'), 'student', s1, sec1a).lastInsertRowid;
+    const student2 = insertStudent.run('Maya Patel', 'maya@student.edu', hash('student123'), 'student', s1, sec1b).lastInsertRowid;
+    const student3 = insertStudent.run('Sam Rivera', 'sam@student.edu', hash('student123'), 'student', s2, sec2a).lastInsertRowid;
 
-    // Grades
-    insertGrade.run(s1, c1, 88, 100, 'T1');
-    insertGrade.run(s1, c3, 92, 100, 'T1');
-    insertGrade.run(s2, c1, 75, 100, 'T1');
-    insertGrade.run(s2, c2, 81, 100, 'T1');
-    insertGrade.run(s3, c2, 67, 100, 'T1');
-    insertGrade.run(s3, c3, 94, 100, 'T1');
-
-    // Announcements
-    insertAnnouncement.run(admin, 'Welcome to the Student Portal!', 'Log in with a demo account: admin@school.edu / admin123, or a student like alex@student.edu / student123.');
-    insertAnnouncement.run(teacher1, 'Web Development: project brief released', 'Check the grades page for your T1 scores. Questions? Ask anytime.');
-
-    // Learning module demo data
-    insertFollow.run(s1, teacher1);
-    insertFollow.run(s2, teacher2);
-
-    insertLesson.run(
-      c1, teacher1, 'Variables & Data Types',
-      'written',
-      'A variable is a named container for a value. In JavaScript you create one with let or const. const keeps the value fixed while let allows reassignment. Data types describe what kind of value is stored: numbers, strings, booleans, and objects. A string is text wrapped in quotes, a boolean is true or false, and objects group related data together. Choosing const by default prevents accidental changes and makes code predictable.',
-      'Chapter 2 slides',
-      'Variables are named containers for values, created with let or const (const is preferred by default). Data types include numbers, strings, booleans, and objects. Values may also be grouped into objects that bundle related data.'
-    );
-    insertLesson.run(
-      c3, teacher1, 'HTML Deep Dive (video)',
-      'video',
-      'https://www.youtube.com/watch?v=demo-html',
-      'Starter template attached in notes',
-      ''
-    );
-
-    // Quiz with strict answer keys
-    const qz = insertQuiz.run(c1, teacher1, 'Variables Check', 2).lastInsertRowid;
+    // Demo course inside Secondary 1 (Ms. Harper owns it) + its starter quiz
+    const course1 = insertCourse.run('CS101', 'Intro to Programming', 4, teacher1, s1).lastInsertRowid;
+    const qz = insertQuiz.run(course1, teacher1, 'Variables Check', 2).lastInsertRowid;
     insertQQ.run(qz, 'Which keyword creates a constant binding in JavaScript?', 'const', 1);
     insertQQ.run(qz, 'What data type is "hello"?', 'string', 1);
     insertQQ.run(qz, 'True or false: an object can group related data.', 'true', 1);
+
+    // Grades
+    insertGrade.run(student1, course1, 88, 100, 'T1');
+    insertGrade.run(student2, course1, 75, 100, 'T1');
+
+    // Announcements
+    insertAnnouncement.run(admin, 'Welcome to the Student Portal!', 'Log in with a demo account: admin@school.edu / admin123, or a student like alex@student.edu / student123.');
+    insertAnnouncement.run(teacher1, 'Variables Bootcamp: study session this week', 'Check Courses for your class material. Questions? Ask your tutor.');
 
     // Marketplace inventory
     insertItem.run('Chips & Soda Combo', 'snack', 'student', 5, 20, 'Cafeteria redemption code');
@@ -112,15 +88,15 @@ function seed() {
     insertItem.run('Monthly Salary Conversion', 'salary', 'teacher', 50, -1, 'Converts points into your monthly payout');
 
     // Starting balances
-    insertTx.run(s1, 60, 'admin_adjust', 'Welcome bonus');
-    insertTx.run(s2, 45, 'admin_adjust', 'Welcome bonus');
-    insertTx.run(s3, 30, 'admin_adjust', 'Welcome bonus');
+    insertTx.run(student1, 60, 'admin_adjust', 'Welcome bonus');
+    insertTx.run(student2, 45, 'admin_adjust', 'Welcome bonus');
+    insertTx.run(student3, 30, 'admin_adjust', 'Welcome bonus');
     insertTx.run(teacher1, 20, 'admin_adjust', 'Welcome bonus');
     insertTx.run(teacher2, 20, 'admin_adjust', 'Welcome bonus');
   });
 
   run();
-  console.log('[seed] Demo data inserted: 6 users, 3 courses, grades & announcements.');
+  console.log('[seed] Demo data inserted: 6 users, 2 groups, 3 classes, grades & announcements.');
 }
 
 function seedIfEmpty() {
@@ -134,11 +110,13 @@ function seedIfEmpty() {
 function resetAndSeed() {
   db.exec(
     'DELETE FROM chat_messages; DELETE FROM chat_members; DELETE FROM chat_groups; ' +
+    'DELETE FROM ai_docs; DELETE FROM ai_tutor; DELETE FROM ai_questions; DELETE FROM ai_materials; ' +
     'DELETE FROM gifts; DELETE FROM purchases; DELETE FROM market_items; ' +
     'DELETE FROM point_transactions; DELETE FROM quiz_attempts; DELETE FROM quiz_questions; ' +
-    'DELETE FROM quizzes; DELETE FROM learning_notes; DELETE FROM follows; ' +
-    'DELETE FROM lessons; DELETE FROM grades; DELETE FROM enrollments; ' +
-    'DELETE FROM announcements; DELETE FROM courses; DELETE FROM users;'
+    'DELETE FROM quizzes; DELETE FROM learning_notes; ' +
+    'DELETE FROM grades; DELETE FROM teacher_groups; ' +
+    'DELETE FROM announcements; DELETE FROM courses; ' +
+    'DELETE FROM users; DELETE FROM classes; DELETE FROM groups;'
   );
   seed();
 }

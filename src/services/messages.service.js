@@ -1,113 +1,179 @@
-// chat rooms and direct messages.
+// chat rooms and direct messages — rooms can belong to a school group or class.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 
-function isMember(groupId, userId) {
-  return db.prepare('SELECT 1 FROM chat_members WHERE group_id = ? AND user_id = ?').get(groupId, userId);
+function isMember(guildId, userId) {
+  return db.prepare('SELECT 1 FROM chat_members WHERE group_id = ? AND user_id = ?').get(guildId, userId);
 }
 
-function createGroup(user, { name, members = [] }) {
-  if (!['student', 'admin'].includes(user.role)) {
-    throw new ApiError(403, 'Only students create study groups — admins create official rooms');
+// whether this user may read/post in a room: member, in the room's group/class, or admin
+function canUse(room, user) {
+  if (user.role === 'admin') return true;
+  if (isMember(room.id, user.id)) return true;
+  if (room.audience === 'group' && room.group_id) {
+    if (user.role === 'student') {
+      return !!db.prepare('SELECT 1 FROM users WHERE id = ? AND group_id = ?').get(user.id, room.group_id);
+    }
+    if (user.role === 'teacher') {
+      return !!db.prepare('SELECT 1 FROM teacher_groups WHERE teacher_id = ? AND group_id = ?').get(user.id, room.group_id);
+    }
   }
+  if (room.audience === 'class' && room.class_id) {
+    if (user.role === 'student') {
+      return !!db.prepare('SELECT 1 FROM users WHERE id = ? AND class_id = ?').get(user.id, room.class_id);
+    }
+    const klass = db.prepare('SELECT group_id FROM classes WHERE id = ?').get(room.class_id);
+    if (user.role === 'teacher' && klass) {
+      return !!db.prepare('SELECT 1 FROM teacher_groups WHERE teacher_id = ? AND group_id = ?').get(user.id, klass.group_id);
+    }
+  }
+  return false;
+}
+
+// students create their own study rooms; admins create official scoped rooms
+function createRoom(user, { name, audience = 'custom', group_id = null, class_id = null, members = [] }) {
   requireFields({ name }, ['name']);
+  const custom = String(audience).toLowerCase();
+
+  if (user.role !== 'admin') {
+    if (custom !== 'custom') throw new ApiError(403, 'Only admins create rooms for a group or a class');
+  }
+
   const tx = db.transaction(() => {
-    const info = db.prepare('INSERT INTO chat_groups (name, owner_id) VALUES (?, ?)').run(name, user.id);
-    const seen = new Set([user.id]);
-    const ins = db.prepare('INSERT OR IGNORE INTO chat_members (group_id, user_id) VALUES (?, ?)');
-    ins.run(info.lastInsertRowid, user.id);
-    for (const id of members) {
-      const uid = Number(id);
-      const exists = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
-      if (exists && !seen.has(uid)) {
-        ins.run(info.lastInsertRowid, uid);
-        seen.add(uid);
+    let groupId = null;
+    let klassId = null;
+    if (user.role === 'admin' && custom !== 'custom') {
+      if (custom !== 'group' && custom !== 'class') throw new ApiError(400, "Room scope must be 'custom', 'group' or 'class'");
+      groupId = Number(group_id);
+      if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(groupId)) throw new ApiError(404, 'Group not found');
+      if (custom === 'class') {
+        klassId = Number(class_id);
+        const klass = db.prepare('SELECT id FROM classes WHERE id = ? AND group_id = ?').get(klassId, groupId);
+        if (!klass) throw new ApiError(400, "That class is not part of this group");
+      } else {
+        klassId = null;
+      }
+    }
+    const info = db
+      .prepare('INSERT INTO chat_groups (name, owner_id, audience, group_id, class_id) VALUES (?, ?, ?, ?, ?)')
+      .run(name, user.id, custom, groupId, klassId);
+
+    if (custom === 'custom') {
+      const ins = db.prepare('INSERT OR IGNORE INTO chat_members (group_id, user_id) VALUES (?, ?)');
+      ins.run(info.lastInsertRowid, user.id);
+      const seen = new Set([user.id]);
+      for (const id of members) {
+        const uid = Number(id);
+        const exists = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
+        if (exists && !seen.has(uid)) {
+          ins.run(info.lastInsertRowid, uid);
+          seen.add(uid);
+        }
       }
     }
     return info.lastInsertRowid;
   });
-  return { groupId: tx(), name };
+  return { roomId: tx(), name };
 }
 
-// Admin power tool: add members to ANY room (official chat rooms)
-function addMembers(admin, groupId, userIds = []) {
+// Rooms visible in the sidebar: your rooms + rooms scoped to your part of the tree
+function listRooms(user) {
+  const rooms = db
+    .prepare(
+      `SELECT g.id, g.name, g.audience, g.group_id, g.class_id, u.name AS owner_name,
+              (SELECT COUNT(*) FROM chat_members m WHERE m.group_id = g.id) AS member_count,
+              (SELECT MAX(created_at) FROM chat_messages mm WHERE mm.group_id = g.id) AS last_time
+         FROM chat_groups g JOIN users u ON u.id = g.owner_id
+        ORDER BY g.id`
+    )
+    .all();
+  return rooms.filter((room) => canUse(room, user)).map((room) => ({
+    ...room,
+    scope: roomLabel(room),
+  }));
+}
+
+function roomLabel(room) {
+  if (room.audience === 'group') {
+    return db.prepare('SELECT name FROM groups WHERE id = ?').get(room.group_id)?.name || 'group';
+  }
+  if (room.audience === 'class') {
+    return db.prepare('SELECT name FROM classes WHERE id = ?').get(room.class_id)?.name || 'class';
+  }
+  return 'study group';
+}
+
+function roomMessages(user, roomId) {
+  const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
+  if (!room) throw new ApiError(404, 'Room not found');
+  if (!canUse(room, user)) throw new ApiError(403, 'This room belongs to another class');
+  return db
+    .prepare(
+      `SELECT m.id, m.body, m.created_at, m.sender_id, u.name AS sender_name, u.role AS sender_role
+         FROM chat_messages m JOIN users u ON u.id = m.sender_id
+        WHERE m.group_id = ? ORDER BY m.id LIMIT 200`
+    )
+    .all(roomId);
+}
+
+function sendRoom(user, roomId, body) {
+  requireFields({ body }, ['body']);
+  const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
+  if (!room) throw new ApiError(404, 'Room not found');
+  if (!canUse(room, user)) throw new ApiError(403, 'This room belongs to another class');
+  const info = db
+    .prepare('INSERT INTO chat_messages (group_id, sender_id, body) VALUES (?, ?, ?)')
+    .run(roomId, user.id, body);
+  return { id: info.lastInsertRowid };
+}
+
+// Admin power tool: members of ANY room at all
+function addMembers(admin, roomId, userIds = []) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins add members to rooms');
-  const group = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(groupId);
-  if (!group) throw new ApiError(404, 'Room not found');
+  const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
+  if (!room) throw new ApiError(404, 'Room not found');
   const ins = db.prepare('INSERT OR IGNORE INTO chat_members (group_id, user_id) VALUES (?,?)');
   let added = 0;
   for (const uid of Array.isArray(userIds) ? userIds : []) {
     const id = Number(uid);
     if (db.prepare('SELECT id FROM users WHERE id = ?').get(id)) {
-      ins.run(group.id, id);
+      ins.run(room.id, id);
       added++;
     }
   }
   return { added };
 }
 
-function removeMember(admin, groupId, userId) {
+function removeMember(admin, roomId, userId) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins remove members');
-  const group = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(groupId);
-  if (!group) throw new ApiError(404, 'Room not found');
-  const info = db.prepare('DELETE FROM chat_members WHERE group_id = ? AND user_id = ?').run(groupId, userId);
+  const info = db.prepare('DELETE FROM chat_members WHERE group_id = ? AND user_id = ?').run(roomId, userId);
   if (!info.changes) throw new ApiError(404, 'Member not found');
   return { removed: info.changes };
 }
 
-// All rooms (for the admin manager)
-function allGroups(admin) {
-  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+// All rooms for the admin manager (with their scope)
+function allRooms(admin) {
+  if (admin?.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
     .prepare(
-      `SELECT g.id, g.name, g.owner_id, u2.name AS owner_name,
+      `SELECT g.id, g.name, g.audience, u2.name AS owner_name,
               (SELECT COUNT(*) FROM chat_members m WHERE m.group_id = g.id) AS member_count
          FROM chat_groups g LEFT JOIN users u2 ON u2.id = g.owner_id
         ORDER BY g.name`
     )
-    .all();
+    .all()
+    .map((room) => ({ ...room, scope: roomLabel(room) }));
 }
 
-function groupMembers(admin, groupId) {
+function roomMembers(admin, roomId) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
     .prepare(
       `SELECT u.id, u.name, u.role, u.email FROM chat_members m JOIN users u ON u.id = m.user_id
         WHERE m.group_id = ? ORDER BY u.role, u.name`
     )
-    .all(groupId);
-}
-
-function listGroups(userId) {
-  return db
-    .prepare(
-      `SELECT g.id, g.name, u.name AS owner_name,
-              (SELECT COUNT(*) FROM chat_members m WHERE m.group_id = g.id) AS member_count
-         FROM chat_groups g JOIN users u ON u.id = g.owner_id
-        WHERE g.id IN (SELECT group_id FROM chat_members WHERE user_id = ?) ORDER BY g.name`
-    )
-    .all(userId);
-}
-
-function groupMessages(user, groupId) {
-  if (!isMember(groupId, user.id)) throw new ApiError(403, 'Join the group to read its messages');
-  return db
-    .prepare(
-      `SELECT m.id, m.body, m.created_at, m.sender_id, u.name AS sender_name
-         FROM chat_messages m JOIN users u ON u.id = m.sender_id
-        WHERE m.group_id = ? ORDER BY m.id LIMIT 200`
-    )
-    .all(groupId);
-}
-
-function sendGroup(user, groupId, body) {
-  requireFields({ body }, ['body']);
-  if (!isMember(groupId, user.id)) throw new ApiError(403, 'Join the group before posting');
-  const info = db
-    .prepare('INSERT INTO chat_messages (group_id, sender_id, body) VALUES (?, ?, ?)')
-    .run(groupId, user.id, body);
-  return { id: info.lastInsertRowid };
+    .all(roomId);
 }
 
 // Direct messages — any logged-in user can DM
@@ -157,22 +223,42 @@ function dmPeers(userId) {
     .all(userId, userId, userId);
 }
 
-// People a student can invite: classmates in shared courses + followed teachers
-function contacts(userId) {
-  return db
-    .prepare(
-      `SELECT DISTINCT u.id, u.name, u.role FROM users u
-        WHERE u.id != ?
-          AND (u.role = 'teacher'
-               OR u.id IN (SELECT e2.student_id FROM enrollments e1
-                             JOIN enrollments e2 ON e2.course_id = e1.course_id
-                            WHERE e1.student_id = ?))
-        ORDER BY u.role, u.name`
-    )
-    .all(userId, userId);
+// Who the user can talk to — their own slice of the school tree only
+function contacts(user) {
+  const me = db.prepare('SELECT group_id, class_id FROM users WHERE id = ?').get(user.id);
+  if (user.role === 'admin') {
+    return db
+      .prepare(`SELECT u.id, u.name, u.role FROM users u WHERE u.id != ? ORDER BY u.role, u.name`)
+      .all(user.id);
+  }
+  if (user.role === 'teacher') {
+    return db
+      .prepare(
+        `SELECT DISTINCT u.id, u.name, u.role FROM users u
+          WHERE u.id != ?
+            AND (u.role = 'teacher'
+                 OR (u.role = 'student' AND u.group_id IN
+                      (SELECT group_id FROM teacher_groups WHERE teacher_id = ?)))
+          ORDER BY u.role, u.name`
+      )
+      .all(user.id, user.id);
+  }
+  // students: their own classmates + the teachers of their group
+  return (me?.group_id
+    ? db
+        .prepare(
+          `SELECT DISTINCT u.id, u.name, u.role FROM users u
+            WHERE (u.role = 'teacher' AND u.id IN
+                     (SELECT teacher_id FROM teacher_groups WHERE group_id = ?))
+               OR (u.role = 'student' AND u.group_id = ? AND u.id != ?)
+            ORDER BY u.role, u.name`
+        )
+        .all(me.group_id, me.group_id, user.id)
+    : []).filter(Boolean);
 }
 
 module.exports = {
-  createGroup, addMembers, removeMember, allGroups, groupMembers,
-  listGroups, groupMessages, sendGroup, startDm, dmMessages, sendDm, dmPeers, contacts,
+  createRoom, listRooms, roomMessages, sendRoom,
+  addMembers, removeMember, allRooms, roomMembers,
+  startDm, dmMessages, sendDm, dmPeers, contacts,
 };

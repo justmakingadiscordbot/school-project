@@ -1,4 +1,4 @@
-﻿// admin.js — gift review, order fulfillment, users & adjustments (toast-driven).
+﻿// admin.js — school tree, gift review, orders, users, adjustments, rooms (toast-driven).
 (async () => {
   const me = API.requireLogin();
   if (me.role !== 'admin') {
@@ -6,6 +6,263 @@
     return;
   }
 
+  // ---------- school tree ----------
+  let teachers = [];
+  let studentDirectory = [];
+  let treeCache = [];
+
+  async function loadPickers() {
+    teachers = (await API.get('/admin/users')).filter((u) => u.role === 'teacher' || u.role === 'admin');
+    studentDirectory = await API.get('/students');
+  }
+
+  async function loadGroups() {
+    treeCache = await API.get('/groups');
+    const box = document.getElementById('group-list');
+    if (!treeCache.length) {
+      box.innerHTML = '<p class="muted">No groups yet — create one above.</p>';
+      return;
+    }
+    // fetch full detail per group in parallel (classes, assigned teachers)
+    const details = await Promise.all(treeCache.map((g) => API.get(`/groups/${g.id}`)));
+    const roomSelect = document.getElementById('room-group');
+    roomSelect.innerHTML = treeCache.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
+
+    box.innerHTML = details
+      .map((d) => {
+        const g = d.group;
+        const counts = treeCache.find((c) => c.id === g.id) || {};
+        const assignedNames = d.teachers.filter((t) => d.assigned_teacher_ids.includes(t.id));
+        const unassigned = d.teachers.filter((t) => !d.assigned_teacher_ids.includes(t.id));
+        return `<div class="review-card" data-group="${g.id}">
+        <div class="review-actions" style="align-items:baseline">
+          <strong>${g.name}</strong>
+          <span class="muted">${counts.classes_count} classes · ${counts.students_count} students · ${counts.teacher_count} teachers · ${counts.courses_count} courses</span>
+          <button class="btn btn-danger btn-sm" data-gdel="${g.id}">Delete group</button>
+        </div>
+        <div class="review-actions" style="margin-top:.6rem">
+          <strong>Classes:</strong>
+          <div class="review-actions">${d.classes
+            .map((k) => `<span class="tag">${k.name} (${k.students}) <button class="btn btn-ghost btn-sm" data-kdel="${k.id}" data-kname="${k.name}" style="padding:0 .25rem">×</button></span>`)
+            .join('') || '<span class="muted">none</span>'}</div>
+          <input data-kadd="${g.id}" placeholder="new class name" style="max-width:9rem" />
+          <button class="btn btn-ghost btn-sm" data-kgo="${g.id}">Add class</button>
+        </div>
+        <div class="review-actions" style="margin-top:.5rem">
+          <strong>Teachers:</strong>
+          <div class="review-actions">${assignedNames
+            .map((t) => `<span class="tag blue">${t.name} <button class="btn btn-ghost btn-sm" data-trevoke="${t.id}" data-tgroup="${g.id}" style="padding:0 .25rem">×</button></span>`)
+            .join('') || '<span class="muted">none</span>'}</div>
+          <select data-tgrant="${g.id}" style="max-width:12rem">
+            ${unassigned.map((t) => `<option value="${t.id}">${t.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" data-tgo="${g.id}">Grant access</button>
+        </div>
+        <div class="review-actions" style="margin-top:.5rem">
+          <strong>Place a student here:</strong>
+          <select data-spick style="max-width:12rem">
+            ${studentDirectory.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}
+          </select>
+          <select data-kpick="${g.id}" style="max-width:8rem">
+            <option value="">(no class)</option>
+            ${d.classes.map((k) => `<option value="${k.id}">${k.name}</option>`).join('')}
+          </select>
+          <button class="btn btn-ghost btn-sm" data-sgo="${g.id}">Move student</button>
+        </div>
+      </div>`;
+      })
+      .join('');
+
+    // group actions
+    box.querySelectorAll('[data-gdel]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this group? Classes detach and students stay in the portal.')) return;
+        try {
+          await API.del(`/groups/${btn.dataset.gdel}`);
+          API.toast('Group deleted', 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+    box.querySelectorAll('[data-kgo]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const input = box.querySelector(`[data-kadd="${btn.dataset.kgo}"]`);
+        if (!input.value.trim()) return;
+        try {
+          await API.post(`/groups/${btn.dataset.kgo}/classes`, { name: input.value.trim() });
+          API.toast('Class added', 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+    box.querySelectorAll('[data-kdel]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        if (!confirm(`Delete class "${btn.dataset.kname}"? Its students become unassigned.`)) return;
+        try {
+          await API.del(`/groups/${btn.dataset.tgroup || ''}/classes/${btn.dataset.kdel}`);
+          API.toast('Class removed', 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+    box.querySelectorAll('[data-tgo]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const sel = box.querySelector(`[data-tgrant="${btn.dataset.tgo}"]`);
+        if (!sel.selectedOptions[0]) return;
+        try {
+          await API.post(`/groups/${btn.dataset.tgo}/teachers`, { user_ids: [Number(sel.value)] });
+          API.toast('Teacher granted access', 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+    box.querySelectorAll('[data-trevoke]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        try {
+          await API.del(`/groups/${btn.dataset.tgroup}/teachers/${btn.dataset.trevoke}`);
+          API.toast('Access revoked', 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+    box.querySelectorAll('[data-sgo]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const sid = box.querySelector(`[data-spick]`).value;
+        const ksel = box.querySelector(`[data-kpick="${btn.dataset.sgo}"]`);
+        try {
+          const r = await API.post(`/groups/${btn.dataset.sgo}/students`, {
+            user_ids: [Number(sid)],
+            class_id: ksel.value ? Number(ksel.value) : null,
+          });
+          API.toast(`${r.assigned} student(s) placed in this group`, 'ok');
+          await refreshTree();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
+  }
+
+  document.getElementById('group-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await API.post('/groups', { name: document.getElementById('group-name').value });
+      API.toast(`Group "${r.group.name}" created`, 'gold');
+      e.target.reset();
+      await refreshTree();
+    } catch (err) { API.toast(err.message, 'err'); }
+  });
+
+  async function refreshTree() {
+    await loadPickers();
+    await loadGroups();
+    if (typeof loadRooms === 'function') await loadRooms();
+  }
+
+  // ---------- chat rooms ----------
+  async function loadRooms() {
+    const rooms = await API.get('/messages/admin/rooms');
+    const box = document.getElementById('room-list');
+    const membersPicker = document.getElementById('room-members');
+    if (membersPicker.hidden) return;
+    if (teachers.length) {
+      membersPicker.innerHTML = teachers
+        .map((u) => `<option value="${u.id}">${u.name} (${u.role})</option>`)
+        .join('');
+    }
+    box.innerHTML = rooms
+      .map(
+        (r) => `<div class="review-card">
+      <div class="review-actions"><strong>${r.name}</strong><span class="tag blue">${r.scope}</span>
+      <span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
+      <div class="review-actions" style="margin-top:.5rem">${r.audience === 'custom' ? `<button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>` : '<span class="muted">scope room — everyone in range can read</span>'}</div>
+      <div id="room-detail-${r.id}"></div>
+    </div>`
+      )
+      .join('') || '<p class="muted">No rooms yet.</p>';
+
+    box.querySelectorAll('[data-rview]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const rid = btn.dataset.rview;
+        const members = await API.get(`/messages/admin/rooms/${rid}/members`);
+        const pickerId = `rpick-${rid}`;
+        document.getElementById(`room-detail-${rid}`).innerHTML = `
+          <div class="review-card">
+            <p><strong>Members:</strong> ${members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
+            <div class="review-actions">${members
+              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">Remove ${m.name}</button>`)
+              .join('')}</div>
+            <select id="${pickerId}" multiple style="min-height:6rem"></select>
+            <div class="review-actions" style="margin-top:.4rem">
+              <button class="btn btn-primary btn-sm" data-radd="${rid}">Add selected</button>
+            </div>
+          </div>`;
+        membersPicker.innerHTML = teachers
+          .map((u) => `<option value="${u.id}">${u.name} (${u.role})</option>`)
+          .join('');
+        document.querySelectorAll(`[data-rm^="${rid}-"]`).forEach((rm) =>
+          rm.addEventListener('click', async () => {
+            const [, uid] = rm.dataset.rm.split('-');
+            try {
+              await API.del(`/messages/admin/rooms/${rid}/members/${uid}`);
+              API.toast('Member removed', 'ok');
+              await loadRooms();
+            } catch (err) { API.toast(err.message, 'err'); }
+          })
+        );
+        document.querySelector(`[data-radd="${rid}"]`).addEventListener('click', async () => {
+          const sel = [...document.getElementById(pickerId).selectedOptions].map((o) => o.value);
+          try {
+            const r = await API.post(`/messages/admin/rooms/${rid}/members`, { user_ids: sel });
+            API.toast(`${r.added} member(s) added to room`, 'ok');
+            await loadRooms();
+          } catch (err) { API.toast(err.message, 'err'); }
+        });
+      })
+    );
+  }
+
+  // scope picker behavior on the create-room form
+  const roomScope = document.getElementById('room-scope');
+  const roomGroupWrap = document.getElementById('room-group-wrap');
+  const roomClassWrap = document.getElementById('room-class-wrap');
+  const roomMembers = document.getElementById('room-members');
+
+  function syncRoomForm() {
+    const scope = roomScope.value;
+    roomGroupWrap.hidden = !(scope === 'group' || scope === 'class');
+    roomClassWrap.hidden = scope !== 'class';
+    roomMembers.hidden = scope !== 'custom';
+  }
+  roomScope.addEventListener('change', syncRoomForm);
+  document.getElementById('room-group').addEventListener('change', async () => {
+    if (roomScope.value !== 'class') return;
+    try {
+      const d = await API.get(`/groups/${document.getElementById('room-group').value}`);
+      document.getElementById('room-class').innerHTML = d.classes
+        .map((k) => `<option value="${k.id}">${k.name}</option>`)
+        .join('');
+    } catch (err) { API.toast(err.message, 'err'); }
+  });
+
+  document.getElementById('room-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const scope = roomScope.value;
+    const body = {
+      name: document.getElementById('room-name').value,
+      audience: scope,
+      group_id: Number(document.getElementById('room-group').value) || null,
+      class_id: Number(document.getElementById('room-class').value) || null,
+      members: [...roomMembers.selectedOptions].map((o) => o.value),
+    };
+    try {
+      const r = await API.post('/messages/groups', body);
+      API.toast(`Room "${r.name}" created!`, 'gold');
+      e.target.reset();
+      syncRoomForm();
+      await loadRooms();
+    } catch (err) { API.toast(err.message, 'err'); }
+  });
+
+  // ---------- economy / admin (unchanged sections) ----------
   async function loadGifts() {
     const gifts = await API.get('/gifts/pending');
     document.getElementById('gift-queue').innerHTML = gifts.length
@@ -81,7 +338,7 @@
         try {
           await API.post(`/admin/users/${btn.dataset.save}/role`, { role });
           API.toast('Role updated', 'ok');
-          await loadUsers();
+          await refreshTree();
         } catch (err) {
           API.toast(err.message, 'err');
         }
@@ -105,149 +362,10 @@
     }
   });
 
-  // Classes
-  let allUsers = [];
-
-  function memberPickerSelect(el, userIds = []) {
-    el.innerHTML = allUsers
-      .map((u) => `<option value="${u.id}" ${userIds.includes(u.id) ? 'selected' : ''}>${u.name} (${u.role})</option>`)
-      .join('');
-  }
-
-  async function loadClasses() {
-    const classes = await API.get('/classes');
-    const box = document.getElementById('class-list');
-    if (classes.length) memberPickerSelect(document.getElementById('class-members'));
-    box.innerHTML = classes
-      .map(
-        (c) => `<div class="review-card">
-      <div class="review-actions"><strong>${c.name}</strong><span class="muted">${c.member_count} members · by ${c.created_by_name}</span></div>
-      <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost btn-sm" data-view="${c.id}">Members</button>
-        <button class="btn btn-ghost btn-sm" data-del="${c.id}">Delete</button>
-      </div>
-      <div id="class-detail-${c.id}"></div>
-    </div>`
-      )
-      .join('') || '<p class="muted">No classes yet.</p>';
-
-    box.querySelectorAll('[data-view]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        const cls = await API.get(`/classes/${btn.dataset.view}`);
-        const pickerId = `pick-${btn.dataset.view}`;
-        document.getElementById(`class-detail-${btn.dataset.view}`).innerHTML = `
-          <div class="review-card">
-            <p><strong>Members:</strong> ${cls.members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
-            <select id="${pickerId}" multiple style="min-height:6rem"></select>
-            <div class="review-actions" style="margin-top:.4rem">
-              <button class="btn btn-primary btn-sm" data-add="${cls.id}">Add selected</button>
-            </div>
-          </div>`;
-        memberPickerSelect(document.getElementById(pickerId));
-        document.querySelector(`[data-add="${cls.id}"]`).addEventListener('click', async () => {
-          const sel = [...document.getElementById(pickerId).selectedOptions].map((o) => o.value);
-          try {
-            const r = await API.post(`/classes/${cls.id}/members`, { user_ids: sel });
-            API.toast(`${r.added} member(s) added`, 'ok');
-            await loadClasses();
-          } catch (err) { API.toast(err.message, 'err'); }
-        });
-      })
-    );
-    box.querySelectorAll('[data-del]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        if (!confirm('Delete this class?')) return;
-        try {
-          await API.del(`/classes/${btn.dataset.del}`);
-          API.toast('Class deleted', 'ok');
-          await loadClasses();
-        } catch (err) { API.toast(err.message, 'err'); }
-      })
-    );
-  }
-
-  document.getElementById('class-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const members = [...document.getElementById('class-members').selectedOptions].map((o) => o.value);
-      const r = await API.post('/classes', { name: document.getElementById('class-name').value, members });
-      API.toast(`Class "${r.name}" created!`, 'gold');
-      e.target.reset();
-      await loadClasses();
-    } catch (err) { API.toast(err.message, 'err'); }
-  });
-
-  // Official chat rooms
-  async function loadRooms() {
-    const rooms = await API.get('/messages/admin/rooms');
-    const box = document.getElementById('room-list');
-    if (rooms.length) memberPickerSelect(document.getElementById('room-members'));
-    box.innerHTML = rooms
-      .map(
-        (r) => `<div class="review-card">
-      <div class="review-actions"><strong>${r.name}</strong><span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
-      <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>
-      </div>
-      <div id="room-detail-${r.id}"></div>
-    </div>`
-      )
-      .join('') || '<p class="muted">No rooms yet.</p>';
-
-    box.querySelectorAll('[data-rview]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        const rid = btn.dataset.rview;
-        const members = await API.get(`/messages/admin/rooms/${rid}/members`);
-        const pickerId = `rpick-${rid}`;
-        document.getElementById(`room-detail-${rid}`).innerHTML = `
-          <div class="review-card">
-            <p><strong>Members:</strong> ${members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
-            <p class="muted">Click a name to remove it; use Add selected to add new ones</p>
-            <div class="review-actions">${members
-              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">Remove ${m.name}</button>`)
-              .join('')}</div>
-            <select id="${pickerId}" multiple style="min-height:6rem"></select>
-            <div class="review-actions" style="margin-top:.4rem">
-              <button class="btn btn-primary btn-sm" data-radd="${rid}">Add selected</button>
-            </div>
-          </div>`;
-        memberPickerSelect(document.getElementById(pickerId));
-        document.querySelector(`[data-radd="${rid}"]`).addEventListener('click', async () => {
-          const sel = [...document.getElementById(pickerId).selectedOptions].map((o) => o.value);
-          try {
-            const r = await API.post(`/messages/admin/rooms/${rid}/members`, { user_ids: sel });
-            API.toast(`${r.added} member(s) added to room`, 'ok');
-            await loadRooms();
-          } catch (err) { API.toast(err.message, 'err'); }
-        });
-        box.querySelectorAll(`[data-rm^="${rid}-"]`).forEach((rm) =>
-          rm.addEventListener('click', async () => {
-            const [, uid] = rm.dataset.rm.split('-');
-            try {
-              await API.del(`/messages/admin/rooms/${rid}/members/${uid}`);
-              API.toast('Member removed', 'ok');
-              await loadRooms();
-            } catch (err) { API.toast(err.message, 'err'); }
-          })
-        );
-      })
-    );
-  }
-
-  document.getElementById('room-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const members = [...document.getElementById('room-members').selectedOptions].map((o) => o.value);
-      const r = await API.post('/messages/groups', { name: document.getElementById('room-name').value, members });
-      API.toast(`Room "${r.name}" created!`, 'gold');
-      e.target.reset();
-      await loadRooms();
-    } catch (err) { API.toast(err.message, 'err'); }
-  });
-
+  syncRoomForm();
   try {
-    allUsers = await API.get('/admin/users');
-    await Promise.all([loadGifts(), loadOrders(), loadUsers(), loadClasses(), loadRooms()]);
+    await refreshTree();
+    await Promise.all([loadGifts(), loadOrders(), loadUsers(), loadRooms()]);
   } catch (err) {
     console.error(err);
   }

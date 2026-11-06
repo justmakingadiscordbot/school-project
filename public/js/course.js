@@ -29,9 +29,9 @@
   const { pack, homework, exam, docs } = data;
   const isOwner = data.isOwner;
 
-  document.getElementById('c-title').textContent = pack.title || pack.lesson_title;
+  document.getElementById('c-title').textContent = pack.title || 'Course';
   document.getElementById('c-meta').textContent =
-    `${pack.course_code} · ${pack.course_title} · lesson: ${pack.lesson_title}`;
+    `${pack.group_name} · teacher: ${pack.teacher_name}`;
 
   tabsNav.hidden = false;
   let active = params.get('t') || 'pdf';
@@ -90,13 +90,13 @@
         <p class="muted">Enrolled students get a private study assistant grounded in this course's material and their learning notes. Their conversations stay in the portal.</p></div>`;
     }
     return `
-      <div class="panel-card">
+      <div class="panel-card tutor-panel">
         <h2>AI assistant</h2>
         <p class="muted" style="margin-bottom:.7rem">Ask anything about this course — it only answers from the course material and your teacher's notes.</p>
-        <div class="msg-list" id="tutor-list" style="max-height:44vh"></div>
-        <div class="chat-input">
-          <input type="text" id="tutor-q" placeholder="e.g. Explain the hard part again, slowly…" autocomplete="off" />
-          <button class="btn btn-primary" id="tutor-send">Ask</button>
+        <div class="msg-list chat-flow" id="tutor-list"></div>
+        <div class="chat-composer">
+          <input type="text" id="tutor-q" placeholder="Ask about this course…" autocomplete="off" />
+          <button class="btn btn-primary" id="tutor-send">Send</button>
         </div>
       </div>`;
   }
@@ -106,28 +106,40 @@
     const listBox = document.getElementById('tutor-list');
     if (!listBox) return;
     const render = (msgs) => {
+      // only show consecutive sender labels + group consecutive bubbles like a messenger
+      let last = null;
       listBox.innerHTML =
         msgs
-          .map(
-            (m) => `<div class="msg ${m.role === 'student' ? 'me' : ''}">
-          ${m.role === 'ai' ? '<span class="sender">Assistant</span>' : ''}
-          ${m.text}
-          <span class="time">${(m.created_at || '').slice(11, 16)}</span></div>`
-          )
+          .map((m) => {
+            const mine = m.role === 'student';
+            const time = (m.created_at || '').slice(11, 16);
+            const grouped = last !== null && last.mine === mine && last.day === (m.created_at || '').slice(0, 10);
+            last = { mine, day: (m.created_at || '').slice(0, 10) };
+            return `<div class="chat-row ${mine ? 'me' : ''}">
+          <span class="chat-avatar">${mine ? (API.user()?.name || 'S').slice(0, 2).toUpperCase() : 'TA'}</span>
+          <div class="chat-bubble ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
+            ${grouped ? '' : `<span class="chat-who">${mine ? 'You' : 'Assistant'}</span>`}
+            ${m.text}
+            <span class="chat-time">${time}</span>
+          </div>
+        </div>`;
+          })
           .join('') || '<p class="muted">Ask your first question below!</p>';
       listBox.scrollTop = listBox.scrollHeight;
     };
-    API.get(`/ai/lessons/${pack.lesson_id}/tutor`).then(render).catch(console.error);
+    API.get(`/ai/materials/${packId}/tutor`).then(render).catch(console.error);
     const send = async () => {
       const input = document.getElementById('tutor-q');
       const question = input.value.trim();
       if (!question) return;
       input.value = '';
+      render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: question, created_at: '…pending' }]));
       try {
-        await API.post(`/ai/lessons/${pack.lesson_id}/tutor?material=${packId}`, { question });
-        render(await API.get(`/ai/lessons/${pack.lesson_id}/tutor`));
+        await API.post(`/ai/materials/${packId}/tutor`, { question });
+        render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');
+        render(await API.get(`/ai/materials/${packId}/tutor`));
       }
     };
     document.getElementById('tutor-send').addEventListener('click', send);

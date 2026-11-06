@@ -1,5 +1,25 @@
 -- Database schema for the student portal. Loaded once on startup.
 
+CREATE TABLE IF NOT EXISTS groups (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Classes belong to a group (e.g. "1A" inside "Secondary 1")
+CREATE TABLE IF NOT EXISTS classes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS teacher_groups (
+  teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+  PRIMARY KEY (teacher_id, group_id)
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   name          TEXT NOT NULL,
@@ -7,21 +27,20 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'student'
                 CHECK (role IN ('admin', 'teacher', 'student')),
+  -- students: which group/class of the school tree they belong to
+  group_id      INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+  class_id      INTEGER REFERENCES classes(id) ON DELETE SET NULL,
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Courses are created when a teacher publishes a course pack; scoped to a group
 CREATE TABLE IF NOT EXISTS courses (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   code       TEXT NOT NULL UNIQUE,
   title      TEXT NOT NULL,
   credits    INTEGER NOT NULL DEFAULT 3,
-  teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL
-);
-
-CREATE TABLE IF NOT EXISTS enrollments (
-  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  course_id  INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-  PRIMARY KEY (student_id, course_id)
+  teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  group_id   INTEGER REFERENCES groups(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS grades (
@@ -35,39 +54,18 @@ CREATE TABLE IF NOT EXISTS grades (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
+
+-- School news feed
 CREATE TABLE IF NOT EXISTS announcements (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  title      TEXT NOT NULL,
-  body       TEXT NOT NULL,
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title     TEXT NOT NULL,
+  body      TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
-CREATE INDEX IF NOT EXISTS idx_enrollments_course ON enrollments(course_id);
-
 -- ===================== Learning & economy modules =====================
-
--- Lessons (video or written) published by teachers for a course
-CREATE TABLE IF NOT EXISTS lessons (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  course_id   INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-  teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title       TEXT NOT NULL,
-  type        TEXT NOT NULL CHECK (type IN ('video', 'written')),
-  -- video: the embed/watch URL; written: the full lesson text
-  content     TEXT NOT NULL,
-  notes       TEXT NOT NULL DEFAULT '',
-  summary     TEXT NOT NULL DEFAULT '',
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
--- Students following (subscribing to) a teacher per their preferences
-CREATE TABLE IF NOT EXISTS follows (
-  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  PRIMARY KEY (student_id, teacher_id)
-);
 
 -- Teacher-authored per-student learning preference notes (assist the AI tailoring)
 CREATE TABLE IF NOT EXISTS learning_notes (
@@ -166,10 +164,14 @@ CREATE TABLE IF NOT EXISTS gifts (
 );
 
 -- Group chats + direct messages
+-- audience: who the room belongs to — custom members, a whole group, or one class
 CREATE TABLE IF NOT EXISTS chat_groups (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   name      TEXT NOT NULL,
   owner_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  audience  TEXT NOT NULL DEFAULT 'custom' CHECK (audience IN ('custom', 'group', 'class')),
+  group_id  INTEGER REFERENCES groups(id) ON DELETE CASCADE,
+  class_id  INTEGER REFERENCES classes(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -190,11 +192,11 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 -- ===================== AI modules =====================
 
--- Curriculum material analyzed by Gemini (photos of the curriculum)
+-- Curriculum material analyzed from photos; becomes a course pack when published
 CREATE TABLE IF NOT EXISTS ai_materials (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  lesson_id   INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
-  course_id   INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  course_id   INTEGER REFERENCES courses(id) ON DELETE SET NULL, -- set once the pack is published
+  group_id    INTEGER REFERENCES groups(id) ON DELETE SET NULL,  -- the school group this material targets
   teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   images      TEXT NOT NULL DEFAULT '[]', -- JSON array of upload file paths
   extracted   TEXT NOT NULL DEFAULT '',   -- what Gemini read from the photos
@@ -204,11 +206,10 @@ CREATE TABLE IF NOT EXISTS ai_materials (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- AI-proposed quiz questions awaiting teacher review
+-- AI-proposed quiz questions awaiting teacher review (course known only after publish)
 CREATE TABLE IF NOT EXISTS ai_questions (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
-  course_id  INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   quiz_id    INTEGER REFERENCES quizzes(id) ON DELETE SET NULL,
   prompt     TEXT NOT NULL,
   answer     TEXT NOT NULL,
@@ -217,10 +218,10 @@ CREATE TABLE IF NOT EXISTS ai_questions (
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Student Q&A transcript with the AI tutor (per lesson)
+-- Student Q&A transcript with the AI tutor (per course pack)
 CREATE TABLE IF NOT EXISTS ai_tutor (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  material_id INTEGER NOT NULL REFERENCES ai_materials(id) ON DELETE CASCADE,
   student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   role       TEXT NOT NULL CHECK (role IN ('student', 'ai')),
   text       TEXT NOT NULL,
@@ -235,18 +236,3 @@ CREATE TABLE IF NOT EXISTS ai_docs (
   file       TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
--- Classes (admin-managed rosters)
-CREATE TABLE IF NOT EXISTS classes (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  name       TEXT NOT NULL,
-  created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS class_members (
-  class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  PRIMARY KEY (class_id, user_id)
-);
-

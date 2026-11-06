@@ -3,10 +3,6 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 
-const studentCourses = db.prepare(
-  'SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?'
-);
-
 function listForStudent(studentId) {
   const rows = db
     .prepare(
@@ -21,8 +17,11 @@ function listForStudent(studentId) {
 
 function create({ student_id, course_id, score, max_score = 100, term = 'T1' }) {
   requireFields({ student_id, course_id, score }, ['student_id', 'course_id', 'score']);
-  if (!studentCourses.get(student_id, course_id)) {
-    throw new ApiError(400, 'Student is not enrolled in that course — enrollment first');
+  const course = db.prepare('SELECT group_id, title FROM courses WHERE id = ?').get(course_id);
+  if (!course) throw new ApiError(404, 'Course not found');
+  const student = db.prepare('SELECT group_id, name FROM users WHERE id = ?').get(student_id);
+  if (!student || student.group_id !== course.group_id) {
+    throw new ApiError(400, `Student is not part of this course's group`);
   }
   if (Number(score) < 0 || Number(score) > Number(max_score)) {
     throw new ApiError(400, 'Score must be between 0 and max_score');
