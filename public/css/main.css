@@ -340,6 +340,9 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .post-form { display: grid; gap: 0.72rem; }
 .post-form h2 { margin: 0; }
 
+/* the hidden attribute always wins, even over a display rule on the element */
+[hidden] { display: none !important; }
+
 /* ---------- auth pages ---------- */
 .auth-body {
   background: var(--bg);
