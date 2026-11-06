@@ -95,5 +95,18 @@
       </div>
     </aside>
   </main>
+  <script src="js/api.js"></script>
+  <script>
+    // signed-in members skip the slogan page and land straight in their portal
+    (async () => {
+      if (!API.token()) return;
+      try {
+        await API.get('/auth/me');
+        location.href = 'dashboard.html';
+      } catch {
+        API.clearSession(); // expired session — show the landing normally
+      }
+    })();
+  </script>
 </body>
 </html>

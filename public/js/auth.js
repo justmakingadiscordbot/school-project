@@ -1,4 +1,16 @@
 // auth.js — login & register forms: inline error shake, password reveal, strength meter.
+
+// already signed in? skip the form and go straight to the portal (or setup)
+(async () => {
+  if (!API.token()) return;
+  try {
+    const me = await API.get('/auth/me');
+    redirectFor(me);
+  } catch {
+    API.clearSession(); // stale token — show the form normally
+  }
+})();
+
 const showError = (msg) => {
   const el = document.getElementById('error');
   el.textContent = msg;
