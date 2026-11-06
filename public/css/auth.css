@@ -261,6 +261,53 @@
 }
 .auth-hint code { color: var(--heading); font-size: 0.72rem; }
 
+/* ---------- school setup page (create a school / join with a code) ---------- */
+.setup-sub {
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-align: center;
+  margin: -0.7rem 1.4rem 1.2rem;
+}
+.setup-option { padding: 0 1.6rem; }
+.setup-option h2 {
+  font-family: var(--serif);
+  font-size: 1.02rem;
+  color: var(--heading);
+  margin-bottom: 0.7rem;
+}
+.setup-option form { padding: 0; }
+.setup-note {
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  margin-top: 0.55rem;
+}
+.setup-divider {
+  display: flex; align-items: center; gap: 0.7rem;
+  color: var(--muted);
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
+  margin: 1.1rem 1.6rem;
+}
+.setup-divider::before, .setup-divider::after {
+  content: ''; flex: 1; border-top: 1.5px solid var(--border-strong);
+}
+.code-box {
+  display: flex; align-items: center; justify-content: center; gap: 0.8rem;
+  margin: 0.4rem 1.6rem 0.9rem;
+  padding: 0.8rem 1rem;
+  background: var(--accent-soft);
+  border: 2px dashed rgba(10, 127, 235, 0.45);
+  border-radius: 14px;
+}
+.code-box code {
+  background: none; border: 0; padding: 0;
+  font-size: 1.7rem; font-weight: 800; letter-spacing: 0.3em;
+  color: var(--accent);
+}
+#setup-done h1 { margin-bottom: 1rem; }
+#setup-done .setup-sub { margin-top: 0; }
+#setup-done .btn-block { width: auto; display: block; margin: 1.2rem 1.6rem 1rem; }
+
 /* password strength meter (register) — bars pop as the score climbs */
 .meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; height: 6px; margin-top: 0.42rem; margin-bottom: -0.35rem; }
 .meter span { background: var(--border); border-radius: 999px; transition: background 0.25s ease, transform 0.2s ease; transform-origin: left; }

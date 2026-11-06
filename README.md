@@ -30,16 +30,12 @@ npm run dev     # same, with auto-restart on file changes
 
 The Gemini API key ships in the committed `.env`, so AI features work out of the box after cloning.
 
-### Demo accounts (created automatically on first start)
+### First run
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@school.edu | admin123 |
-| Teacher | harperr@school.edu | teacher123 |
-| Teacher | okafor@school.edu | teacher123 |
-| Student | alex@student.edu | student123 |
-| Student | maya@student.edu | student123 |
-| Student | sam@student.edu | student123 |
+The portal starts **empty** — no accounts exist yet. Register, then either:
+
+- **Create a school** — you become its admin and get a 6-character join code to share, or
+- **Join a school** — enter the code your school admin gave you (you join as a student; the admin can promote you later).
 
 ## Pages (site map)
 

@@ -5,6 +5,7 @@
 
   const user = API.user();
   if (!user) location.href = 'login.html'; // no session, no page
+  if (!user?.school_id) location.href = 'setup.html'; // logged in but no school yet
 
   const links = [
     ['dashboard.html', 'Dashboard'],
@@ -36,6 +37,7 @@
         <span class="rail-user-text">
           <strong>${user?.name}</strong>
           <small>${user?.role}${user?.member_no ? ' · ' + user.member_no : ''}</small>
+          ${user?.school_name ? `<small class="rail-school">${user.school_name}</small>` : ''}
         </span>
       </div>
       <span class="rail-label">Sections</span>

@@ -45,16 +45,11 @@ The repo has an `AGENTS.md` with house rules OpenCode reads automatically
 the design language). Keep those rules in place — every teammate's session
 depends on them.
 
-## 5. Demo accounts
+## 5. First run
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | admin@school.edu | admin123 |
-| Teacher | harperr@school.edu | teacher123 |
-| Teacher | okafor@school.edu | teacher123 |
-| Student | alex@student.edu | student123 |
-| Student | maya@student.edu | student123 |
-| Student | sam@student.edu | student123 |
+The portal starts **empty** — register an account, then either **create a school**
+(you become its admin and get a join code to share) or **join a school** with the
+code your admin gave you (you join as a student; the admin can promote roles).
 
 The Gemini AI key ships in the committed `.env` — AI features work right after cloning.
 

@@ -1,4 +1,4 @@
-// student directory, group/class assignment, learning notes (admin/teacher)
+// student directory, group/class assignment, learning notes (admin/teacher) — all within the school
 const express = require('express');
 const service = require('../services/students.service');
 const { authRequired, requireRole } = require('../middleware/auth');
@@ -6,17 +6,17 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const router = express.Router();
 const staffOnly = [authRequired, requireRole('admin', 'teacher')];
 
-router.get('/', ...staffOnly, (_req, res) => res.json(service.list()));
+router.get('/', ...staffOnly, (req, res) => res.json(service.list(req.user.school_id)));
 
 router.get('/:id', ...staffOnly, (req, res) => {
-  const student = service.get(req.params.id);
+  const student = service.get(req.user, req.params.id);
   // Privacy rule: teachers get class averages only — strip individual grades
   if (req.user.role === 'teacher') delete student.grades;
   res.json(student);
 });
 
 router.delete('/:id', authRequired, requireRole('admin'), (req, res) => {
-  res.json(service.remove(req.params.id));
+  res.json(service.remove(req.user, req.params.id));
 });
 
 // move a student into a group / class of the school tree

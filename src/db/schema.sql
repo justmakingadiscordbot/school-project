@@ -1,9 +1,21 @@
 -- Database schema for the student portal. Loaded once on startup.
 
+-- Schools: the portal hosts many schools; every account belongs to at most one.
+-- The account that creates a school becomes its admin; others join with the code.
+CREATE TABLE IF NOT EXISTS schools (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL,
+  code       TEXT NOT NULL UNIQUE, -- the join code new members enter
+  owner_id   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS groups (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  name       TEXT NOT NULL UNIQUE,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (school_id, name)
 );
 
 -- Classes belong to a group (e.g. "1A" inside "Secondary 1")
@@ -27,6 +39,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'student'
                 CHECK (role IN ('admin', 'teacher', 'student')),
+  -- which school the account belongs to (NULL = not placed yet: must create or join one)
+  school_id     INTEGER REFERENCES schools(id) ON DELETE SET NULL,
   -- signed member number shown on the account ("SP-0004"): unique, stable, never reused
   member_no     TEXT UNIQUE,
   -- students: which group/class of the school tree they belong to
@@ -42,7 +56,8 @@ CREATE TABLE IF NOT EXISTS courses (
   title      TEXT NOT NULL,
   credits    INTEGER NOT NULL DEFAULT 3,
   teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  group_id   INTEGER REFERENCES groups(id) ON DELETE SET NULL
+  group_id   INTEGER REFERENCES groups(id) ON DELETE SET NULL,
+  school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS grades (
@@ -62,6 +77,7 @@ CREATE INDEX IF NOT EXISTS idx_grades_student ON grades(student_id);
 CREATE TABLE IF NOT EXISTS announcements (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   author_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE, -- which school's feed this lives in
   group_id  INTEGER REFERENCES groups(id) ON DELETE SET NULL, -- scope: school-wide or one group
   title     TEXT NOT NULL,
   body      TEXT NOT NULL,
@@ -136,6 +152,7 @@ CREATE INDEX IF NOT EXISTS idx_tx_user ON point_transactions(user_id);
 -- Marketplace inventory
 CREATE TABLE IF NOT EXISTS market_items (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE,
   name       TEXT NOT NULL,
   category   TEXT NOT NULL CHECK (category IN ('snack', 'supply', 'digital', 'salary')),
   audience   TEXT NOT NULL DEFAULT 'student' CHECK (audience IN ('student', 'teacher')),

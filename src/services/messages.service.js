@@ -7,8 +7,17 @@ function isMember(guildId, userId) {
   return db.prepare('SELECT 1 FROM chat_members WHERE group_id = ? AND user_id = ?').get(guildId, userId);
 }
 
-// whether this user may read/post in a room: member, in the room's group/class, or admin
+// the school a room belongs to: scoped rooms hang off a group; custom rooms off their owner
+function roomSchool(room) {
+  if (room.group_id) {
+    return db.prepare('SELECT school_id FROM groups WHERE id = ?').get(room.group_id)?.school_id ?? null;
+  }
+  return db.prepare('SELECT school_id FROM users WHERE id = ?').get(room.owner_id)?.school_id ?? null;
+}
+
+// whether this user may read/post in a room: same school, then member / in the room's group/class
 function canUse(room, user) {
+  if (user.school_id !== roomSchool(room)) return false; // even admins stay in their school
   if (user.role === 'admin') return true;
   if (isMember(room.id, user.id)) return true;
   if (room.audience === 'group' && room.group_id) {
@@ -46,7 +55,8 @@ function createRoom(user, { name, audience = 'custom', group_id = null, class_id
     if (user.role === 'admin' && custom !== 'custom') {
       if (custom !== 'group' && custom !== 'class') throw new ApiError(400, "Room scope must be 'custom', 'group' or 'class'");
       groupId = Number(group_id);
-      if (!db.prepare('SELECT 1 FROM groups WHERE id = ?').get(groupId)) throw new ApiError(404, 'Group not found');
+      const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(groupId);
+      if (!group || group.school_id !== user.school_id) throw new ApiError(404, 'Group not found');
       if (custom === 'class') {
         klassId = Number(class_id);
         const klass = db.prepare('SELECT id FROM classes WHERE id = ? AND group_id = ?').get(klassId, groupId);
@@ -65,7 +75,7 @@ function createRoom(user, { name, audience = 'custom', group_id = null, class_id
       const seen = new Set([user.id]);
       for (const id of members) {
         const uid = Number(id);
-        const exists = db.prepare('SELECT id FROM users WHERE id = ?').get(uid);
+        const exists = db.prepare('SELECT id FROM users WHERE id = ? AND school_id = ?').get(uid, user.school_id);
         if (exists && !seen.has(uid)) {
           ins.run(info.lastInsertRowid, uid);
           seen.add(uid);
@@ -128,7 +138,7 @@ function sendRoom(user, roomId, body) {
   return { id: info.lastInsertRowid };
 }
 
-// Admin power tool: members of ANY room at all
+// Admin power tool: members of ANY room of their school
 function addMembers(admin, roomId, userIds = []) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins add members to rooms');
   const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
@@ -137,7 +147,7 @@ function addMembers(admin, roomId, userIds = []) {
   let added = 0;
   for (const uid of Array.isArray(userIds) ? userIds : []) {
     const id = Number(uid);
-    if (db.prepare('SELECT id FROM users WHERE id = ?').get(id)) {
+    if (db.prepare('SELECT id FROM users WHERE id = ? AND school_id = ?').get(id, admin.school_id)) {
       ins.run(room.id, id);
       added++;
     }
@@ -152,7 +162,7 @@ function removeMember(admin, roomId, userId) {
   return { removed: info.changes };
 }
 
-// All rooms for the admin manager (with their scope)
+// All rooms for the admin manager (with their scope) — their school only
 function allRooms(admin) {
   if (admin?.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
@@ -160,9 +170,11 @@ function allRooms(admin) {
       `SELECT g.id, g.name, g.audience, u2.name AS owner_name,
               (SELECT COUNT(*) FROM chat_members m WHERE m.group_id = g.id) AS member_count
          FROM chat_groups g LEFT JOIN users u2 ON u2.id = g.owner_id
+         LEFT JOIN groups sg ON sg.id = g.group_id
+        WHERE (g.audience != 'custom' AND sg.school_id = ?) OR (g.audience = 'custom' AND u2.school_id = ?)
         ORDER BY g.name`
     )
-    .all()
+    .all(admin.school_id, admin.school_id)
     .map((room) => ({ ...room, scope: roomLabel(room) }));
 }
 
@@ -200,7 +212,7 @@ function dmMessages(user, peerId) {
 function sendDm(user, peerId, body) {
   requireFields({ body }, ['body']);
   const start = db.transaction(() => {
-    const other = db.prepare('SELECT id FROM users WHERE id = ?').get(peerId);
+    const other = db.prepare('SELECT id FROM users WHERE id = ? AND school_id = ?').get(peerId, user.school_id);
     if (!other) throw new ApiError(404, 'User not found');
     const info = db
       .prepare('INSERT INTO chat_messages (sender_id, recipient_id, body) VALUES (?, ?, ?)')
@@ -223,27 +235,27 @@ function dmPeers(userId) {
     .all(userId, userId, userId);
 }
 
-// Who the user can talk to — their own slice of the school tree only
+// Who the user can talk to — their own school's slice of the tree only
 function contacts(user) {
   const me = db.prepare('SELECT group_id, class_id FROM users WHERE id = ?').get(user.id);
   if (user.role === 'admin') {
     return db
-      .prepare(`SELECT u.id, u.name, u.role FROM users u WHERE u.id != ? ORDER BY u.role, u.name`)
-      .all(user.id);
+      .prepare(`SELECT u.id, u.name, u.role FROM users u WHERE u.id != ? AND u.school_id = ? ORDER BY u.role, u.name`)
+      .all(user.id, user.school_id);
   }
   if (user.role === 'teacher') {
     return db
       .prepare(
         `SELECT DISTINCT u.id, u.name, u.role FROM users u
-          WHERE u.id != ?
+          WHERE u.id != ? AND u.school_id = ?
             AND (u.role = 'teacher'
                  OR (u.role = 'student' AND u.group_id IN
                       (SELECT group_id FROM teacher_groups WHERE teacher_id = ?)))
           ORDER BY u.role, u.name`
       )
-      .all(user.id, user.id);
+      .all(user.id, user.school_id, user.id);
   }
-  // students: their own classmates + the teachers of their group
+  // students: their own classmates + the teachers of their group (all same school by construction)
   return (me?.group_id
     ? db
         .prepare(

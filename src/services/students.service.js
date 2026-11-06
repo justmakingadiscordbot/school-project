@@ -5,7 +5,7 @@ const { requireFields } = require('../utils/validators');
 const points = require('./points.service');
 const { LEARNING_NOTE_BONUS } = require('../config/economy');
 
-function list() {
+function list(schoolId) {
   return db
     .prepare(
       `SELECT u.id, u.member_no, u.name, u.email, u.created_at,
@@ -15,16 +15,16 @@ function list() {
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id
          LEFT JOIN classes cl ON cl.id = u.class_id
-        WHERE u.role = 'student'
+        WHERE u.role = 'student' AND u.school_id = ?
         ORDER BY u.name`
     )
-    .all();
+    .all(schoolId);
 }
 
-function get(id) {
+function get(viewer, id) {
   const student = db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.created_at, u.group_id, u.class_id,
+      `SELECT u.id, u.member_no, u.name, u.email, u.created_at, u.group_id, u.class_id, u.school_id,
               g.name AS group_name, cl.name AS class_name
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id
@@ -32,7 +32,7 @@ function get(id) {
         WHERE u.id = ? AND u.role = 'student'`
     )
     .get(id);
-  if (!student) throw new ApiError(404, 'Student not found');
+  if (!student || (viewer && student.school_id !== viewer.school_id)) throw new ApiError(404, 'Student not found');
   // courses of the student's group (every pack published for it)
   if (student.group_id) {
     student.courses = db
@@ -54,8 +54,8 @@ function get(id) {
   return student;
 }
 
-function remove(id) {
-  const info = db.prepare("DELETE FROM users WHERE id = ? AND role = 'student'").run(id);
+function remove(admin, id) {
+  const info = db.prepare("DELETE FROM users WHERE id = ? AND role = 'student' AND school_id = ?").run(id, admin.school_id);
   if (!info.changes) throw new ApiError(404, 'Student not found');
   return { removed: true };
 }
@@ -63,13 +63,13 @@ function remove(id) {
 // Move a student into a group (and optionally a class inside it)
 function assign(admin, id, { group_id, class_id = null }) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins move students between groups');
-  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student'").get(id);
+  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student' AND school_id = ?").get(id, admin.school_id);
   if (!student) throw new ApiError(404, 'Student not found');
 
   let klass = null;
   if (group_id != null) {
     const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(group_id));
-    if (!group) throw new ApiError(404, 'Group not found');
+    if (!group || group.school_id !== admin.school_id) throw new ApiError(404, 'Group not found');
     if (class_id != null) {
       klass = db.prepare('SELECT * FROM classes WHERE id = ? AND group_id = ?').get(Number(class_id), group.id);
       if (!klass) throw new ApiError(400, "That class is not part of this group");
@@ -92,7 +92,9 @@ function addLearningNote(teacher, { student_id, note }) {
   if (teacher.role !== 'teacher' && teacher.role !== 'admin') {
     throw new ApiError(403, 'Only teachers can add learning notes');
   }
-  const student = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student'").get(student_id);
+  const student = db
+    .prepare("SELECT id, name FROM users WHERE id = ? AND role = 'student' AND school_id = ?")
+    .get(student_id, teacher.school_id);
   if (!student) throw new ApiError(404, 'Student not found');
 
   const info = db

@@ -14,12 +14,43 @@ db.pragma('journal_mode = WAL');
 const schema = require('node:fs').readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
 db.exec(schema);
 
+// One-shot rebuild for the multi-school upgrade: single-school databases carry a
+// global UNIQUE on groups.name; rebuild with per-school uniqueness (school_id, name).
+const groupsPreSchool = !db.pragma('table_info(groups)').some((c) => c.name === 'school_id');
+if (groupsPreSchool) {
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec('DROP TABLE IF EXISTS groups_new');
+      db.exec(`CREATE TABLE groups_new (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        name       TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (school_id, name)
+      )`);
+      db.exec('INSERT INTO groups_new (id, name, created_at) SELECT id, name, created_at FROM groups');
+      db.exec('DROP TABLE groups');
+      db.exec('ALTER TABLE groups_new RENAME TO groups');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+  db.exec(schema);
+}
+
 // Idempotent column migrations for databases created before an update.
 function ensureColumn(table, column, ddl) {
   const cols = db.pragma(`table_info(${table})`).map((c) => c.name);
   if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
 }
 
+ensureColumn('schools', 'owner_id', 'owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+ensureColumn('users', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL');
+ensureColumn('groups', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
+ensureColumn('courses', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
+ensureColumn('announcements', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
+ensureColumn('market_items', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
 ensureColumn('users', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE SET NULL');
 ensureColumn('users', 'class_id', 'class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL');
 ensureColumn('users', 'member_no', 'member_no TEXT');

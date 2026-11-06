@@ -3,6 +3,7 @@
 const jwt = require('jsonwebtoken');
 const ApiError = require('../utils/ApiError'); // class export — no destructuring
 const config = require('../config');
+const db = require('../db');
 
 function authRequired(req, _res, next) {
   // tokens arrive as the Authorization header (every API call) or as a query
@@ -11,12 +12,20 @@ function authRequired(req, _res, next) {
   const token =
     header.startsWith('Bearer ') ? header.slice(7) : (typeof req.query.token === 'string' ? req.query.token : null);
   if (!token) return next(new ApiError(401, 'Authentication required'));
+  let payload;
   try {
-    req.user = jwt.verify(token, config.jwtSecret); // { id, role, name }
-    next();
+    payload = jwt.verify(token, config.jwtSecret); // { id, role, name }
   } catch {
-    next(new ApiError(401, 'Invalid or expired session — log in again'));
+    return next(new ApiError(401, 'Invalid or expired session — log in again'));
   }
+  // load the account fresh: role changes and school joins apply immediately,
+  // and every service scopes off req.user.school_id
+  const user = db
+    .prepare('SELECT id, name, role, school_id, member_no FROM users WHERE id = ?')
+    .get(payload.id);
+  if (!user) return next(new ApiError(401, 'Account no longer exists — log in again'));
+  req.user = user;
+  next();
 }
 
 function requireRole(...roles) {

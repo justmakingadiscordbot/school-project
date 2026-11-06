@@ -2,6 +2,7 @@
 const express = require('express');
 
 const authRoutes = require('./auth.routes');
+const schoolsRoutes = require('./schools.routes');
 const studentsRoutes = require('./students.routes');
 const coursesRoutes = require('./courses.routes');
 const gradesRoutes = require('./grades.routes');
@@ -19,6 +20,7 @@ const aiRoutes = require('./ai.routes');
 const router = express.Router();
 
 router.use('/auth', authRoutes);
+router.use('/schools', schoolsRoutes);
 router.use('/students', studentsRoutes);
 router.use('/courses', coursesRoutes);
 router.use('/grades', gradesRoutes);

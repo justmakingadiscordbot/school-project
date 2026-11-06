@@ -9,8 +9,9 @@ const showError = (msg) => {
   el.style.animation = '';
 };
 
-function redirectFor() {
-  location.href = 'dashboard.html';
+// signed-in accounts without a school go to the setup page to create or join one
+function redirectFor(user) {
+  location.href = user && user.school_id ? 'dashboard.html' : 'setup.html';
 }
 
 // password reveal — the eye button on every auth page
@@ -93,7 +94,7 @@ if (registerForm) {
         });
         API.saveSession(data);
         API.toast(`Account created — welcome, ${data.user.name}!`, 'gold');
-        redirectFor(data.user);
+        redirectFor(data.user); // new accounts have no school yet → setup page
       } catch (err) {
         showError(err.message);
       }

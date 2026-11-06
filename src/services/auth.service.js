@@ -1,4 +1,6 @@
 // register, login, and current-user logic.
+// Accounts are born school-less: after registering, the user either creates a
+// school (becoming its admin) or joins one with its code — see schools.service.
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
@@ -6,10 +8,23 @@ const ApiError = require('../utils/ApiError');
 const { requireFields, requireEmail } = require('../utils/validators');
 const config = require('../config');
 
+const USER_FIELDS = `
+  u.id, u.name, u.email, u.role, u.member_no, u.school_id,
+  s.name AS school_name, s.code AS school_code
+`;
+
 function signToken(user) {
   return jwt.sign({ id: user.id, name: user.name, role: user.role }, config.jwtSecret, {
     expiresIn: '7d',
   });
+}
+
+function withSchool(user) {
+  return (
+    db
+      .prepare(`SELECT ${USER_FIELDS} FROM users u LEFT JOIN schools s ON s.id = u.school_id WHERE u.id = ?`)
+      .get(user.id ?? user)
+  );
 }
 
 function register({ name, email, password }) {
@@ -24,7 +39,7 @@ function register({ name, email, password }) {
     .prepare("INSERT INTO users (name, email, password_hash, role, member_no) VALUES (?, ?, ?, 'student', ?)")
     .run(name, email, bcrypt.hashSync(password, 10), db.nextMemberNo());
 
-  const created = db.prepare('SELECT id, name, email, role, member_no FROM users WHERE id = ?').get(info.lastInsertRowid);
+  const created = withSchool(info.lastInsertRowid);
   return { user: created, token: signToken(created) };
 }
 
@@ -35,17 +50,15 @@ function login({ email, password }) {
     throw new ApiError(401, 'Wrong email or password');
   }
   return {
-    user: { id: user.id, name: user.name, email: user.email, role: user.role, member_no: user.member_no },
+    user: withSchool(user),
     token: signToken(user),
   };
 }
 
 function me(userId) {
-  const user = db
-    .prepare('SELECT id, name, email, role, member_no, created_at FROM users WHERE id = ?')
-    .get(userId);
+  const user = withSchool(userId);
   if (!user) throw new ApiError(404, 'User not found');
   return user;
 }
 
-module.exports = { register, login, me };
+module.exports = { register, login, me, signToken };

@@ -9,8 +9,10 @@ function request(student, { to_id, amount, reason, proof }) {
   requireFields({ to_id, amount, reason, proof }, ['to_id', 'amount', 'reason', 'proof']);
   if (!Number.isInteger(amount) || amount <= 0) throw new ApiError(400, 'Gift amount must be a positive count of points');
 
-  const teacher = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'teacher'").get(to_id);
-  if (!teacher) throw new ApiError(404, 'Recipient must be a teacher');
+  const teacher = db
+    .prepare("SELECT id, name FROM users WHERE id = ? AND role = 'teacher' AND school_id = ?")
+    .get(to_id, student.school_id);
+  if (!teacher) throw new ApiError(404, 'Recipient must be a teacher of your school');
 
   if (points.balance(student.id) < amount) {
     throw new ApiError(402, `Not enough points — you have ${points.balance(student.id)}`);
@@ -35,6 +37,8 @@ function review(admin, giftId, decision) {
   const apply = db.transaction(() => {
     const gift = db.prepare("SELECT * FROM gifts WHERE id = ? AND status = 'pending'").get(giftId);
     if (!gift) throw new ApiError(404, 'Pending gift not found');
+    const senderSchool = db.prepare('SELECT school_id FROM users WHERE id = ?').get(gift.from_id)?.school_id;
+    if (senderSchool !== admin.school_id) throw new ApiError(403, 'That gift belongs to another school');
 
     if (decision === 'approved') {
       // Re-check balance at approval time; sender still owns the points
@@ -59,9 +63,9 @@ function pending(admin) {
     .prepare(
       `SELECT g.*, uf.name AS from_name, ut.name AS to_name FROM gifts g
          JOIN users uf ON uf.id = g.from_id JOIN users ut ON ut.id = g.to_id
-        WHERE g.status = 'pending' ORDER BY g.created_at`
+        WHERE g.status = 'pending' AND uf.school_id = ? ORDER BY g.created_at`
     )
-    .all();
+    .all(admin.school_id);
 }
 
 function mine(userId) {

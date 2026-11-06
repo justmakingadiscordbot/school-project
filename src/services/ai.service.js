@@ -205,8 +205,8 @@ async function publishCourse(user, materialId, {
     code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
   }
   const courseInfo = db
-    .prepare('INSERT INTO courses (code, title, teacher_id, group_id) VALUES (?, ?, ?, ?)')
-    .run(code, title, user.id, groupId);
+    .prepare('INSERT INTO courses (code, title, teacher_id, group_id, school_id) VALUES (?, ?, ?, ?, ?)')
+    .run(code, title, user.id, groupId, group.school_id);
   const courseId = courseInfo.lastInsertRowid;
 
   const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString();
@@ -412,14 +412,14 @@ function questionsWithKeysLike(quizId) {
   });
 }
 
-// which materials a user may open, by role
+// which materials a user may open, by role — always inside their own school
 function packScopeWhere(user) {
-  if (user.role === 'admin') return { where: '', params: [] };
+  if (user.role === 'admin') return { where: ' AND c.school_id = ?', params: [user.school_id] };
   if (user.role === 'teacher') {
     return {
       where:
-        ' AND (m.teacher_id = ? OR m.group_id IN (SELECT group_id FROM teacher_groups WHERE teacher_id = ?))',
-      params: [user.id, user.id],
+        ' AND c.school_id = ? AND (m.teacher_id = ? OR m.group_id IN (SELECT group_id FROM teacher_groups WHERE teacher_id = ?))',
+      params: [user.school_id, user.id, user.id],
     };
   }
   return {
