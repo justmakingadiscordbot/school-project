@@ -109,7 +109,7 @@
     syncPanel();
 
     document.getElementById('tz-docs').innerHTML = (m.docs || [])
-      .map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">Download PDF</a>`)
+      .map((d) => `<a class="btn btn-ghost btn-sm" href="${API.authedUrl(`/api/ai/docs/${d.id}/download`)}" target="_blank">Download PDF</a>`)
       .join('');
   }
 
@@ -168,7 +168,7 @@
       goBtn.after(link);
       if (r.pdf?.download) {
         const pdfLink = document.createElement('a');
-        pdfLink.href = r.pdf.download;
+        pdfLink.href = API.authedUrl(r.pdf.download);
         pdfLink.target = '_blank';
         pdfLink.rel = 'noopener';
         pdfLink.className = 'btn btn-ghost btn-sm';
@@ -195,7 +195,7 @@
     try {
       const r = await API.post(`/ai/materials/${material}/pdf`);
       API.toast('PDF ready!', 'gold');
-      window.open(r.download, '_blank');
+      window.open(API.authedUrl(r.download), '_blank');
       await loadWork();
     } catch (err) {
       API.toast(err.message, 'err');

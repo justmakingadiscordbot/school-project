@@ -50,7 +50,7 @@
       .map((t) => `<span class="tag blue">${t}</span>`)
       .join(' ');
     const docLinks = (docs || []).length
-      ? `<a class="btn btn-primary btn-sm" href="/api/ai/docs/${docs[docs.length - 1].id}/download" target="_blank" rel="noopener">Open the explainer PDF</a>`
+      ? `<a class="btn btn-primary btn-sm" href="${API.authedUrl(`/api/ai/docs/${docs[docs.length - 1].id}/download`)}" target="_blank" rel="noopener">Open the explainer PDF</a>`
       : '';
     return `
       <div class="panel-card">
@@ -87,7 +87,7 @@
   function aiTab() {
     if (!isStudent) {
       return `<div class="panel-card"><h2>AI assistant</h2>
-        <p class="muted">Enrolled students get a private study assistant grounded in this course's material and their learning notes. Their conversations stay in the portal.</p></div>`;
+        <p class="muted">The assistant is for students of this group: they open their own course pack and chat there. Staff see this panel instead — the student conversations and explanations are private. Test it by logging in with a student account.</p></div>`;
     }
     return `
       <div class="panel-card tutor-panel">
@@ -130,17 +130,29 @@
     API.get(`/ai/materials/${packId}/tutor`).then(render).catch(console.error);
     const send = async () => {
       const input = document.getElementById('tutor-q');
+      const button = document.getElementById('tutor-send');
       const question = input.value.trim();
       if (!question) return;
       input.value = '';
-      render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: question, created_at: '…pending' }]));
+      button.disabled = true;
+      render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: question, created_at: '…sent' }]));
+      // the answer can take well over ten seconds — make the wait visible
+      const pending = document.createElement('div');
+      pending.className = 'chat-row';
+      pending.innerHTML = `<span class="chat-avatar">TA</span><div class="chat-bubble"><span class="chat-who">Assistant</span><span class="muted"></span></div>`;
+      pending.querySelector('.muted').textContent = 'Writing the answer… this can take a short while.';
+      document.getElementById('tutor-list').appendChild(pending);
+      document.getElementById('tutor-list').scrollTop = document.getElementById('tutor-list').scrollHeight;
       try {
         await API.post(`/ai/materials/${packId}/tutor`, { question });
         render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');
-        render(await API.get(`/ai/materials/${packId}/tutor`));
+        // show the failure in the thread itself so it cannot be missed
+        pending.innerHTML = `<span class="chat-avatar">TA</span><div class="chat-bubble"><span class="chat-who">Assistant</span><span class="muted"></span></div>`;
+        pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry your question.`;
       }
+      button.disabled = false;
     };
     document.getElementById('tutor-send').addEventListener('click', send);
     document.getElementById('tutor-q').addEventListener('keydown', (e) => {

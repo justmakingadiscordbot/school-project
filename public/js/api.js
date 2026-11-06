@@ -55,7 +55,15 @@ const API = (() => {
   const patch = (p, body) => request(p, { method: 'PATCH', body });
   const del = (p) => request(p, { method: 'DELETE' });
 
-  return { get, post, patch, del, user, token, saveSession, clearSession, requireLogin, ...UI() };
+  // browser-direct links (downloads opened in a new tab) can't send headers —
+  // append the session token as a query parameter instead.
+  function authedUrl(path) {
+    const t = token();
+    if (!t) return path;
+    return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(t)}`;
+  }
+
+  return { get, post, patch, del, authedUrl, user, token, saveSession, clearSession, requireLogin, ...UI() };
 })();
 
 
