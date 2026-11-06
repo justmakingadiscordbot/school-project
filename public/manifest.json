@@ -5,6 +5,6 @@
   "start_url": "index.html",
   "display": "standalone",
   "background_color": "#f5f6f9",
-  "theme_color": "#1d50a2",
+  "theme_color": "#0a7feb",
   "icons": [{ "src": "assets/logo.svg", "sizes": "any", "type": "image/svg+xml" }]
 }

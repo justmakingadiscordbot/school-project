@@ -27,7 +27,7 @@
 .auth-head .stamp { background: var(--bg); color: var(--heading); }
 .auth-mark {
   font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
-  color: #ece7d8;
+  color: #e4e8ef;
 }
 
 .auth-card h1 {

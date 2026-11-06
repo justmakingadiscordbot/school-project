@@ -76,7 +76,7 @@ details > summary { cursor: pointer; }
   .rail.open { transform: translateX(0); }
   .rail-scrim {
     display: block; position: fixed; inset: 0; z-index: 60;
-    background: rgba(25, 21, 16, 0.45); opacity: 0; pointer-events: none;
+    background: rgba(12, 14, 17, 0.45); opacity: 0; pointer-events: none;
     transition: opacity 0.25s ease;
   }
   .rail-scrim.show { opacity: 1; pointer-events: auto; }
@@ -90,7 +90,7 @@ details > summary { cursor: pointer; }
   .nav .btn { display: none; }
 
   .hero { padding: 2.4rem 0 1.6rem; }
-  .hero-badge { box-shadow: 2px 2px 0 rgba(25, 21, 16, 0.25); }
+  .hero-badge { box-shadow: 2px 2px 0 rgba(12, 14, 17, 0.25); }
   .spec-band { grid-template-columns: 1fr; }
   .spec-band > div { border-right: 0; border-bottom: 1px solid var(--border-strong); padding: 0.85rem 0.2rem; }
   .spec-band > div:last-child { border-bottom: 0; }
