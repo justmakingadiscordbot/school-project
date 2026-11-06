@@ -1,4 +1,4 @@
-﻿// auth.js — handles the login & register forms with inline error feedback.
+// auth.js — login & register forms: inline error shake, password reveal, strength meter.
 const showError = (msg) => {
   const el = document.getElementById('error');
   el.textContent = msg;
@@ -13,39 +13,90 @@ function redirectFor() {
   location.href = 'dashboard.html';
 }
 
+// password reveal — the eye button on every auth page
+document.querySelectorAll('.pw-eye').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const input = document.getElementById(btn.dataset.pw);
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.classList.toggle('open', show);
+    btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  });
+});
+
+// password strength meter (register page)
+const meter = document.getElementById('meter');
+if (meter) {
+  const note = document.getElementById('meter-note');
+  const pwInput = document.getElementById('password');
+  const labelFor = (score, hasValue) =>
+    !hasValue ? '' :
+    score === 0 ? 'Too short — use at least 6 characters' :
+    score === 1 ? 'Weak — add numbers or a longer phrase' :
+    score === 2 ? 'Good — decent protection' :
+    'Strong — nice one';
+
+  pwInput.addEventListener('input', () => {
+    const v = pwInput.value;
+    let score = 0;
+    if (v.length >= 6) score += 1;
+    if (v.length >= 9 && /\d/.test(v) && /[a-zA-Z]/.test(v)) score += 1;
+    if (v.length >= 12 && /[^A-Za-z0-9]/.test(v)) score += 1;
+    meter.dataset.score = v ? String(score) : '0';
+    note.textContent = labelFor(score, v);
+  });
+}
+
+// run a submit handler with the button showing its spinner
+async function submitWithLoading(button, action) {
+  button.classList.add('loading');
+  button.disabled = true;
+  try {
+    await action();
+  } finally {
+    button.classList.remove('loading');
+    button.disabled = false;
+  }
+}
+
 const loginForm = document.getElementById('login-form');
 if (loginForm) {
-  loginForm.addEventListener('submit', async (e) => {
+  loginForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    try {
-      const data = await API.post('/auth/login', {
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value,
-      });
-      API.saveSession(data);
-      API.toast(`Welcome back, ${data.user.name}!`, 'gold');
-      redirectFor(data.user);
-    } catch (err) {
-      showError(err.message);
-    }
+    submitWithLoading(document.getElementById('login-go'), async () => {
+      try {
+        const data = await API.post('/auth/login', {
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+        });
+        API.saveSession(data);
+        API.toast(`Welcome back, ${data.user.name}!`, 'gold');
+        redirectFor(data.user);
+      } catch (err) {
+        showError(err.message);
+      }
+    });
   });
 }
 
 const registerForm = document.getElementById('register-form');
 if (registerForm) {
-  registerForm.addEventListener('submit', async (e) => {
+  registerForm.addEventListener('submit', (e) => {
     e.preventDefault();
-    try {
-      const data = await API.post('/auth/register', {
-        name: document.getElementById('name').value,
-        email: document.getElementById('email').value,
-        password: document.getElementById('password').value,
-      });
-      API.saveSession(data);
-      API.toast(`Account created — welcome, ${data.user.name}!`, 'gold');
-      redirectFor(data.user);
-    } catch (err) {
-      showError(err.message);
-    }
+    submitWithLoading(document.getElementById('reg-go'), async () => {
+      try {
+        const data = await API.post('/auth/register', {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          password: document.getElementById('password').value,
+        });
+        API.saveSession(data);
+        API.toast(`Account created — welcome, ${data.user.name}!`, 'gold');
+        redirectFor(data.user);
+      } catch (err) {
+        showError(err.message);
+      }
+    });
   });
 }
