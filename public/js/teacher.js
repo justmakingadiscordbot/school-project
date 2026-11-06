@@ -1,4 +1,4 @@
-// teacher zone page script: photos in, drafts out.
+// teacher zone page script: photos in, a course out.
 (async () => {
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
@@ -9,6 +9,7 @@
   const analyzeBtn = document.getElementById('tz-analyze');
   const previews = document.getElementById('tz-previews');
   const work = document.getElementById('tz-work');
+  const goBtn = document.getElementById('tz-go');
 
   const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -93,7 +94,7 @@
             ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
         </div>
         ${q.status === 'published'
-          ? '<a class="btn btn-ghost btn-sm" href="/quizzes.html">view</a>'
+          ? `<a class="btn btn-ghost btn-sm" href="/course.html#m=${m.id}">open course</a>`
           : `<select data-qid="${q.id}" data-qkey="${q.answer}">
               <option value="homework">homework</option>
               <option value="test">test</option>
@@ -103,17 +104,17 @@
       )
       .join('');
 
-    // restore / default slots
-    document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel) => {
+    // defaults: first unanswered question drives the exam, the rest homework
+    document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel, i) => {
       const key = Number(sel.dataset.qid);
-      if (!slots.has(key)) slots.set(key, 'homework');
+      if (!slots.has(key)) slots.set(key, i === 0 ? 'test' : 'homework');
       sel.value = slots.get(key);
       sel.addEventListener('change', () => {
         slots.set(key, sel.value);
-        syncPanels(m.questions);
+        syncPanel(m.questions);
       });
     });
-    syncPanels(m.questions);
+    syncPanel(m.questions);
 
     document.getElementById('tz-docs').innerHTML = (m.docs || [])
       .map((d) => `<a class="btn btn-ghost btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank">Download PDF</a>`)
@@ -135,50 +136,56 @@
     return chosen;
   }
 
-  function syncPanels(questions) {
-    const hw = pick('homework'), test = pick('test');
+  function syncPanel(questions) {
+    const hw = pick('homework');
+    const test = pick('test');
     const lessonTitle = lessonSel.selectedOptions[0]?.textContent || 'this lesson';
-    const hwT = document.getElementById('tz-hw-title');
-    const teT = document.getElementById('tz-test-title');
-    if (!hwT.value) hwT.value = `${lessonTitle} — Homework`;
-    if (!teT.value) teT.value = `${lessonTitle} — Test`;
-    document.getElementById('tz-hw-go').disabled = hw.length === 0;
-    document.getElementById('tz-test-go').disabled = test.length === 0;
-    document.getElementById('tz-hw-go').textContent = `Publish homework (${hw.length} questions)`;
-    document.getElementById('tz-test-go').textContent = `Publish test (${test.length} questions)`;
+    const title = document.getElementById('tz-title');
+    if (!title.value) title.value = `${lessonTitle} — course`;
+    goBtn.disabled = hw.length === 0 || test.length === 0;
+    goBtn.textContent =
+      hw.length === 0 || test.length === 0
+        ? `Publish course (need homework + test)`
+        : `Publish course — ${hw.length} homework · ${test.length} exam questions`;
     void questions;
   }
 
-  // 4. publish panels
-  document.getElementById('tz-hw-go').addEventListener('click', async () => {
-    await publishNow('homework', document.getElementById('tz-hw-title').value, document.getElementById('tz-hw-due').value, document.getElementById('tz-hw-reward').value);
-  });
-  document.getElementById('tz-test-go').addEventListener('click', async () => {
-    await publishNow('exam', document.getElementById('tz-test-title').value, null, document.getElementById('tz-test-reward').value);
-  });
-
-  async function publishNow(kind, title, due, reward) {
-    const chosen = pick(kind).map((q) => q.id);
-    if (!chosen.length) return;
+  // 4. publish the whole course in one shot
+  goBtn.addEventListener('click', async () => {
+    if (!material) return;
+    const hwIds = pick('homework').map((q) => q.id);
+    const examIds = pick('test').map((q) => q.id);
+    goBtn.disabled = true;
+    API.toast('Publishing the course…', 'info');
     try {
-      const r = await API.post(`/ai/materials/${material}/publish`, {
-        title,
-        kind,
-        due_at: kind === 'homework' && due ? new Date(due).toISOString() : null,
-        reward_points: Number(reward) || 2,
-        question_ids: chosen,
+      const r = await API.post(`/ai/materials/${material}/publish-course`, {
+        title: document.getElementById('tz-title').value.trim(),
+        reward_points: Number(document.getElementById('tz-reward').value) || 2,
+        homework_due_at: document.getElementById('tz-due').value ? new Date(document.getElementById('tz-due').value).toISOString() : null,
+        homework_question_ids: hwIds,
+        exam_question_ids: examIds,
       });
-      API.toast(`${kind === 'exam' ? 'Test' : 'Homework'} published — ${r.published} questions, students see it now`, 'gold');
+      API.toast('Course published — homework, exam and PDF are live', 'gold');
+      goBtn.textContent = 'Published — open the course';
+      const link = document.createElement('a');
+      link.href = r.pdf?.download ? r.pdf.download : '/courses.html';
+      link.className = 'btn btn-ghost btn-sm';
+      link.style.marginLeft = '.6rem';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = 'Open the new PDF';
+      goBtn.after(link);
       await loadWork();
     } catch (err) {
       API.toast(err.message, 'err');
+      goBtn.disabled = false;
     }
-  }
+  });
 
   // default due date when the panel shows
-  document.getElementById('tz-hw-due').value = plusWeek();
+  document.getElementById('tz-due').value = plusWeek();
 
-  // 5. PDF explainer
+  // 5. PDF explainer (manual regen)
   document.getElementById('tz-pdf').addEventListener('click', async () => {
     const btn = document.getElementById('tz-pdf');
     if (!material) return API.toast('Run a photo analysis first', 'err');

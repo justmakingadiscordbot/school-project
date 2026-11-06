@@ -17,7 +17,7 @@
   <main class="container page">
     <header class="page-head reveal">
       <h1>Teacher Zone</h1>
-      <p>Snap your teaching material — get a ready homework, a ready test and a PDF explainer. No typing questions by hand.</p>
+      <p>Snap your teaching material — it becomes a course with a PDF explainer, an AI assistant, an exam and homework. No typing questions by hand.</p>
     </header>
 
     <section class="card reveal">
@@ -42,27 +42,26 @@
       <div id="tz-summary"></div>
 
       <h3 style="margin:.6rem 0 .5rem">Decide each question</h3>
-      <p class="muted" style="font-size:.86rem;margin-bottom:.6rem">Pick per question: <span class="tag">homework</span> practice at home, <span class="tag">test</span> graded test, or leave it out.</p>
+      <p class="muted" style="font-size:.86rem;margin-bottom:.6rem">Pick per question: <span class="tag">homework</span> practice, <span class="tag">test</span> graded exam, or leave it out.</p>
       <div id="tz-questions"></div>
 
-      <div class="tz-publish-grid">
-        <div class="review-card">
-          <h3 style="margin-bottom:.4rem">Homework</h3>
-          <input type="text" id="tz-hw-title" />
-          <label>Due date <input type="datetime-local" id="tz-hw-due" /></label>
-          <input type="number" id="tz-hw-reward" value="2" min="1" title="Reward points" />
-          <button class="btn btn-primary btn-block" id="tz-hw-go" style="margin-top:.6rem">Publish homework</button>
+      <div class="review-card" style="margin-top:1rem">
+        <h3 style="margin-bottom:.5rem">Publish the course</h3>
+        <input type="text" id="tz-title" placeholder="Course title" />
+        <div class="review-actions" style="margin-top:.5rem;align-items:center">
+          <label style="flex:1">Homework due
+            <input type="datetime-local" id="tz-due" />
+          </label>
+          <label style="flex:0 0 8rem">Reward points
+            <input type="number" id="tz-reward" value="2" min="1" />
+          </label>
         </div>
-        <div class="review-card">
-          <h3 style="margin-bottom:.4rem">Test</h3>
-          <input type="text" id="tz-test-title" />
-          <p class="muted" style="font-size:.85rem">Graded · pass at 80% · goes to the gradebook automatically.</p>
-          <input type="number" id="tz-test-reward" value="3" min="1" title="Reward points" />
-          <button class="btn btn-primary btn-block" id="tz-test-go" style="margin-top:.6rem">Publish test</button>
-        </div>
+        <button class="btn btn-primary btn-block" id="tz-go" style="margin-top:.7rem">Publish course</button>
+        <p class="muted" style="margin-top:.5rem;font-size:.82rem">One button does everything: homework, exam (pass at 80%, auto-graded into the gradebook), the PDF explainer — students find it under Courses.</p>
       </div>
+
       <div class="review-actions" style="margin-top:.7rem">
-        <button class="btn btn-ghost" id="tz-pdf">Make PDF explainer</button>
+        <button class="btn btn-ghost" id="tz-pdf">Regenerate PDF explainer</button>
         <div id="tz-docs" class="review-actions"></div>
       </div>
     </section>

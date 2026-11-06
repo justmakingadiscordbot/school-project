@@ -1,0 +1,231 @@
+// course.js — one course pack, four panels: explanation, AI assistant, exam, homework.
+(async () => {
+  const me = API.requireLogin();
+  const isStudent = me.role === 'student';
+
+  const params = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const packId = Number(params.get('m'));
+  const panel = document.getElementById('cpanel');
+  const tabsNav = document.getElementById('ctabs');
+
+  if (!packId) {
+    tabsNav.hidden = true;
+    panel.innerHTML = '<div class="panel-card"><p class="muted">Open a course from the Courses page.</p></div>';
+    return;
+  }
+
+  const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const isOverdue = (d) => d && new Date(d).getTime() < Date.now();
+
+  let data;
+  try {
+    data = await API.get(`/ai/course-packs/${packId}`);
+  } catch (err) {
+    tabsNav.hidden = true;
+    panel.innerHTML = `<div class="panel-card"><p>${err.message}</p></div>`;
+    return;
+  }
+
+  const { pack, homework, exam, docs } = data;
+  const isOwner = data.isOwner;
+
+  document.getElementById('c-title').textContent = pack.title || pack.lesson_title;
+  document.getElementById('c-meta').textContent =
+    `${pack.course_code} · ${pack.course_title} · lesson: ${pack.lesson_title}`;
+
+  tabsNav.hidden = false;
+  let active = params.get('t') || 'pdf';
+
+  function activate(tab) {
+    active = tab;
+    document.querySelectorAll('#ctabs .ctab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    history.replaceState(null, '', `#m=${packId}&t=${tab}`);
+    render();
+  }
+  document.querySelectorAll('#ctabs .ctab').forEach((b) => b.addEventListener('click', () => activate(b.dataset.tab)));
+
+  // ---- explanation panel ----
+  function pdfTab() {
+    const topics = (pack.keyTopics || [])
+      .map((t) => `<span class="tag blue">${t}</span>`)
+      .join(' ');
+    const docLinks = (docs || [])
+      .map((d) => `<a class="btn btn-primary btn-sm" href="/api/ai/docs/${d.id}/download" target="_blank" rel="noopener">Open the explainer PDF</a>`)
+      .join(' ');
+    return `
+      <div class="panel-card">
+        <h2>Explained</h2>
+        <p class="muted" style="margin:.35rem 0 .8rem">Read the summary first, then open the PDF for the full lesson.</p>
+        <div style="white-space:pre-wrap">${pack.summary || 'The explainer text comes with the next publish.'}</div>
+        ${topics ? `<div style="margin-top:.7rem">${topics}</div>` : ''}
+        ${docLinks ? `<div style="margin-top:.9rem">${docLinks}</div>` : ''}
+        ${isOwner && !(docs || []).length
+          ? `<button class="btn btn-ghost" id="gen-pdf" style="margin-top:.9rem">Generate the explainer PDF</button>`
+          : ''}
+      </div>`;
+  }
+
+  function wirePdfTab() {
+    const gen = document.getElementById('gen-pdf');
+    if (!gen) return;
+    gen.addEventListener('click', async () => {
+      gen.disabled = true;
+      API.toast('Writing the explainer PDF…', 'info');
+      try {
+        await API.post(`/ai/materials/${packId}/pdf`);
+        data = await API.get(`/ai/course-packs/${packId}`);
+        API.toast('PDF ready — it now lives in the Explanation tab', 'gold');
+        render();
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
+      gen.disabled = false;
+    });
+  }
+
+  // ---- AI assistant panel ----
+  function aiTab() {
+    if (!isStudent) {
+      return `<div class="panel-card"><h2>AI assistant</h2>
+        <p class="muted">Enrolled students get a private study assistant grounded in this course's material and their learning notes. Their conversations stay in the portal.</p></div>`;
+    }
+    return `
+      <div class="panel-card">
+        <h2>AI assistant</h2>
+        <p class="muted" style="margin-bottom:.7rem">Ask anything about this course — it only answers from the course material and your teacher's notes.</p>
+        <div class="msg-list" id="tutor-list" style="max-height:44vh"></div>
+        <div class="chat-input">
+          <input type="text" id="tutor-q" placeholder="e.g. Explain the hard part again, slowly…" autocomplete="off" />
+          <button class="btn btn-primary" id="tutor-send">Ask</button>
+        </div>
+      </div>`;
+  }
+
+  function wireAiTab() {
+    if (!isStudent) return;
+    const listBox = document.getElementById('tutor-list');
+    if (!listBox) return;
+    const render = (msgs) => {
+      listBox.innerHTML =
+        msgs
+          .map(
+            (m) => `<div class="msg ${m.role === 'student' ? 'me' : ''}">
+          ${m.role === 'ai' ? '<span class="sender">Assistant</span>' : ''}
+          ${m.text}
+          <span class="time">${(m.created_at || '').slice(11, 16)}</span></div>`
+          )
+          .join('') || '<p class="muted">Ask your first question below!</p>';
+      listBox.scrollTop = listBox.scrollHeight;
+    };
+    API.get(`/ai/lessons/${pack.lesson_id}/tutor`).then(render).catch(console.error);
+    const send = async () => {
+      const input = document.getElementById('tutor-q');
+      const question = input.value.trim();
+      if (!question) return;
+      input.value = '';
+      try {
+        await API.post(`/ai/lessons/${pack.lesson_id}/tutor?material=${packId}`, { question });
+        render(await API.get(`/ai/lessons/${pack.lesson_id}/tutor`));
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
+    };
+    document.getElementById('tutor-send').addEventListener('click', send);
+    document.getElementById('tutor-q').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); send(); }
+    });
+  }
+
+  // ---- quiz panel (shared by exam + homework) ----
+  function quizTab(kindQuiz, label, blurb) {
+    if (!kindQuiz) {
+      return `<div class="panel-card"><h2>${label}</h2><p class="muted">Nothing published in this panel yet.</p></div>`;
+    }
+    if (kindQuiz.attempted && isStudent) {
+      return `<div class="panel-card"><h2>${label}</h2>
+        <p><span class="badge-pass">Completed</span> <span class="muted">— one attempt only, results stay graded.</span></p></div>`;
+    }
+    const qInputs = kindQuiz.questions
+      .map(
+        (q, i) => `<div class="card q-card" style="--d:${(i * 0.06).toFixed(2)}s">
+          <div style="display:flex;gap:.6rem;align-items:baseline">
+            <span style="font-family:var(--serif);font-weight:700">${i + 1}.</span>
+            <div>
+              <div class="q-prompt">${q.prompt}</div>
+              <input name="a${i + 1}" placeholder="Your answer…" autocomplete="off" />
+              ${isOwner && q.answer != null ? `<div class="q-key" style="margin-top:.3rem">answer key: <code>${q.answer}</code></div>` : ''}
+            </div>
+          </div>
+        </div>`
+      )
+      .join('');
+    const dueLine = kindQuiz.due_at
+      ? isOverdue(kindQuiz.due_at)
+        ? `<p class="state-due">Closed ${fmtDue(kindQuiz.due_at)}</p>`
+        : `<p class="muted">Open until <strong>${fmtDue(kindQuiz.due_at)}</strong></p>`
+      : '';
+    return `
+      <div class="panel-card">
+        <h2>${label}</h2>
+        <p class="muted" style="margin:.3rem 0 .6rem">${blurb}</p>
+        ${dueLine}
+        <p class="muted">Reward: <strong style="color:var(--amber)">${kindQuiz.reward_points}</strong> points</p>
+        <form id="attempt-form" style="margin-top:.8rem">
+          ${qInputs}
+          <div class="review-actions" style="margin-top:.9rem">
+            <button class="btn btn-primary" type="submit">Hand in my answers</button>
+            ${isOwner ? '<span class="muted" style="align-self:center">Keys are visible to the author only.</span>' : ''}
+          </div>
+        </form>
+        <div id="attempt-result"></div>
+      </div>`;
+  }
+
+  function wireQuizTab(kindQuiz) {
+    const form = document.getElementById('attempt-form');
+    if (!form || !kindQuiz || !isStudent) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const answers = {};
+      form.querySelectorAll('input[name^=a]').forEach((inp, idx) => {
+        answers[idx + 1] = inp.value.trim();
+      });
+      try {
+        const r = await API.post(`/quizzes/${kindQuiz.id}/attempts`, { answers });
+        form.hidden = true;
+        const box = document.getElementById('attempt-result');
+        box.innerHTML = `
+          <div class="card review-card ${r.passed ? 'result-ok' : 'result-bad'}">
+            <h3 style="margin-bottom:.4rem">${r.passed ? 'Passed the check' : 'Not yet — see the marks'}</h3>
+            <p><strong>${r.score}/${r.maxScore}</strong> (${r.percent}%) · earned <strong style="color:var(--amber)">${r.earnedPoints}</strong> pts · wallet ${r.balance} pts</p>
+            ${kindQuiz.kind === 'exam' ? '<p class="muted">Exam marked — the grade is recorded in your record.</p>' : ''}
+            ${r.learningTip ? `<p class="muted">Teacher tip: ${r.learningTip}</p>` : ''}
+          </div>`;
+        box.scrollIntoView({ behavior: 'smooth' });
+        API.toast(r.passed ? `Passed — +${r.earnedPoints} points` : `Marked: ${r.score}/${r.maxScore}`, r.passed ? 'gold' : 'info');
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
+    });
+  }
+
+  // ---- render switch ----
+  function render() {
+    if (active === 'pdf') {
+      panel.innerHTML = pdfTab();
+      wirePdfTab();
+    } else if (active === 'ai') {
+      panel.innerHTML = aiTab();
+      wireAiTab();
+    } else if (active === 'exam') {
+      panel.innerHTML = quizTab(exam, 'Exam', 'Graded at 80% to pass — a pass goes straight into your grades.');
+      wireQuizTab(exam);
+    } else {
+      panel.innerHTML = quizTab(homework, 'Homework', 'Full marks to earn the points — attempt once, hand in before the deadline.');
+      wireQuizTab(homework);
+    }
+    window.scrollTo({ top: tabsNav.offsetTop - 80, behavior: 'smooth' });
+  }
+
+  render();
+})();

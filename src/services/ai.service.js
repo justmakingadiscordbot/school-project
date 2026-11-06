@@ -169,6 +169,92 @@ function publish(user, materialId, { title, reward_points = 2, kind = 'quiz', du
   return { quizId: quiz.id, kind: quiz.kind, published: chosen.length, quiz };
 }
 
+// One-button course publish: chosen questions split into homework + exam,
+// an explainer PDF is written, and the material becomes a course pack.
+async function publishCourse(user, materialId, {
+  title,
+  reward_points = 2,
+  homework_due_at = null,
+  exam_due_at = null,
+  homework_question_ids = null,
+  exam_question_ids = null,
+}) {
+  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
+  if (!material) throw new ApiError(404, 'Material not found');
+  assertOwn(user, material);
+  if (material.is_course) throw new ApiError(409, 'This material is already a published course');
+  if (!title || !String(title).trim()) throw new ApiError(400, 'Give the course a title');
+  title = String(title).trim();
+
+  const chosenFor = (ids, label) => {
+    let list;
+    if (Array.isArray(ids) && ids.length) {
+      const uniq = [...new Set(ids.map(Number).filter(Number.isInteger))];
+      list = uniq
+        .map((qe) => db.prepare('SELECT id, status, prompt, answer, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
+        .filter(Boolean);
+    } else {
+      list = db
+        .prepare("SELECT id, status, prompt, answer, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
+        .all(materialId);
+    }
+    if (!list.length) throw new ApiError(400, `Assign at least one question to the ${label}`);
+    if (list.some((qe) => qe.status !== 'pending')) {
+      throw new ApiError(409, `Some ${label} questions are already published`);
+    }
+    return list;
+  };
+
+  const homework = chosenFor(homework_question_ids, 'homework');
+  const exam = chosenFor(exam_question_ids, 'exam');
+  const dup = homework.filter((h) => exam.some((e) => e.id === h.id));
+  if (dup.length) throw new ApiError(409, 'A question cannot be in both the homework and the exam');
+
+  getLessonWithCourse(material.lesson_id);
+  const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString();
+  const hwDue = homework_due_at && !Number.isNaN(Date.parse(homework_due_at)) ? new Date(homework_due_at).toISOString() : day(7);
+  const exDue = exam_due_at && !Number.isNaN(Date.parse(exam_due_at)) ? new Date(exam_due_at).toISOString() : day(14);
+
+  const hwQuiz = quizzes.create(user, {
+    course_id: material.course_id,
+    title: `${title} — Homework`,
+    reward_points,
+    questions: homework,
+    kind: 'homework',
+    due_at: hwDue,
+  });
+  const exQuiz = quizzes.create(user, {
+    course_id: material.course_id,
+    title: `${title} — Exam`,
+    reward_points,
+    questions: exam,
+    kind: 'exam',
+    due_at: exDue,
+  });
+  const all = [...homework, ...exam];
+  const marks = all.map(() => '?').join(',');
+  db.prepare(`UPDATE ai_questions SET status = 'published' WHERE id IN (${marks})`).run(...all.map((q) => q.id));
+  db.prepare('UPDATE ai_questions SET quiz_id = ? WHERE id IN (' + homework.map(() => '?').join(',') + ')').run(hwQuiz.id, ...homework.map((q) => q.id));
+  db.prepare('UPDATE ai_questions SET quiz_id = ? WHERE id IN (' + exam.map(() => '?').join(',') + ')').run(exQuiz.id, ...exam.map((q) => q.id));
+  db.prepare('UPDATE ai_materials SET is_course = 1, title = ? WHERE id = ?').run(title, materialId);
+
+  // Explainer PDF fits the course panel; a failed call does not undo the publish.
+  let pdf = null;
+  try {
+    pdf = await generateExplainerPdf(user, materialId);
+  } catch {
+    pdf = null;
+  }
+
+  return {
+    courseId: materialId,
+    title,
+    homework: { quizId: hwQuiz.id, questions: homework.length, due_at: hwDue },
+    exam: { quizId: exQuiz.id, questions: exam.length, due_at: exDue },
+    pdf,
+  };
+}
+
 // 3. PDF explainer
 async function generateExplainerPdf(user, materialId) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
@@ -226,14 +312,16 @@ const TUTOR_SYSTEM =
   'and general study help for the given lesson. Explain at a student level with short paragraphs, ' +
   'concrete examples, and when helpful, numbered steps. Keep answers under ~180 words unless asked for more.';
 
-async function tutorAsk(student, lessonId, question) {
+async function tutorAsk(student, lessonId, question, materialId = null) {
   const lesson = getLessonWithCourse(lessonId);
   const enrolled = db.prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?')
     .get(student.id, lesson.course_id);
   if (!enrolled) throw new ApiError(403, 'Enroll in the course before chatting with its tutor');
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
-  const material = db.prepare('SELECT extracted FROM ai_materials WHERE lesson_id = ? ORDER BY id DESC').get(lessonId);
+  const material = materialId
+    ? db.prepare('SELECT extracted, summary FROM ai_materials WHERE id = ? AND lesson_id = ?').get(materialId, lessonId)
+    : db.prepare('SELECT extracted, summary FROM ai_materials WHERE lesson_id = ? ORDER BY id DESC').get(lessonId);
   const note = db.prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1').get(student.id);
   const history = db
     .prepare("SELECT role, text FROM ai_tutor WHERE lesson_id = ? AND student_id = ? ORDER BY id")
@@ -268,15 +356,121 @@ function tutorHistory(studentId, lessonId) {
     .all(lessonId, studentId);
 }
 
+// Course packs: a published material with its homework + exam + PDF panels.
+
+function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
+  const rows = db
+    .prepare(
+      `SELECT q.id, q.title, q.kind, q.due_at, q.reward_points
+         FROM ai_questions aq JOIN quizzes q ON q.id = aq.quiz_id
+        WHERE aq.material_id = ? AND aq.status = 'published'
+        ORDER BY q.id`
+    )
+    .all(materialId);
+  const seen = new Set();
+  const out = { homework: null, exam: null };
+  for (const q of rows) {
+    if (seen.has(q.id)) continue;
+    seen.add(q.id);
+    const questions = keys
+      ? questionsWithKeysLike(q.id)
+      : db.prepare('SELECT id, prompt, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
+    const entry = {
+      ...q,
+      questions,
+      attempted: studentId
+        ? !!db.prepare('SELECT 1 FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(q.id, studentId)
+        : false,
+    };
+    if (q.kind === 'homework' && !out.homework) out.homework = entry;
+    if (q.kind === 'exam' && !out.exam) out.exam = entry;
+  }
+  return out;
+}
+
+function questionsWithKeysLike(quizId) {
+  return db.prepare('SELECT id, prompt, answer, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+}
+
+function listPacks(user) {
+  const staff = user.role !== 'student';
+  const where = staff
+    ? (user.role === 'admin' ? 'WHERE m.is_course = 1' : 'WHERE m.is_course = 1 AND m.teacher_id = ?')
+    : `WHERE m.is_course = 1 AND EXISTS (
+         SELECT 1 FROM enrollments e WHERE e.course_id = m.course_id AND e.student_id = ?
+       )`;
+  const rows = db
+    .prepare(
+      `SELECT m.id, m.title, m.summary, m.created_at, m.course_id,
+              c.code AS course_code, c.title AS course_title, l.title AS lesson_title
+         FROM ai_materials m
+         JOIN lessons l ON l.id = m.lesson_id
+         JOIN courses c ON c.id = m.course_id
+         ${where}
+        ORDER BY m.id DESC`
+    )
+    .all(...(staff ? (user.role === 'admin' ? [] : [user.id]) : [user.id]));
+  return rows.map((p) => {
+    const t = packQuizzes(p.id, { studentId: staff ? null : user.id });
+    p.homework = t.homework;
+    p.exam = t.exam;
+    p.docs = listDocs(p.id);
+    p.summary = (p.summary || '').slice(0, 180);
+    return p;
+  });
+}
+
+function packDetail(user, packId) {
+  const pack = db
+    .prepare(
+      `SELECT m.*, c.code AS course_code, c.title AS course_title, l.title AS lesson_title
+         FROM ai_materials m
+         JOIN lessons l ON l.id = m.lesson_id
+         JOIN courses c ON c.id = m.course_id
+        WHERE m.id = ? AND m.is_course = 1`
+    )
+    .get(packId);
+  if (!pack) throw new ApiError(404, 'Course not found');
+
+  const staff = user.role !== 'student';
+  const isOwner = staff && (user.role === 'admin' || pack.teacher_id === user.id);
+  if (!staff) {
+    const enrolled = db.prepare('SELECT 1 FROM enrollments WHERE student_id = ? AND course_id = ?').get(user.id, pack.course_id);
+    if (!enrolled) throw new ApiError(403, 'Enroll in this course before opening it');
+  }
+
+  const panels = packQuizzes(packId, { keys: isOwner, studentId: staff ? null : user.id });
+  let doc;
+  try {
+    doc = JSON.parse(pack.extracted || '{}');
+  } catch {
+    doc = {};
+  }
+  pack.keyTopics = Array.isArray(doc.keyTopics) ? doc.keyTopics : [];
+  delete pack.extracted;
+  delete pack.images;
+
+  return {
+    pack,
+    homework: panels.homework,
+    exam: panels.exam,
+    docs: listDocs(packId),
+    isOwner,
+  };
+}
+
 module.exports = {
   analyzeCurriculum,
   materialForTeacher,
   approveQuestion,
   editQuestion,
   publish,
+  publishCourse,
   generateExplainerPdf,
   listDocs,
   docStream,
   tutorAsk,
   tutorHistory,
+  listPacks,
+  packDetail,
 };

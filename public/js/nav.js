@@ -10,8 +10,6 @@
     ['dashboard.html', 'Dashboard'],
     ['courses.html', 'Courses'],
     ['lessons.html', 'Lessons'],
-    ['quizzes.html', 'Quizzes'],
-    ['homework.html', 'Homework'],
     ['wallet.html', 'Wallet'],
     ['market.html', 'Market'],
     ['chats.html', 'Chats'],

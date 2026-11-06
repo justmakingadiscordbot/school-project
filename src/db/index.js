@@ -26,5 +26,7 @@ ensureColumn(
   "kind TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'homework', 'exam'))"
 );
 ensureColumn('quizzes', 'due_at', 'due_at TEXT');
+ensureColumn('ai_materials', 'is_course', 'is_course INTEGER NOT NULL DEFAULT 0');
+ensureColumn('ai_materials', 'title', 'title TEXT');
 
 module.exports = db;

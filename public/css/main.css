@@ -278,6 +278,45 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 }
 .tag.blue { color: var(--accent); border-color: var(--accent); }
 
+/* ---------- course packs + panels ---------- */
+.section-label {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--muted); border-bottom: 2px solid var(--border); padding-bottom: 0.4rem; display: block;
+}
+.pack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); gap: 0.9rem; margin-top: 0.9rem; }
+.pack-card {
+  background: var(--surface); border: 1.5px solid var(--ink); border-radius: var(--radius);
+  padding: 0.95rem 1rem 0.85rem; cursor: pointer; position: relative;
+  transition: transform var(--speed), box-shadow var(--speed);
+}
+.pack-card:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-md); }
+.pack-card .num { position: absolute; top: 0.5rem; right: 0.8rem; font-family: var(--serif); font-size: 1rem; font-weight: 700; color: var(--border-strong); }
+.pack-card h3 { font-family: var(--serif); font-size: 1.05rem; color: var(--heading); padding-right: 2rem; }
+.pack-card .meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
+.pack-card .snippet { font-size: 0.86rem; margin-top: 0.45rem; }
+.pack-card .state { margin-top: 0.5rem; font-size: 0.75rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.state-done { color: var(--ok); font-weight: 700; }
+.state-due { color: var(--amber); font-weight: 700; }
+
+.ctabs { display: flex; border: 1.5px solid var(--ink); border-radius: var(--radius); background: var(--surface); overflow-x: auto; margin-bottom: 1rem; }
+.ctab {
+  appearance: none; background: transparent; border: 0; border-right: 1px solid var(--border);
+  font: inherit; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase;
+  color: var(--muted); padding: 0.72rem 1.15rem; cursor: pointer; white-space: nowrap;
+  transition: background var(--speed), color var(--speed);
+}
+.ctab:last-child { border-right: 0; }
+.ctab:hover { background: var(--surface-2); color: var(--text); }
+.ctab.active { background: var(--ink); color: var(--bg); }
+
+.panel-card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: var(--radius); padding: 1.1rem 1.2rem; }
+.panel-topic-list, .pack-card .state span { display: inline-flex; }
+
+@media (max-width: 640px) {
+  .ctab { font-size: 0.68rem; padding: 0.6rem 0.75rem; letter-spacing: 0.08em; }
+  .pack-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- inputs ---------- */
 input, textarea, select {
   width: 100%; background: var(--surface); border: 1.5px solid var(--border-strong);

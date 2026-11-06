@@ -199,6 +199,8 @@ CREATE TABLE IF NOT EXISTS ai_materials (
   images      TEXT NOT NULL DEFAULT '[]', -- JSON array of upload file paths
   extracted   TEXT NOT NULL DEFAULT '',   -- what Gemini read from the photos
   summary     TEXT NOT NULL DEFAULT '',   -- Gemini's full explanation
+  is_course   INTEGER NOT NULL DEFAULT 0, -- 1 = published as a course pack
+  title       TEXT,                       -- pack title once published
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

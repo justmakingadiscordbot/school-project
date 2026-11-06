@@ -16,16 +16,25 @@
 
   <main class="container page">
     <header class="page-head reveal">
-      <h1>Course Catalog</h1>
-      <p>All courses with teacher, credits, and enrollment count.</p>
+      <h1>Courses</h1>
+      <p>Open a course for its explainer, the AI assistant, the exam and the homework.</p>
     </header>
 
-    <table class="data-table reveal" id="courses-table" style="--d:.15s">
-      <thead>
-        <tr><th>Code</th><th>Title</th><th>Credits</th><th>Teacher</th><th>Enrolled</th></tr>
-      </thead>
-      <tbody></tbody>
-    </table>
+    <section class="reveal" style="--d:.08s">
+      <h2 class="section-label">Course packs</h2>
+      <div id="packs-grid"></div>
+      <p class="muted" id="packs-empty" hidden>No course packs yet — they appear when a teacher publishes material.</p>
+    </section>
+
+    <section class="reveal" style="--d:.16s">
+      <h2 class="section-label" style="margin-top:1.6rem">Catalog</h2>
+      <table class="data-table" id="courses-table">
+        <thead>
+          <tr><th>Code</th><th>Title</th><th>Credits</th><th>Teacher</th><th>Enrolled</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
   </main>
 
   <script src="js/api.js"></script>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#1d50a2" />
-  <title>Homework &amp; Exams — School Portal</title>
+  <title>Course — School Portal</title>
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
@@ -16,16 +16,25 @@
 
   <main class="container page">
     <header class="page-head reveal">
-      <h1>Homework &amp; Exams</h1>
-      <p>Everything due from your teachers — turn it in and see your result instantly. Exams are recorded in your grades.</p>
+      <div>
+        <h1 id="c-title">Course</h1>
+        <p id="c-meta" class="muted">Loading…</p>
+      </div>
+      <a class="btn btn-ghost" href="courses.html">All courses</a>
     </header>
 
-    <section id="hw-view" class="card" hidden></section>
-    <section id="hw-list"></section>
+    <nav class="ctabs reveal" style="--d:.08s" id="ctabs" hidden>
+      <button class="ctab active" data-tab="pdf">Explanation</button>
+      <button class="ctab" data-tab="ai">AI assistant</button>
+      <button class="ctab" data-tab="exam">Exam</button>
+      <button class="ctab" data-tab="homework">Homework</button>
+    </nav>
+
+    <section id="cpanel"></section>
   </main>
 
   <script src="js/api.js"></script>
   <script src="js/nav.js"></script>
-  <script src="js/homework.js"></script>
+  <script src="js/course.js"></script>
 </body>
 </html>
