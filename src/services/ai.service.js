@@ -269,19 +269,31 @@ async function generateExplainerPdf(user, materialId) {
           `Material title: "${material.title || 'Course material'}" (for ${group ? `student group ${group.name}` : 'the school'}). \n` +
           'Here is the analyzed curriculum material:\n' +
           (material.extracted || '') + '\n\n' +
-          'Write a complete, student-friendly explainer document that teaches EVERY part of this material. ' +
-          'Return STRICT JSON:\n' +
-          '{"title": "short document title", "sections": [{"heading": "...", "paragraphs": ["..."], "bullets": ["..."]}]}\n' +
-          'Use 4-7 sections. Every topic from the material must be explained simply, with worked examples where sensible.',
+          'Write a complete, student-friendly STUDY HANDOUT that teaches EVERY part of this material. ' +
+          'It will be printed as an A4 worksheet that students study from, missing nothing. Return STRICT JSON:\n' +
+          '{"title": "short document title",\n' +
+          ' "intro": "one friendly sentence telling the student what they will be able to do after studying this handout",\n' +
+          ' "sections": [{"heading": "...", "paragraphs": ["..."], "bullets": ["..."], "example": "a short worked example for this section, spelled out step by step", "recap": "two-sentence recap of the section"}],\n' +
+          ' "keyTerms": [{"term": "...", "definition": "clear one-sentence definition"}]}\n' +
+          'Rules: 4-6 sections with number-free headings; explain every term in plain words a school student understands; ' +
+          'use short sentences; include a worked "example" for every section where one is possible; ' +
+          "every section needs a two-sentence \"recap\"; give 5-8 keyTerms covering the words a student must remember; " +
+          'give the student things to DO (read, write, try) where it helps. Everything must come from the material itself.',
       },
     ],
-    { system: 'You write school explainer documents: clear, thorough, exam-oriented, friendly.' }
+    { system: 'You write school study handouts: clear, thorough, exam-oriented, friendly, printable. Output must be plain text (no markdown symbols, no asterisks).' }
   );
 
   const result = await buildPdf(
     {
       title: doc.title || material.title || 'Course explainer',
       sections: Array.isArray(doc.sections) ? doc.sections : [],
+      meta: {
+        group: group?.name || null,
+        intro: doc.intro || null,
+        course: material.title || null,
+        keyTerms: Array.isArray(doc.keyTerms) ? doc.keyTerms : [],
+      },
     },
     uploadsDir
   );
