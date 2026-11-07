@@ -12,7 +12,9 @@ const seed = require('./db/seed');
 const app = express();
 
 app.disable('x-powered-by');
-app.use(express.json());
+// photo uploads arrive as base64 data URLs inside JSON — several phone photos
+// blow past the default 100kb body limit long before the handlers see them
+app.use(express.json({ limit: '25mb' }));
 app.use(logger);
 
 // API

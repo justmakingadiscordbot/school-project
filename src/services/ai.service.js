@@ -15,7 +15,21 @@ const { EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/cont
 const uploadsDir = path.resolve(__dirname, '../..', config.ai.uploadsDir);
 
 // helpers
+// the material's school (through its subject, or its legacy group) must match the user's
+function materialSchool(material) {
+  if (material.subject_id) {
+    return db.prepare('SELECT school_id FROM subjects WHERE id = ?').get(material.subject_id)?.school_id ?? null;
+  }
+  if (material.group_id) {
+    return db.prepare('SELECT school_id FROM groups WHERE id = ?').get(material.group_id)?.school_id ?? null;
+  }
+  return null;
+}
+
 function assertOwn(user, material) {
+  if (materialSchool(material) !== user.school_id) {
+    throw new ApiError(403, 'That material belongs to another school');
+  }
   if (user.role !== 'admin' && material.teacher_id !== user.id) {
     throw new ApiError(403, 'Only the author or an admin can manage AI material here');
   }

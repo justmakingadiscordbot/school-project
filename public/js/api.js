@@ -93,17 +93,23 @@ function UI() {
 
   // Animated number counter for stat displays
   function countUp(el, target, { suffix = '', duration = 900 } = {}) {
-    const start = performance.now();
     const from = 0;
     const to = Number(target);
     if (Number.isNaN(to)) { el.textContent = target ?? '—'; return; }
+    const start = performance.now();
+    let done = false;
     function frame(now) {
       const p = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
       el.textContent = `${Math.round(from + (to - from) * eased)}${suffix}`;
       if (p < 1) requestAnimationFrame(frame);
+      else done = true;
     }
     requestAnimationFrame(frame);
+    // rAF is suspended in hidden/background tabs — never leave the counter at 0
+    setTimeout(() => {
+      if (!done) el.textContent = `${Math.round(to)}${suffix}`;
+    }, duration + 80);
   }
 
   // Staggered reveal for children (adds .reveal with incremental delays)
