@@ -133,6 +133,10 @@ function sendRoom(user, roomId, body) {
   const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
   if (!room) throw new ApiError(404, 'Room not found');
   if (!canUse(room, user)) throw new ApiError(403, 'This room belongs to another class');
+  // announcement rooms are staff-only: students read, teachers/admins post
+  if (user.role === 'student' && room.audience === 'group') {
+    throw new ApiError(403, 'Announcement rooms are read-only for students — only staff can post here');
+  }
   const info = db
     .prepare('INSERT INTO chat_messages (group_id, sender_id, body) VALUES (?, ?, ?)')
     .run(roomId, user.id, body);

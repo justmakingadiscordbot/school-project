@@ -14,6 +14,8 @@
 
   let mode = null; // { type: 'room', id } | { type: 'dm', id, name }
   let pollTimer = null;
+  let lastMessageId = null; // skip repaints when nothing new arrived
+  let staff = me.role === 'admin' || me.role === 'teacher';
 
   function renderFlow(container, messages) {
     // messenger flow: day separators, consecutive-message grouping, avatars
@@ -50,11 +52,12 @@
     container.scrollTop = container.scrollHeight;
   }
 
-  async function showRoom(id, name, scope) {
+  async function showRoom(id, name, scope, audience, readOnly) {
     mode = { type: 'room', id };
-    chatTitle.innerHTML = `<h2>${name}</h2><span class="scope">${scope}</span>`;
-    chatForm.hidden = false;
+    chatTitle.innerHTML = `<h2>${name}</h2><span class="scope">${scope}</span>${readOnly ? '<span class="scope" style="border-color:var(--amber);color:var(--amber)">read-only — staff post here</span>' : ''}`;
+    chatForm.hidden = !!readOnly;
     const messages = await API.get(`/messages/groups/${id}/messages`);
+    lastMessageId = messages.length ? messages[messages.length - 1].id : null;
     renderFlow(panel, messages);
     setActive(`room-${id}`);
   }
@@ -64,6 +67,7 @@
     chatTitle.innerHTML = `<h2>${name}</h2><span class="scope">direct</span>`;
     chatForm.hidden = false;
     const messages = await API.get(`/messages/dm/${id}/messages`);
+    lastMessageId = messages.length ? messages[messages.length - 1].id : null;
     renderFlow(panel, messages);
     setActive(`dm-${id}`);
   }
@@ -83,7 +87,7 @@
       const roomHtml = rooms
         .map((r) => {
           const stamp = r.audience === 'group' ? 'GR' : r.audience === 'class' ? 'CL' : 'ST';
-          return `<div class="conv-item" data-sid="room-${r.id}" data-room="${r.id}" data-name="${r.name}" data-scope="${r.scope}">
+          return `<div class="conv-item" data-sid="room-${r.id}" data-room="${r.id}" data-name="${r.name}" data-scope="${r.scope}" data-audience="${r.audience}">
           <span class="chat-stamp">${stamp}</span>
           <span class="chat-head">
             <span class="chat-name">${r.name}</span>
@@ -113,7 +117,7 @@
       }
 
       document.querySelectorAll('[data-room]').forEach((el) =>
-        el.addEventListener('click', () => showRoom(Number(el.dataset.room), el.dataset.name, el.dataset.scope).catch((e) => API.toast(e.message, 'err')))
+        el.addEventListener('click', () => showRoom(Number(el.dataset.room), el.dataset.name, el.dataset.scope, el.dataset.audience, !staff && el.dataset.audience === 'group').catch((e) => API.toast(e.message, 'err')))
       );
       document.querySelectorAll('[data-dm]').forEach((el) =>
         el.addEventListener('click', () => showDm(Number(el.dataset.dm), el.dataset.name).catch((e) => API.toast(e.message, 'err')))
@@ -122,7 +126,7 @@
       API.toast(err.message, 'err');
     }
 
-    // lightweight poll: refresh the open conversation
+    // lightweight poll: repaint ONLY when a new message id arrives (no flicker)
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(async () => {
       if (!mode) return;
@@ -132,11 +136,11 @@
             ? await API.get(`/messages/groups/${mode.id}/messages`)
             : await API.get(`/messages/dm/${mode.id}/messages`);
         const last = messages.at(-1);
-        const lastEl = panel.lastElementChild;
-        // skip repaint while the flow is unchanged
-        if (!last || !lastEl || lastEl.textContent.slice(0, 60) !== (last.body || '').slice(0, 60)) {
-          renderFlow(panel, messages);
-        }
+        if (!last || last.id === lastMessageId) return; // nothing new
+        const nearBottom = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 140;
+        lastMessageId = last.id;
+        renderFlow(panel, messages);
+        if (!nearBottom) panel.scrollTop = panel.scrollHeight; // stay put while reading history
       } catch { /* transient errors ignored */ }
     }, 3000);
   }

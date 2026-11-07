@@ -43,9 +43,11 @@
   position: relative; max-width: 74%; padding: 0.5rem 0.7rem 0.55rem;
   border-radius: var(--radius); background: var(--bg); color: var(--text);
   border: 1.5px solid var(--border-strong); font-size: 0.93rem;
-  animation: fadeUp 0.25s forwards; opacity: 0;
 }
 .chat-row:last-child .chat-bubble { border-color: var(--ink); box-shadow: var(--shadow); }
+/* entrance animation plays only for the newest bubble — re-rendering the flow
+   (the 3s poll) must never re-animate the whole conversation (that was the flicker) */
+.chat-row:last-child .chat-bubble { animation: fadeUp 0.25s ease-out backwards; }
 .chat-bubble.mine { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chat-bubble.grouped { margin-top: -0.1rem; }
 .chat-who { display: block; font-size: 0.62rem; color: var(--muted); margin-bottom: 0.2rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
