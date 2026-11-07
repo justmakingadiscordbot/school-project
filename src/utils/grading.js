@@ -66,6 +66,7 @@ function gradeAttempt(questions, answers) {
     if (correct) score += value;
     results.push({
       prompt: q.prompt,
+      given: response, // what the student actually wrote (for the review screen)
       correct,
       earned: correct ? value : 0,
       value,

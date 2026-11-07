@@ -3,8 +3,9 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 const { gradeAttempt } = require('../utils/grading');
+const gemini = require('../utils/gemini');
 const points = require('./points.service');
-const { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/content');
+const { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT, AI_GRADE_SHORT } = require('../config/content');
 const {
   FULL_MARK_STUDENT_REWARD,
   EXAM_PASS_PERCENT,
@@ -138,7 +139,7 @@ function questionsWithKeys(quizId) {
 }
 
 // The strict-marking attempt engine — instant result, zero subjectivity.
-function take(student, quizId, answers) {
+async function take(student, quizId, answers) {
   const quiz = get(quizId);
   const course = db.prepare('SELECT group_id, school_id FROM courses WHERE id = ?').get(quiz.course_id);
   const me = db.prepare('SELECT group_id FROM users WHERE id = ?').get(student.id);
@@ -158,7 +159,47 @@ function take(student, quizId, answers) {
   if (already) throw new ApiError(409, 'You already completed this quiz');
 
   const questions = questionsWithKeys(quizId);
-  const { score, maxScore, results, fullMarks } = gradeAttempt(questions, answers);
+  const { score: strictScore, maxScore, results } = gradeAttempt(questions, answers);
+
+  // Meaning pass: typed answers the strict key missed get one batched AI check —
+  // a different wording of the same idea earns the point. AI trouble keeps the strict mark.
+  let score = strictScore;
+  if (AI_GRADE_SHORT) {
+    const misses = results
+      .map((r, i) => ({ r, i }))
+      .filter(({ r, i }) => !r.correct && questions[i].type === 'short');
+    if (misses.length) {
+      try {
+        const listing = misses
+          .map(({ r, i }) => `{"index": ${i}, "question": ${JSON.stringify(questions[i].prompt)}, "key": ${JSON.stringify(questions[i].answer)}, "student": ${JSON.stringify(r.given)}}`)
+          .join(',\n');
+        const verdicts = await gemini.generateJson(
+          [{
+            text:
+              'These are short-answer quiz questions the student missed under exact matching. ' +
+              'For each, decide if the student answer carries the SAME MEANING as the accepted key ' +
+              '(different wording, spelling fixed, extra polite filler, synonyms are OK; ' +
+              'wrong facts, opposite meaning, or missing the point are NOT). ' +
+              'Return STRICT JSON: {"verdicts": [{"index": <given index>, "equivalent": true|false}]}\n' +
+              `[${listing}]`,
+          }],
+          { system: 'You are a fair, strict exam grader. Judge meaning, not wording. Output only JSON.' }
+        );
+        for (const v of verdicts?.verdicts || []) {
+          const hit = misses.find((m) => m.i === v.index);
+          if (hit && v.equivalent === true) {
+            hit.r.correct = true;
+            hit.r.earned = hit.r.value;
+            hit.r.aiGraded = true; // accepted for meaning, not exact wording
+            score += hit.r.value;
+          }
+        }
+      } catch {
+        // AI unavailable → the strict mark stands
+      }
+    }
+  }
+  const fullMarks = maxScore > 0 && score === maxScore;
   const percent = maxScore ? (score / maxScore) * 100 : 0;
 
   // Exams always record the result in the gradebook (teacher sees class average)
@@ -237,4 +278,4 @@ function attempts(studentId) {
     .all(studentId);
 }
 
-module.exports = { create, get, questionsForStudent, questionsWithKeys, take, listByCourse, listAll, attempts };
+module.exports = { create, get, shapeQuestion, questionsForStudent, questionsWithKeys, take, listByCourse, listAll, attempts };

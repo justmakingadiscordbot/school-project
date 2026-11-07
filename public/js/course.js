@@ -241,22 +241,41 @@
           answers[i + 1] = inp ? inp.value.trim() : '';
         }
       });
+      const submitBtn = form.querySelector('button[type=submit]');
+      submitBtn.disabled = true;
+      API.toast('Marking your answers…', 'info');
       try {
         const r = await API.post(`/quizzes/${kindQuiz.id}/attempts`, { answers });
         form.hidden = true;
         const box = document.getElementById('attempt-result');
+        const rows = (r.results || [])
+          .map(
+            (res, i) => `<div class="card q-card ${res.correct ? 'result-ok' : 'result-bad'}" style="margin-bottom:.6rem;--d:${(i * 0.05).toFixed(2)}s">
+            <div class="review-actions" style="justify-content:space-between;align-items:baseline">
+              <span class="q-prompt">${i + 1}. ${res.prompt}</span>
+              <span>${res.correct ? '<span class="badge-pass">right</span>' : '<span class="badge-fail">wrong</span>'}</span>
+            </div>
+            <p class="muted" style="margin:.35rem 0 0;font-size:.86rem">Your answer: <strong>${res.given ? res.given : '(blank)'}</strong>
+              ${res.aiGraded ? ' · <span class="state-done">accepted by the AI — same meaning, different wording</span>' : ''}
+              · ${res.earned}/${res.value} pt</p>
+            ${!res.correct && res.key ? `<p class="q-key">accepted answer: <code>${res.key}</code></p>` : ''}
+          </div>`
+          )
+          .join('');
         box.innerHTML = `
           <div class="card review-card ${r.passed ? 'result-ok' : 'result-bad'}">
-            <h3 style="margin-bottom:.4rem">${r.passed ? 'Passed the check' : 'Not yet — see the marks'}</h3>
+            <h3 style="margin-bottom:.4rem">${r.passed ? 'Passed the check' : 'Not yet — see the marks below'}</h3>
             <p><strong>${r.score}/${r.maxScore}</strong> (${r.percent}%) · earned <strong style="color:var(--amber)">${r.earnedPoints}</strong> pts · wallet ${r.balance} pts</p>
             ${kindQuiz.kind === 'exam' ? '<p class="muted">Exam marked — the grade is recorded in your record.</p>' : ''}
             ${r.learningTip ? `<p class="muted">Teacher tip: ${r.learningTip}</p>` : ''}
-          </div>`;
+          </div>
+          ${rows ? `<h3 style="margin:.9rem 0 .6rem">Every question, marked</h3>${rows}` : ''}`;
         box.scrollIntoView({ behavior: 'smooth' });
         API.toast(r.passed ? `Passed — +${r.earnedPoints} points` : `Marked: ${r.score}/${r.maxScore}`, r.passed ? 'gold' : 'info');
       } catch (err) {
         API.toast(err.message, 'err');
       }
+      submitBtn.disabled = false;
     });
   }
 

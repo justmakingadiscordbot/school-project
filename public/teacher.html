@@ -43,8 +43,37 @@
       <div id="tz-summary"></div>
 
       <h3 style="margin:.6rem 0 .5rem">Decide each question</h3>
-      <p class="muted" style="font-size:.86rem;margin-bottom:.6rem">Pick per question: <span class="tag">homework</span> practice, <span class="tag">test</span> graded exam, or leave it out.</p>
+      <p class="muted" style="font-size:.86rem;margin-bottom:.6rem">Pick per question: <span class="tag">homework</span> practice, <span class="tag">test</span> graded exam, or leave it out. Every draft can be edited, or add your own below.</p>
       <div id="tz-questions"></div>
+
+      <div class="review-card" style="margin-top:1rem">
+        <h3 style="margin-bottom:.5rem">Add your own question</h3>
+        <form id="aq-form" class="post-form">
+          <div class="review-actions">
+            <label style="flex:0 0 10rem;margin-bottom:0">Type
+              <select id="aq-type">
+                <option value="short">Short answer</option>
+                <option value="true_false">True or false</option>
+                <option value="multiple_choice">Multiple choice</option>
+                <option value="complete">Complete the sentence</option>
+              </select>
+            </label>
+            <label style="flex:0 0 5rem;margin-bottom:0">Points
+              <input type="number" id="aq-points" min="1" value="1" />
+            </label>
+          </div>
+          <label style="margin-top:.5rem">Question
+            <textarea id="aq-prompt" rows="2" required placeholder="Ask it exactly how you want it read"></textarea>
+          </label>
+          <label style="margin-top:.5rem">Answer key <span class="muted">(use | for accepted alternatives — or let the AI match the meaning)</span>
+            <input type="text" id="aq-answer" required placeholder="The accepted answer" />
+          </label>
+          <label id="aq-options-wrap" style="margin-top:.5rem;display:none">Options <span class="muted">(comma separated — the key must be one of them)</span>
+            <input type="text" id="aq-options" placeholder="Option A, Option B, Option C, Option D" />
+          </label>
+          <button class="btn btn-primary" type="submit" style="margin-top:.6rem">Add question</button>
+        </form>
+      </div>
 
       <div class="review-card" style="margin-top:1rem">
         <h3 style="margin-bottom:.5rem">Publish the course</h3>

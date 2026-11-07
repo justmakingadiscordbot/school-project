@@ -240,6 +240,27 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const boostGone = await api(`/quizzes/${quizId}/boost`, { token: teacher.token, method: 'POST', body: { points: 3 } });
   check('the teacher boost endpoint is removed', boostGone.status === 404);
 
+  // ---- the general AI assistant (student-only, cross-course) ----
+  const coachEmpty = await api('/ai/coach', { token: student.token });
+  check('assistant history starts empty', coachEmpty.status === 200 && coachEmpty.data.length === 0);
+  const coachAsk = await api('/ai/coach', { token: student.token, method: 'POST', body: { question: 'What should I study today?' } });
+  check('the assistant answers with course context', coachAsk.status === 200 && typeof coachAsk.data.answer === 'string' && coachAsk.data.answer.length > 20, JSON.stringify(coachAsk.data).slice(0, 120));
+  const coachHistory = await api('/ai/coach', { token: student.token });
+  check('assistant keeps the transcript', coachHistory.data.length === 2 && coachHistory.data[0].role === 'student');
+  const coachStaff = await api('/ai/coach', { token: teacher.token, method: 'POST', body: { question: 'hi' } });
+  check('the assistant is student-only', coachStaff.status === 403);
+  await api('/ai/coach', { token: student.token, method: 'DELETE' });
+  const coachCleared = await api('/ai/coach', { token: student.token });
+  check('assistant chat clears', coachCleared.data.length === 0);
+
+  // ---- teacher authoring endpoints exist and are guarded ----
+  const noMaterial = await api('/ai/materials/999/questions', { token: teacher.token, method: 'POST', body: { prompt: 'x', answer: 'y' } });
+  check('hand-added questions need a real material', noMaterial.status === 404);
+  const editNoMaterial = await api('/ai/materials/999', { token: teacher.token, method: 'PATCH', body: { summary: 'x' } });
+  check('summary editing needs a real material', editNoMaterial.status === 404);
+  const studentAdds = await api('/ai/materials/1/questions', { token: student.token, method: 'POST', body: { prompt: 'x', answer: 'y' } });
+  check('students cannot author questions', studentAdds.status === 403);
+
   // ---- grades are real attempts, not rows from thin air ----
   const kindList = (await api('/quizzes', { token: student.token })).data;
   check('student sees quiz + homework + exam', kindList.length === 4 && kindList.some((q) => q.kind === 'homework') && kindList.some((q) => q.kind === 'exam'), JSON.stringify(kindList.map((q) => q.kind)));

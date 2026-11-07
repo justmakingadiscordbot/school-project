@@ -1,4 +1,5 @@
-﻿// teacher zone page script: photos in, a course for the group out.
+// teacher zone page script: photos in, a course for the group out.
+// Drafts can be edited, questions added by hand, and the summary reshaped before publishing.
 (async () => {
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
@@ -18,6 +19,7 @@
     multiple_choice: 'Multiple choice',
     complete: 'Complete it',
   };
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
   // 1. the groups this teacher was granted
   let myGroups = [];
@@ -47,6 +49,7 @@
 
   let material = null;
   const slots = new Map(); // question id → 'homework' | 'test' | 'off'
+  let editingId = null; // question currently open in the inline editor
 
   analyzeBtn.addEventListener('click', async () => {
     analyzeBtn.disabled = true;
@@ -55,6 +58,7 @@
       const images = await Promise.all(files.map(fileToDataUrl));
       const r = await API.post('/ai/materials/analyze', { group_id: Number(groupSel.value), images });
       material = r.materialId;
+      editingId = null;
       API.toast('Drafts ready — review below', 'gold');
       work.hidden = false;
       await loadWork();
@@ -65,7 +69,7 @@
     analyzeBtn.disabled = false;
   });
 
-  // 3. review drafts
+  // 3. review drafts: editable summary, editable questions, add-your-own form
   async function loadWork() {
     if (!material) return;
     const m = await API.get(`/ai/materials/${material}`);
@@ -73,30 +77,98 @@
     try { topics = (JSON.parse(m.extracted || '{}').keyTopics || []).slice(0, 8); } catch { /* ignore */ }
 
     document.getElementById('tz-summary').innerHTML = `
-      <div class="review-card"><strong>Summary of the material</strong><p style="white-space:pre-wrap">${m.summary || '-'}</p></div>
-      ${topics.length ? `<div class="review-actions">${topics.map((t) => `<span class="tag">${t}</span>`).join('')}</div>` : ''}`;
+      <div class="review-card">
+        <strong>Summary of the material</strong>
+        <textarea id="tz-summary-text" rows="5" style="margin-top:.4rem">${esc(m.summary || '')}</textarea>
+        <div class="review-actions" style="margin-top:.45rem">
+          <button class="btn btn-ghost btn-sm" id="tz-summary-save">Save summary</button>
+          <span class="muted" style="font-size:.8rem">Feeds the course Explanation panel students read.</span>
+        </div>
+        ${topics.length ? `<div class="review-actions" style="margin-top:.5rem">${topics.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
+      </div>`;
 
     document.getElementById('tz-questions').innerHTML = m.questions
-      .map(
-        (q) => `<div class="review-card q-row">
-        <div>
-          <div class="q-prompt">${q.prompt}</div>
-          <div class="q-key">type: <code>${TYPE_LABELS[q.type] || TYPE_LABELS.short}</code> · answer key: <code>${q.answer}</code> · ${q.points} pt
-            ${Array.isArray(q.options) && q.options.length ? `<div class="muted">options: ${q.options.join(' · ')}</div>` : ''}
-            ${q.status === 'published' ? ' · <span class="badge-pass">published</span>' : ''}</div>
-        </div>
-        ${q.status === 'published'
+      .map((q) => (editingId === q.id ? questionEditor(q) : questionRow(m, q)))
+      .join('') || '<p class="muted">No questions yet — add some below.</p>';
+
+    wireSummary();
+    wireQuestionRows();
+    wireEditor();
+    syncPanel();
+
+    document.getElementById('tz-docs').innerHTML = (m.docs || [])
+      .map((d) => `<a class="btn btn-ghost btn-sm" href="${API.authedUrl(`/api/ai/docs/${d.id}/download`)}" target="_blank">Download PDF</a>`)
+      .join('');
+  }
+
+  function questionRow(m, q) {
+    const published = q.status === 'published';
+    return `<div class="review-card q-row" data-qid="${q.id}">
+      <div>
+        <div class="q-prompt">${esc(q.prompt)}</div>
+        <div class="q-key">type: <code>${TYPE_LABELS[q.type] || TYPE_LABELS.short}</code> · answer key: <code>${esc(q.answer)}</code> · ${q.points} pt
+          ${Array.isArray(q.options) && q.options.length ? `<div class="muted">options: ${esc(q.options.join(' · '))}</div>` : ''}
+          ${published ? ' · <span class="badge-pass">published</span>' : ''}</div>
+      </div>
+      <div class="review-actions" style="flex-direction:column;align-items:stretch">
+        ${published
           ? `<a class="btn btn-ghost btn-sm" href="/course.html#m=${m.id}">open course</a>`
-          : `<select data-qid="${q.id}" data-qkey="${q.answer}">
+          : `<select data-qid="${q.id}" data-qkey="${esc(q.answer)}">
               <option value="homework">homework</option>
               <option value="test">test</option>
               <option value="off">left out</option>
-            </select>`}
-      </div>`
-      )
-      .join('');
+            </select>
+            <button class="btn btn-ghost btn-sm" data-edit="${q.id}">Edit</button>`}
+      </div>
+    </div>`;
+  }
 
-    // defaults: the first 5 pending questions build the exam, the next 15 the homework
+  function questionEditor(q) {
+    const isMc = q.type === 'multiple_choice';
+    return `<div class="review-card" data-editing="${q.id}">
+      <div class="review-actions">
+        <label style="flex:0 0 10rem">Type
+          <select id="ed-type">
+            ${Object.entries(TYPE_LABELS).map(([v, l]) => `<option value="${v}" ${q.type === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </label>
+        <label style="flex:0 0 5rem">Points
+          <input type="number" id="ed-points" min="1" value="${q.points || 1}" />
+        </label>
+      </div>
+      <label style="margin-top:.5rem">Question
+        <textarea id="ed-prompt" rows="2">${esc(q.prompt)}</textarea>
+      </label>
+      <label style="margin-top:.5rem">Answer key <span class="muted">(use | for accepted alternatives)</span>
+        <input type="text" id="ed-answer" value="${esc(q.answer)}" />
+      </label>
+      <label id="ed-options-wrap" style="margin-top:.5rem;${isMc ? '' : 'display:none'}">Options <span class="muted">(comma separated — the key must be one of them)</span>
+        <input type="text" id="ed-options" value="${esc((q.options || []).join(', '))}" />
+      </label>
+      <div class="review-actions" style="margin-top:.6rem">
+        <button class="btn btn-primary btn-sm" id="ed-save">Save question</button>
+        <button class="btn btn-ghost btn-sm" id="ed-cancel">Cancel</button>
+      </div>
+    </div>`;
+  }
+
+  function wireSummary() {
+    const save = document.getElementById('tz-summary-save');
+    if (!save) return;
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      try {
+        await API.patch(`/ai/materials/${material}`, { summary: document.getElementById('tz-summary-text').value });
+        API.toast('Summary saved', 'ok');
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
+      save.disabled = false;
+    });
+  }
+
+  function wireQuestionRows() {
+    // slot pickers (defaults: first 5 → exam, next 15 → homework)
     document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel, i) => {
       const key = Number(sel.dataset.qid);
       if (!slots.has(key)) slots.set(key, i < 5 ? 'test' : 'homework');
@@ -106,12 +178,70 @@
         syncPanel();
       });
     });
-    syncPanel();
-
-    document.getElementById('tz-docs').innerHTML = (m.docs || [])
-      .map((d) => `<a class="btn btn-ghost btn-sm" href="${API.authedUrl(`/api/ai/docs/${d.id}/download`)}" target="_blank">Download PDF</a>`)
-      .join('');
+    // edit buttons
+    document.querySelectorAll('#tz-questions [data-edit]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        editingId = Number(btn.dataset.edit);
+        loadWork();
+      })
+    );
   }
+
+  function wireEditor() {
+    const wrap = document.getElementById('ed-type');
+    if (!wrap) return;
+    wrap.addEventListener('change', () => {
+      document.getElementById('ed-options-wrap').style.display = wrap.value === 'multiple_choice' ? '' : 'none';
+    });
+    document.getElementById('ed-cancel').addEventListener('click', () => {
+      editingId = null;
+      loadWork();
+    });
+    document.getElementById('ed-save').addEventListener('click', async () => {
+      const body = {
+        prompt: document.getElementById('ed-prompt').value,
+        answer: document.getElementById('ed-answer').value,
+        type: document.getElementById('ed-type').value,
+        points: Number(document.getElementById('ed-points').value) || 1,
+      };
+      if (body.type === 'multiple_choice') {
+        body.options = document.getElementById('ed-options').value.split(',').map((o) => o.trim()).filter(Boolean);
+      }
+      try {
+        await API.patch(`/ai/questions/${editingId}`, body);
+        API.toast('Question updated', 'ok');
+        editingId = null;
+        await loadWork();
+      } catch (err) {
+        API.toast(err.message, 'err');
+      }
+    });
+  }
+
+  // add-your-own question form
+  document.getElementById('aq-type').addEventListener('change', () => {
+    document.getElementById('aq-options-wrap').style.display = document.getElementById('aq-type').value === 'multiple_choice' ? '' : 'none';
+  });
+  document.getElementById('aq-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {
+      prompt: document.getElementById('aq-prompt').value,
+      answer: document.getElementById('aq-answer').value,
+      type: document.getElementById('aq-type').value,
+      points: Number(document.getElementById('aq-points').value) || 1,
+    };
+    if (body.type === 'multiple_choice') {
+      body.options = document.getElementById('aq-options').value.split(',').map((o) => o.trim()).filter(Boolean);
+    }
+    try {
+      await API.post(`/ai/materials/${material}/questions`, body);
+      API.toast('Question added to the drafts', 'ok');
+      e.target.reset();
+      await loadWork();
+    } catch (err) {
+      API.toast(err.message, 'err');
+    }
+  });
 
   function pick(def) {
     const chosen = [];

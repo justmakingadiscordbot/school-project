@@ -2,6 +2,7 @@
 
 /* ---------- messenger look ---------- */
 .chat-layout { display: grid; grid-template-columns: 17rem 1fr; gap: 1rem; align-items: stretch; }
+.chat-layout.solo { grid-template-columns: 1fr; }
 .chat-side, #chat-panel {
   background: var(--surface-solid); border: 1.5px solid var(--ink); border-radius: var(--radius);
   box-shadow: var(--shadow); display: flex; flex-direction: column; min-height: 62vh;

@@ -14,4 +14,8 @@ const QUESTION_TYPE_LABELS = {
   complete: 'Complete the sentence',
 };
 
-module.exports = { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT, QUESTION_TYPE_LABELS };
+// Typed (short) answers are meaning-graded by AI when the exact key misses —
+// "same idea, different words" earns the point. Set AI_GRADE_SHORT=false to force strict keys.
+const AI_GRADE_SHORT = process.env.AI_GRADE_SHORT !== 'false';
+
+module.exports = { QUESTION_TYPES, EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT, QUESTION_TYPE_LABELS, AI_GRADE_SHORT };

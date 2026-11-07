@@ -120,7 +120,46 @@ function materialForTeacher(materialId) {
   return m;
 }
 
-// 2. Review & edit proposed questions
+// 2. Review & edit proposed questions — and add the teacher's own by hand
+function addQuestion(user, materialId, { prompt, answer, type = 'short', options = [], points = 1 }) {
+  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
+  if (!material) throw new ApiError(404, 'Material not found');
+  assertOwn(user, material);
+  if (material.is_course) throw new ApiError(409, 'This material is already a published course');
+
+  // same validation as the quiz engine (types, true/false keys, MC options)
+  const shaped = quizzes.shapeQuestion({ prompt, answer, type, options, points });
+  const info = db
+    .prepare("INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, status, created_by) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)")
+    .run(materialId, shaped.prompt, shaped.answer, shaped.options, shaped.type, shaped.points, user.id);
+  return {
+    id: info.lastInsertRowid,
+    type: shaped.type,
+    prompt: shaped.prompt,
+    answer: shaped.answer,
+    options: shaped.options ? JSON.parse(shaped.options) : [],
+    points: shaped.points,
+    status: 'pending',
+  };
+}
+
+// Teacher reshapes the material summary that feeds the course Explanation panel
+function updateSummary(user, materialId, { summary }) {
+  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
+  if (!material) throw new ApiError(404, 'Material not found');
+  assertOwn(user, material);
+  const clean = String(summary ?? '').trim();
+  if (!clean) throw new ApiError(400, 'The summary cannot be empty');
+
+  // keep the extracted JSON in sync (it is the fallback the pack pages read)
+  let extracted = {};
+  try { extracted = JSON.parse(material.extracted || '{}'); } catch { /* keep what parses */ }
+  extracted.summary = clean;
+  db.prepare('UPDATE ai_materials SET summary = ?, extracted = ? WHERE id = ?')
+    .run(clean, JSON.stringify(extracted), materialId);
+  return { updated: true, summary: clean };
+}
+
 function approveQuestion(user, questionId) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status = 'pending'").get(questionId);
   if (!q) throw new ApiError(404, 'Pending question not found');
@@ -131,17 +170,28 @@ function approveQuestion(user, questionId) {
   return { id: questionId, status: 'approved' };
 }
 
-function editQuestion(user, questionId, { prompt, answer, options, points }) {
+function editQuestion(user, questionId, { prompt, answer, options, points, type }) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status != 'published'").get(questionId);
   if (!q) throw new ApiError(404, 'Editable question not found');
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(q.material_id);
   assertOwn(user, material);
 
-  let optionsJson = q.options;
-  if (Array.isArray(options)) optionsJson = options.length ? JSON.stringify(options.map((o) => String(o).trim()).filter(Boolean)) : '';
-  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, options = ?, points = ? WHERE id = ?')
-    .run(prompt || q.prompt, answer || q.answer, optionsJson || '', points || q.points, questionId);
-  return { id: questionId, updated: true };
+  // validate the merged question through the quiz engine's rules
+  const nextType = type || q.type;
+  let nextOptions = q.options;
+  if (Array.isArray(options)) {
+    nextOptions = options.length ? JSON.stringify(options.map((o) => String(o).trim()).filter(Boolean)) : '';
+  }
+  const shaped = quizzes.shapeQuestion({
+    prompt: prompt || q.prompt,
+    answer: answer || q.answer,
+    type: nextType,
+    options: nextOptions ? JSON.parse(nextOptions) : [],
+    points: points || q.points,
+  });
+  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, options = ?, points = ?, type = ? WHERE id = ?')
+    .run(shaped.prompt, shaped.answer, shaped.options, shaped.points, shaped.type, questionId);
+  return { id: questionId, updated: true, type: shaped.type };
 }
 
 // One-button course publish: chosen questions split into homework + exam,
@@ -508,9 +558,89 @@ function packDetail(user, packId) {
   };
 }
 
+// ===== General AI assistant: a cross-course study coach for the student =====
+const COACH_SYSTEM =
+  'You are the student personal study coach inside a school portal. You can see ALL the course ' +
+  'packs of the student school, their summaries, and the student quiz attempts including which ' +
+  'questions they got wrong. Your job: (1) when asked, explain any topic from their courses at a ' +
+  'student level; (2) proactively point out what the student seems weak at based on their wrong ' +
+  'answers and tell them exactly what to study next, in a short prioritized list; ' +
+  '(3) keep answers under ~200 words, concrete, friendly, no markdown symbols. ' +
+  'If asked about something outside their courses, gently steer back to their material.';
+
+function coachWeakSpots(studentId, schoolId) {
+  // flatten the wrong questions from recent attempts into a weakness list
+  const rows = db
+    .prepare(
+      `SELECT a.detail, q.title AS quiz_title
+         FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id
+         JOIN courses c ON c.id = q.course_id
+        WHERE a.student_id = ? AND c.school_id = ? ORDER BY a.id DESC LIMIT 20`
+    )
+    .all(studentId, schoolId);
+  const wrong = [];
+  for (const row of rows) {
+    let detail = [];
+    try { detail = JSON.parse(row.detail || '[]'); } catch { detail = []; }
+    for (const r of detail) {
+      if (!r.correct && r.prompt) wrong.push(`${r.prompt} (from ${row.quiz_title})`);
+    }
+  }
+  return wrong.slice(0, 15);
+}
+
+async function coachAsk(student, question) {
+  if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
+
+  const packs = listPacks(student); // school scoping runs inside
+  const weak = coachWeakSpots(student.id, student.school_id);
+  const note = db.prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1').get(student.id);
+  const history = db
+    .prepare('SELECT role, text FROM ai_coach WHERE student_id = ? ORDER BY id')
+    .all(student.id);
+
+  const context = [
+    packs.length
+      ? `THE STUDENT COURSE PACKS:\n${packs.map((p) => `- ${p.title} (${p.group_name}, teacher ${p.teacher_name}): ${p.summary || 'no summary yet'}`).join('\n')}`
+      : 'The student has no course packs yet — give general study help and encourage them.',
+    weak.length
+      ? `QUESTIONS THE STUDENT GOT WRONG RECENTLY (weak spots):\n${weak.map((w) => `- ${w}`).join('\n')}`
+      : 'No wrong answers on record yet — no known weak spots.',
+    note ? `IMPORTANT personalization from the student teacher: ${note.note}` : '',
+  ].filter(Boolean).join('\n\n');
+
+  const parts = [
+    {
+      text:
+        `${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${m.role === 'student' ? 'Student' : 'Coach'}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT MESSAGE: ${question}`,
+    },
+  ];
+
+  const answer = await gemini.generate(parts, { system: COACH_SYSTEM });
+
+  const ins = db.prepare('INSERT INTO ai_coach (student_id, role, text) VALUES (?, ?, ?)');
+  ins.run(student.id, 'student', String(question).slice(0, 2000));
+  ins.run(student.id, 'ai', answer);
+
+  return { answer };
+}
+
+function coachHistory(studentId) {
+  return db
+    .prepare('SELECT role, text, created_at FROM ai_coach WHERE student_id = ? ORDER BY id')
+    .all(studentId);
+}
+
+function coachReset(studentId) {
+  db.prepare('DELETE FROM ai_coach WHERE student_id = ?').run(studentId);
+  return { cleared: true };
+}
+
 module.exports = {
   analyzeCurriculum,
   materialForTeacher,
+  addQuestion,
+  updateSummary,
   approveQuestion,
   editQuestion,
   publishCourse,
@@ -521,4 +651,7 @@ module.exports = {
   tutorHistory,
   listPacks,
   packDetail,
+  coachAsk,
+  coachHistory,
+  coachReset,
 };

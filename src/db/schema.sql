@@ -240,6 +240,15 @@ CREATE TABLE IF NOT EXISTS ai_tutor (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Student Q&A with the general AI assistant (cross-course study coach)
+CREATE TABLE IF NOT EXISTS ai_coach (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role       TEXT NOT NULL CHECK (role IN ('student', 'ai')),
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Generated PDF documents
 CREATE TABLE IF NOT EXISTS ai_docs (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,

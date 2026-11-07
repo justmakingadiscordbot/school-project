@@ -22,6 +22,24 @@ router.get('/materials/:id', authRequired, requireRole('teacher', 'admin'), (req
   }
 });
 
+// Teacher authors a question by hand into the draft pool
+router.post('/materials/:id/questions', ...staffOnly, (req, res, next) => {
+  try {
+    res.status(201).json(service.addQuestion(req.user, Number(req.params.id), req.body));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Teacher reshapes the material summary (feeds the course Explanation panel)
+router.patch('/materials/:id', ...staffOnly, (req, res, next) => {
+  try {
+    res.json(service.updateSummary(req.user, Number(req.params.id), req.body));
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Question review: approve / edit, then publish the approved set as a quiz
 router.post('/questions/:id/approve', authRequired, requireRole('teacher', 'admin'), (req, res) => {
   res.json(service.approveQuestion(req.user, req.params.id));
@@ -71,6 +89,19 @@ router.get('/materials/:id/tutor', authRequired, requireRole('student'), (req, r
   } catch (err) {
     next(err);
   }
+});
+
+// general AI assistant: cross-course coach for the student (weak spots + what to study)
+router.post('/coach', authRequired, requireRole('student'), (req, res, next) => {
+  service.coachAsk(req.user, req.body.question).then((r) => res.json(r)).catch(next);
+});
+
+router.get('/coach', authRequired, requireRole('student'), (req, res) => {
+  res.json(service.coachHistory(req.user.id));
+});
+
+router.delete('/coach', authRequired, requireRole('student'), (req, res) => {
+  res.json(service.coachReset(req.user.id));
 });
 
 // PDF documents

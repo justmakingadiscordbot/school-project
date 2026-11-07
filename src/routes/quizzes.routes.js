@@ -30,9 +30,13 @@ router.get('/:id', authRequired, (req, res) => {
   res.json({ ...quiz, questions: service.questionsForStudent(quiz.id) });
 });
 
-// Students sit the quiz → instant strict grading
-router.post('/:id/attempts', authRequired, requireRole('student'), (req, res) => {
-  res.status(201).json(service.take(req.user, req.params.id, req.body.answers));
+// Students sit the quiz → strict grading + an AI meaning pass for typed answers
+router.post('/:id/attempts', authRequired, requireRole('student'), async (req, res, next) => {
+  try {
+    res.status(201).json(await service.take(req.user, req.params.id, req.body.answers));
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

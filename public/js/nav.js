@@ -15,8 +15,9 @@
   ];
   // the market/wallet economy is student-only — admins manage it instead
   if (user?.role === 'student') {
-    links.splice(2, 0, ['wallet.html', 'Wallet']);
-    links.splice(3, 0, ['market.html', 'Market']);
+    links.splice(2, 0, ['assistant.html', 'AI Assistant']);
+    links.splice(3, 0, ['wallet.html', 'Wallet']);
+    links.splice(4, 0, ['market.html', 'Market']);
   }
   if (user?.role === 'admin') {
     links.push(['market.html', 'Market']);
