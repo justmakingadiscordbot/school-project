@@ -154,15 +154,10 @@ shotSlide("Points students actually feel", "Earn on papers, spend at the market.
   ];
   stats.forEach(([num, label], i) => {
     const x = 0.7 + i * 3.05;
-    s.addText(num, { x, y: 2.1, w: 2.8, h: 1.1, fontSize: 64, bold: true, color: MINT, align: "center", fontFace: F, margin: 0 });
-    s.addText(label, { x: x + 0.15, y: 3.25, w: 2.5, h: 1.0, fontSize: 13.5, color: "C9D6F5", align: "center", fontFace: F, margin: 0 });
+    s.addText(num, { x, y: 2.35, w: 2.8, h: 1.1, fontSize: 64, bold: true, color: MINT, align: "center", fontFace: F, margin: 0 });
+    s.addText(label, { x: x + 0.15, y: 3.5, w: 2.5, h: 1.0, fontSize: 13.5, color: "C9D6F5", align: "center", fontFace: F, margin: 0 });
   });
-  s.addText([
-    { text: "Runs on one PC — ", options: { color: "C9D6F5" } },
-    { text: "node src/server.js", options: { color: MINT } },
-    { text: " — with a public Cloudflare tunnel for the world, and the Android app in everyone's pocket.", options: { color: "C9D6F5" } },
-  ], { x: 1.2, y: 4.9, w: W - 2.4, h: 0.8, fontSize: 15, align: "center", fontFace: F, margin: 0 });
-  s.addText("progress today, points tomorrow", { x: 1, y: 6.4, w: W - 2, h: 0.5, fontSize: 18, color: "9FB4E8", align: "center", fontFace: F, margin: 0 });
+  s.addText("progress today, points tomorrow", { x: 1, y: 5.7, w: W - 2, h: 0.5, fontSize: 20, color: "9FB4E8", align: "center", fontFace: F, margin: 0 });
 }
 
-p.writeFile({ fileName: "D:/school projecy/School-Portal-Presentation.pptx" }).then(() => console.log("deck written"));
+p.writeFile({ fileName: "D:/school projecy/School-Portal-Presentation-v2.pptx" }).then(() => console.log("deck written"));
