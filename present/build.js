@@ -142,6 +142,28 @@ shotSlide("Points students actually feel", "Earn on papers, spend at the market.
   "The gradebook is fed by real exam attempts — never by hand-waving",
 ]);
 
+// ---- 14 · PC + phone ----
+{
+  const s = p.addSlide();
+  s.background = { color: PAPER };
+  s.addText("One portal — PC and phone", { x: M, y: 0.42, w: 12.3, h: 0.6, fontSize: 30, bold: true, color: NAVY, fontFace: F, margin: 0 });
+  s.addText("The same site, packaged as a fullscreen Android app that is always up to date.", { x: M, y: 1.02, w: 12.3, h: 0.4, fontSize: 15, color: MUTED, fontFace: F, margin: 0 });
+  // phone screenshot left (portrait frame)
+  const ph = { w: 2.35, h: 5.0 };  // 390x844 → keeps ratio
+  s.addShape(p.shapes.ROUNDED_RECTANGLE, { x: 1.1 - 0.08, y: 1.7 - 0.08, w: ph.w + 0.16, h: ph.h + 0.16, fill: { color: PAPER }, line: { color: NAVY, width: 2 }, rectRadius: 0.12, shadow: shadow() });
+  s.addImage({ path: SHOTS + "20-phone.png", x: 1.1, y: 1.7, w: ph.w, h: ph.h });
+  // bullets right
+  s.addText([
+    { text: "The Android app opens the portal fullscreen — no address bar, no browser chrome", options: { bullet: bu(), breakLine: true, color: INK } },
+    { text: "It is always current: every site update reaches the phone instantly", options: { bullet: bu(), breakLine: true, color: INK } },
+    { text: "Teacher Zone photo upload opens the phone's gallery directly", options: { bullet: bu(), breakLine: true, color: INK } },
+    { text: "Lesson PDFs open in the phone's browser with the session attached", options: { bullet: bu(), breakLine: true, color: INK } },
+    { text: "Role changes appear on the phone without logging out", options: { bullet: bu(), breakLine: true, color: INK } },
+    { text: "Works at home over Wi-Fi and anywhere through the public tunnel — signed installs update right over the old app", options: { bullet: bu(), color: INK } },
+  ], { x: 4.1, y: 1.9, w: 8.6, h: 4.8, fontSize: 15.5, fontFace: F, paraSpaceAfter: 12, margin: 0, valign: "top" });
+  s.addText("School Portal", { x: M, y: H - 0.42, w: 3, h: 0.3, fontSize: 10.5, color: MUTED, fontFace: F, margin: 0 });
+}
+
 // ---- closing = a second cover ----
 addCover();
 

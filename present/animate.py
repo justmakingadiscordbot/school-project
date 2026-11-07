@@ -1,7 +1,7 @@
 import zipfile, re, shutil
 
 SRC = 'School-Portal-Presentation-v2.pptx'
-ANIMATED_SLIDES = {1, 14}  # first cover + closing cover: staggered entrances
+ANIMATED_SLIDES = {1, 15}  # first cover + closing cover: staggered entrances
 
 def shape_ids(xml):
     """real shape ids in document order (skip the slide root group, id=1, empty name)"""
