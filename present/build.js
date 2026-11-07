@@ -52,7 +52,7 @@ shotSlide("Every school is self-service", "Register once — then create a schoo
   "No demo accounts: the portal starts truly empty",
   "The founder creates a school and becomes its admin — with a 6-character join code to share",
   "Everyone else joins with the code and starts as a student; the admin promotes roles",
-  "Security from day one: brute-force limits on logins, XSS-safe pages, school-scoped data",
+  "Everything is scoped to your school — nobody ever sees anyone else's data",
 ]);
 
 // ---- 3 · admin: school & subjects ----
@@ -159,7 +159,7 @@ shotSlide("Points students actually feel", "Earn on papers, spend at the market.
     { text: "Teacher Zone photo upload opens the phone's gallery directly", options: { bullet: bu(), breakLine: true, color: INK } },
     { text: "Lesson PDFs open in the phone's browser with the session attached", options: { bullet: bu(), breakLine: true, color: INK } },
     { text: "Role changes appear on the phone without logging out", options: { bullet: bu(), breakLine: true, color: INK } },
-    { text: "Works at home over Wi-Fi and anywhere through the public tunnel — signed installs update right over the old app", options: { bullet: bu(), color: INK } },
+    { text: "Works at home over Wi-Fi and anywhere through the public tunnel", options: { bullet: bu(), color: INK } },
   ], { x: 4.1, y: 1.9, w: 8.6, h: 4.8, fontSize: 15.5, fontFace: F, paraSpaceAfter: 12, margin: 0, valign: "top" });
   s.addText("School Portal", { x: M, y: H - 0.42, w: 3, h: 0.3, fontSize: 10.5, color: MUTED, fontFace: F, margin: 0 });
 }
