@@ -3,18 +3,19 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 
+// the full member directory: students, teachers and admins with their roles
 function list(schoolId) {
   return db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.created_at,
+      `SELECT u.id, u.member_no, u.name, u.email, u.role, u.created_at,
               g.name  AS group_name,
               cl.name AS class_name,
               (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id
          LEFT JOIN classes cl ON cl.id = u.class_id
-        WHERE u.role = 'student' AND u.school_id = ?
-        ORDER BY u.name`
+        WHERE u.school_id = ?
+        ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END, u.name`
     )
     .all(schoolId);
 }

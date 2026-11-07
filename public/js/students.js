@@ -15,10 +15,11 @@
         (s) => `<tr>
           <td data-label="Id"><code>${s.member_no ?? '-'}</code></td>
           <td data-label="Name">${esc(s.name)}</td>
+          <td data-label="Role"><span class="tag ${s.role === 'admin' ? 'blue' : ''}">${esc(s.role)}</span></td>
           <td data-label="Email">${esc(s.email)}</td>
-          <td data-label="Group">${s.group_name ?? '<span class="muted">unassigned</span>'}</td>
-          <td data-label="Class">${s.class_name ?? '<span class="muted">-</span>'}</td>
-          <td data-label="Grades">${s.grades_count ?? 0}</td>
+          <td data-label="Group">${s.role === 'student' ? (s.group_name ?? '<span class="muted">unassigned</span>') : '<span class="muted">—</span>'}</td>
+          <td data-label="Class">${s.role === 'student' ? (s.class_name ?? '<span class="muted">-</span>') : '<span class="muted">—</span>'}</td>
+          <td data-label="Grades">${s.role === 'student' ? (s.grades_count ?? 0) : '<span class="muted">—</span>'}</td>
           <td data-label="Joined">${s.created_at?.slice(0, 10) ?? ''}</td>
         </tr>`
       )

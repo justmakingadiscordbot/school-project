@@ -34,13 +34,23 @@ async function raw(parts, { json = false, system } = {}) {
   for (let attempt = 0; attempt < models.length; attempt++) {
     let res;
     try {
+      // never let a stalled connection hang the request forever
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 90_000);
       res = await fetch(`${API_BASE}/${models[attempt]}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.ai.geminiKey },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
+      clearTimeout(timer);
     } catch (err) {
-      throw new ApiError(502, `Gemini API unreachable: ${err.message}`);
+      const aborted = err.name === 'AbortError';
+      if (aborted && attempt < models.length - 1) {
+        await sleep(1200);
+        continue; // model stalled — try the next one in the chain
+      }
+      throw new ApiError(502, aborted ? 'Gemini took too long to answer — try again' : `Gemini API unreachable: ${err.message}`);
     }
 
     const data = await res.json().catch(() => ({}));

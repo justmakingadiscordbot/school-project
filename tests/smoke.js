@@ -364,7 +364,7 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const adminRooms = (await api('/messages/admin/rooms', { token: admin.token })).data;
   check('admin room list carries scopes', adminRooms.length === 3 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));
   const directory = (await api('/students', { token: teacher.token })).data;
-  check('staff directory lists their school students', directory.length === 2 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(directory.map((s) => s.member_no)));
+  check('staff directory lists every member with a role', directory.length === 4 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no) && ['student', 'teacher', 'admin'].includes(s.role)), JSON.stringify(directory.map((s) => s.member_no + ':' + s.role)));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
