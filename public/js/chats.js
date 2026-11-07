@@ -111,11 +111,6 @@
           ? `<div class="conv-label" style="padding:.8rem .6rem 0;font-size:.66rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)">Direct messages</div>${dmHtml}`
           : dmHtml;
       }
-      document.getElementById('room-contacts').innerHTML = contacts
-        .map((c) => `<label style="display:flex;gap:.45rem;align-items:center;padding:.25rem 0;font-size:.88rem">
-        <input type="checkbox" value="${c.id}" style="width:auto" /> ${c.name} <span class="muted" style="font-size:.7rem;text-transform:uppercase">${c.role}</span>
-      </label>`)
-        .join('');
 
       document.querySelectorAll('[data-room]').forEach((el) =>
         el.addEventListener('click', () => showRoom(Number(el.dataset.room), el.dataset.name, el.dataset.scope).catch((e) => API.toast(e.message, 'err')))
