@@ -61,6 +61,16 @@
 
   document.body.classList.add('has-rail');
 
+  // refresh the session on every page load: role changes, school joins and kicks
+  // show up without logging out (and a kicked member is sent to the join page)
+  API.get('/auth/me').then((fresh) => {
+    API.saveSession({ token: API.token(), user: fresh });
+    if (!fresh.school_id) { location.href = 'setup.html'; return; }
+    if (fresh.role !== user?.role || fresh.school_name !== user?.school_name) {
+      location.reload(); // stored session updated first — reload renders the new role
+    }
+  }).catch(() => { /* network hiccup — keep the cached session */ });
+
   const rail = host.querySelector('#rail');
   const scrim = host.querySelector('#rail-scrim');
   host.querySelector('#rail-fab').addEventListener('click', () => {
