@@ -32,6 +32,17 @@ CREATE TABLE IF NOT EXISTS teacher_groups (
   PRIMARY KEY (teacher_id, group_id)
 );
 
+-- Subjects: the curriculum containers (Math, Biology…). Admin creates them and
+-- assigns each to one teacher; lessons are published inside them.
+CREATE TABLE IF NOT EXISTS subjects (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  school_id  INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (school_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   name          TEXT NOT NULL,
@@ -57,7 +68,8 @@ CREATE TABLE IF NOT EXISTS courses (
   credits    INTEGER NOT NULL DEFAULT 3,
   teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   group_id   INTEGER REFERENCES groups(id) ON DELETE SET NULL,
-  school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE
+  school_id  INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+  subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS grades (
@@ -206,7 +218,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 CREATE TABLE IF NOT EXISTS ai_materials (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   course_id   INTEGER REFERENCES courses(id) ON DELETE SET NULL, -- set once the pack is published
-  group_id    INTEGER REFERENCES groups(id) ON DELETE SET NULL,  -- the school group this material targets
+  group_id    INTEGER REFERENCES groups(id) ON DELETE SET NULL,  -- legacy: the school group this material targeted
+  subject_id  INTEGER REFERENCES subjects(id) ON DELETE SET NULL, -- the subject this material is a lesson of
   teacher_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   images      TEXT NOT NULL DEFAULT '[]', -- JSON array of upload file paths
   extracted   TEXT NOT NULL DEFAULT '',   -- what Gemini read from the photos

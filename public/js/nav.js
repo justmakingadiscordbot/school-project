@@ -9,7 +9,7 @@
 
   const links = [
     ['dashboard.html', 'Dashboard'],
-    ['courses.html', 'Courses'],
+    ['subjects.html', 'Subjects'],
     ['chats.html', 'Chats'],
     ['announcements.html', 'News'],
   ];

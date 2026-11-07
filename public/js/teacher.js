@@ -4,7 +4,7 @@
   const me = API.requireLogin();
   if (!['teacher', 'admin'].includes(me.role)) location.href = 'dashboard.html';
 
-  const groupSel = document.getElementById('tz-group');
+  const subjectSel = document.getElementById('tz-subject');
   const fileInput = document.getElementById('tz-images');
   const analyzeBtn = document.getElementById('tz-analyze');
   const previews = document.getElementById('tz-previews');
@@ -21,13 +21,13 @@
   };
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-  // 1. the groups this teacher was granted
-  let myGroups = [];
-  try { myGroups = await API.get('/groups'); } catch (err) { API.toast(err.message, 'err'); }
-  groupSel.innerHTML = myGroups
-    .map((g) => `<option value="${g.id}">${g.name}</option>`)
+  // 1. the subjects assigned to this teacher
+  let mySubjects = [];
+  try { mySubjects = await API.get('/subjects'); } catch (err) { API.toast(err.message, 'err'); }
+  subjectSel.innerHTML = mySubjects
+    .map((s) => `<option value="${s.id}">${s.name}</option>`)
     .join('');
-  if (!myGroups.length) API.toast('No groups assigned to you yet — ask the admin to grant access', 'err');
+  if (!mySubjects.length) API.toast('No subjects assigned to you yet — ask the admin to assign one', 'err');
 
   // 2. photos
   let files = [];
@@ -36,7 +36,7 @@
     previews.innerHTML = files
       .map((f) => `<img src="${URL.createObjectURL(f)}" alt="" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />`)
       .join('');
-    analyzeBtn.disabled = !files.length || !myGroups.length;
+    analyzeBtn.disabled = !files.length || !mySubjects.length;
   });
 
   const fileToDataUrl = (f) =>
@@ -56,7 +56,7 @@
     API.toast('Reading your photos…', 'info');
     try {
       const images = await Promise.all(files.map(fileToDataUrl));
-      const r = await API.post('/ai/materials/analyze', { group_id: Number(groupSel.value), images });
+      const r = await API.post('/ai/materials/analyze', { subject_id: Number(subjectSel.value), images });
       material = r.materialId;
       editingId = null;
       API.toast('Drafts ready — review below', 'gold');
@@ -262,8 +262,8 @@
     const hw = pick('homework');
     const test = pick('test');
     const title = document.getElementById('tz-title');
-    const groupName = groupSel.selectedOptions[0]?.textContent || 'this group';
-    if (!title.value) title.value = `${groupName} — new course`;
+    const subjectName = subjectSel.selectedOptions[0]?.textContent || 'this subject';
+    if (!title.value) title.value = `${subjectName} — new lesson`;
     const hwOk = hw.length === 15;
     const exOk = test.length === 5;
     goBtn.disabled = !(hwOk && exOk);

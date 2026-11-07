@@ -6,10 +6,10 @@ const { authRequired, requireRole } = require('../middleware/auth');
 const router = express.Router();
 const staffOnly = [authRequired, requireRole('teacher', 'admin')];
 
-// Curriculum analysis (teacher uploads photos for a group, Gemini reads them)
+// Curriculum analysis (teacher uploads photos for their subject, Gemini reads them)
 router.post('/materials/analyze', ...staffOnly, (req, res, next) => {
   service
-    .analyzeCurriculum(req.user, Number(req.body.group_id), req.body.images)
+    .analyzeCurriculum(req.user, Number(req.body.subject_id), req.body.images)
     .then((r) => res.status(201).json(r))
     .catch(next);
 });

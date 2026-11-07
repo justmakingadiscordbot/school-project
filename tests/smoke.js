@@ -99,11 +99,22 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const kidGroups = await api('/groups', { token: kid.token });
   check('the other school sees none of them', kidGroups.status === 200 && kidGroups.data.length === 0);
 
-  // ---- course record (admin opens it; the AI flow creates its own) ----
-  const course = await api('/courses', { token: admin.token, method: 'POST', body: { code: 'CS101', title: 'Intro to Programming', group_id: groupId } });
-  check('admin opens a course record', course.status === 201 && course.data.code === 'CS101' && course.data.group_id === groupId, JSON.stringify(course.data));
+  // ---- subjects: the curriculum layer (admin creates, assigns one teacher) ----
+  const subj = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Biology', teacher_id: teacher.user.id } });
+  check('admin creates a subject assigned to the teacher', subj.status === 201 && subj.data.subject.teacher_name === 'Ms. Harper', JSON.stringify(subj.data).slice(0, 140));
+  const subjectId = subj.data.subject.id;
+  const subjStudent = (await api('/subjects', { token: student.token })).data;
+  check('students see their school subjects', subjStudent.length === 1 && subjStudent[0].name === 'Biology');
+  const subjKid = (await api('/subjects', { token: kid.token })).data;
+  check('the other school sees no subjects', subjKid.length === 0);
+  const subjWrongTeacher = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Physics', teacher_id: kid.user.id } });
+  check('subjects cannot be assigned across schools', subjWrongTeacher.status === 404);
+
+  // ---- course record inside the subject (admin opens it; the AI lesson flow creates its own) ----
+  const course = await api('/courses', { token: admin.token, method: 'POST', body: { code: 'CS101', title: 'Intro to Programming', subject_id: subjectId } });
+  check('admin opens a course record in the subject', course.status === 201 && course.data.code === 'CS101' && course.data.subject_id === subjectId, JSON.stringify(course.data));
   const myCourses = await api('/courses', { token: student.token });
-  check('student sees the group course', myCourses.data.length === 1 && myCourses.data[0].code === 'CS101');
+  check('student sees the school course', myCourses.data.length === 1 && myCourses.data[0].code === 'CS101');
   const kidCourses = await api('/courses', { token: kid.token });
   check('the other school sees no courses', kidCourses.status === 200 && kidCourses.data.length === 0);
   const rogueCourse = await api('/courses', { token: student.token, method: 'POST', body: { code: 'NOPE', title: 'x' } });

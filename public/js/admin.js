@@ -29,48 +29,58 @@
     }
   } catch (err) { API.toast(err.message, 'err'); }
 
-  // ---------- courses (admin opens real course records) ----------
-  function populateCourseGroups() {
-    const sel = document.getElementById('course-group');
-    sel.innerHTML =
-      '<option value="">(school-wide)</option>' +
-      treeCache.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
-  }
-
-  async function loadCourses() {
-    const courses = await API.get('/courses');
-    const box = document.getElementById('course-list');
-    box.innerHTML = courses
+  // ---------- subjects (admin creates the curriculum, assigns teachers) ----------
+  async function loadSubjects() {
+    const subjects = await API.get('/subjects');
+    const box = document.getElementById('subject-list');
+    box.innerHTML = subjects
       .map(
-        (c) => `<div class="review-card">
-        <strong>${c.code}</strong> ${c.title}
-        <span class="muted">group: ${c.group_name || 'school-wide'} · teacher: ${c.teacher_name || 'unassigned'} · ${c.students_count} students</span>
+        (s) => `<div class="review-card" data-subject="${s.id}">
+        <div class="review-actions" style="justify-content:space-between;align-items:baseline">
+          <span><strong>${s.name}</strong> <span class="muted">· teacher: ${s.teacher_name || 'unassigned'} · ${s.lessons_count} lesson${s.lessons_count === 1 ? '' : 's'}</span></span>
+          <button class="btn btn-danger btn-sm" data-sdel="${s.id}">Delete</button>
+        </div>
       </div>`
       )
-      .join('') || '<p class="muted">No courses yet — open one above or publish from the Teacher Zone.</p>';
+      .join('') || '<p class="muted">No subjects yet — create one above.</p>';
+    box.querySelectorAll('[data-sdel]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        if (!confirm('Delete this subject? Its lessons lose their subject home.')) return;
+        try {
+          await API.del(`/subjects/${btn.dataset.sdel}`);
+          API.toast('Subject deleted', 'ok');
+          await loadSubjects();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
   }
 
-  async function refreshPickers() {
-    populateCourseGroups();
-    await loadCourses();
+  function populateSubjectTeachers() {
+    const sel = document.getElementById('subject-teacher');
+    sel.innerHTML = teachers
+      .map((t) => `<option value="${t.id}">${t.name}</option>`)
+      .join('') || '<option value="">(no teachers yet)</option>';
   }
 
-  document.getElementById('course-form').addEventListener('submit', async (e) => {
+  document.getElementById('subject-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const r = await API.post('/courses', {
-        code: document.getElementById('course-code').value,
-        title: document.getElementById('course-title').value,
-        credits: Number(document.getElementById('course-credits').value) || 3,
-        group_id: document.getElementById('course-group').value ? Number(document.getElementById('course-group').value) : null,
+      const r = await API.post('/subjects', {
+        name: document.getElementById('subject-name').value,
+        teacher_id: document.getElementById('subject-teacher').value || null,
       });
-      API.toast(`Course ${r.code} opened`, 'gold');
+      API.toast(`Subject "${r.subject.name}" created`, 'gold');
       e.target.reset();
-      await refreshPickers();
+      await loadSubjects();
     } catch (err) {
       API.toast(err.message, 'err');
     }
   });
+
+  async function refreshPickers() {
+    populateSubjectTeachers();
+    await loadSubjects();
+  }
 
   async function loadPickers() {
     teachers = (await API.get('/admin/users')).filter((u) => u.role === 'teacher' || u.role === 'admin');

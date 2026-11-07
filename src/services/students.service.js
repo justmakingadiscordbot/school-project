@@ -31,17 +31,13 @@ function get(viewer, id) {
     )
     .get(id);
   if (!student || (viewer && student.school_id !== viewer.school_id)) throw new ApiError(404, 'Student not found');
-  // courses of the student's group (every pack published for it)
-  if (student.group_id) {
-    student.courses = db
-      .prepare(
-        `SELECT c.id, c.code, c.title, c.credits FROM courses c
-          WHERE c.group_id = ? ORDER BY c.id DESC`
-      )
-      .all(student.group_id);
-  } else {
-    student.courses = [];
-  }
+  // courses of the student's school (every lesson record in it)
+  student.courses = db
+    .prepare(
+      `SELECT c.id, c.code, c.title, c.credits FROM courses c
+        WHERE c.school_id = ? ORDER BY c.id DESC`
+    )
+    .all(student.school_id);
   student.grades = db
     .prepare(
       `SELECT g.score, g.max_score, g.term, c.code, c.title FROM grades g

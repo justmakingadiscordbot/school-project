@@ -9,6 +9,7 @@ const { buildPdf } = require('../utils/pdf');
 const config = require('../config');
 const quizzes = require('./quizzes.service');
 const groups = require('./groups.service');
+const subjects = require('./subjects.service');
 const { EXAM_QUESTION_COUNT, HOMEWORK_QUESTION_COUNT } = require('../config/content');
 
 const uploadsDir = path.resolve(__dirname, '../..', config.ai.uploadsDir);
@@ -25,15 +26,14 @@ const ANALYZE_SYSTEM =
   'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
   'You also author fair quiz questions whose answer keys are unambiguous and factual.';
 
-// 1. Analyze curriculum photos for a school group
-async function analyzeCurriculum(teacher, groupId, images = []) {
+// 1. Analyze curriculum photos for a subject (the lesson's teaching material)
+async function analyzeCurriculum(teacher, subjectId, images = []) {
   if (!Array.isArray(images) || images.length === 0) {
     throw new ApiError(400, 'Upload at least one photo of the curriculum material');
   }
   if (images.length > 8) throw new ApiError(400, 'Up to 8 photos per analysis — split big curricula');
 
-  const group = groups.assertGroupExists(groupId);
-  groups.assertTeacherAuthorized(teacher, groupId);
+  const subject = subjects.assertSubjectAuthorized(teacher, subjectId);
 
   // Decode + persist each photo ONCE, collect inline parts for Gemini
   const parsed = images.map((img) => {
@@ -47,7 +47,7 @@ async function analyzeCurriculum(teacher, groupId, images = []) {
   });
 
   const prompt =
-    `This material will become one course for the student group "${group.name}".\n` +
+    `This material will become one lesson inside the subject "${subject.name}".\n` +
     'These are photos of the teaching material. Read every bit of text. ' +
     'Return STRICT JSON with exactly this shape:\n' +
     '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
@@ -79,9 +79,9 @@ async function analyzeCurriculum(teacher, groupId, images = []) {
     });
 
   const info = db
-    .prepare('INSERT INTO ai_materials (group_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?)')
+    .prepare('INSERT INTO ai_materials (subject_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?)')
     .run(
-      groupId,
+      subject.id,
       teacher.id,
       JSON.stringify(parsed.map((p) => ({ file: p.file, mime: p.mime }))),
       JSON.stringify({ summary, keyTopics, questions }),
@@ -194,9 +194,9 @@ function editQuestion(user, questionId, { prompt, answer, options, points, type 
   return { id: questionId, updated: true, type: shaped.type };
 }
 
-// One-button course publish: chosen questions split into homework + exam,
-// a course record is created for the group, an explainer PDF is written,
-// and the material becomes the course pack students open.
+// One-button lesson publish: chosen questions split into homework + exam,
+// a course record is created inside the subject, an explainer PDF is written,
+// and the material becomes the lesson pack students open.
 async function publishCourse(user, materialId, {
   title,
   reward_points = 2,
@@ -204,7 +204,7 @@ async function publishCourse(user, materialId, {
   exam_due_at = null,
   homework_question_ids = null,
   exam_question_ids = null,
-  group_id = null,
+  subject_id = null,
 }) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
@@ -213,10 +213,9 @@ async function publishCourse(user, materialId, {
   if (!title || !String(title).trim()) throw new ApiError(400, 'Give the course a title');
   title = String(title).trim();
 
-  const groupId = material.group_id || (group_id != null ? Number(group_id) : null);
-  if (!groupId) throw new ApiError(400, 'Materials must belong to a school group before they become courses');
-  groups.assertTeacherAuthorized(user, groupId);
-  const group = groups.assertGroupExists(groupId);
+  const subjectId = material.subject_id || (subject_id != null ? Number(subject_id) : null);
+  if (!subjectId) throw new ApiError(400, 'Materials must belong to a subject before they become lessons');
+  const subject = subjects.assertSubjectAuthorized(user, subjectId);
 
   const chosenFor = (ids, label) => {
     let list;
@@ -249,14 +248,14 @@ async function publishCourse(user, materialId, {
     throw new ApiError(400, `An exam has exactly ${EXAM_QUESTION_COUNT} questions (picked ${exam.length})`);
   }
 
-  // the pack hangs off its own course record for this group
+  // the pack hangs off its own course record inside the subject
   let code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
   while (db.prepare('SELECT 1 FROM courses WHERE code = ?').get(code)) {
     code = `C-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
   }
   const courseInfo = db
-    .prepare('INSERT INTO courses (code, title, teacher_id, group_id, school_id) VALUES (?, ?, ?, ?, ?)')
-    .run(code, title, user.id, groupId, group.school_id);
+    .prepare('INSERT INTO courses (code, title, teacher_id, subject_id, school_id) VALUES (?, ?, ?, ?, ?)')
+    .run(code, title, user.id, subject.id, subject.school_id);
   const courseId = courseInfo.lastInsertRowid;
 
   const day = (n) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString();
@@ -297,7 +296,7 @@ async function publishCourse(user, materialId, {
   return {
     courseId: materialId,
     courseRecordId: courseId,
-    group: group.name,
+    subject: subject.name,
     title,
     homework: { quizId: hwQuiz.id, questions: homework.length, due_at: hwDue },
     exam: { quizId: exQuiz.id, questions: exam.length, due_at: exDue },
@@ -310,13 +309,13 @@ async function generateExplainerPdf(user, materialId) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
-  const group = material.group_id ? db.prepare('SELECT name FROM groups WHERE id = ?').get(material.group_id) : null;
+  const subject = material.subject_id ? db.prepare('SELECT name FROM subjects WHERE id = ?').get(material.subject_id) : null;
 
   const doc = await gemini.generateJson(
     [
       {
         text:
-          `Material title: "${material.title || 'Course material'}" (for ${group ? `student group ${group.name}` : 'the school'}). \n` +
+          `Material title: "${material.title || 'Lesson material'}" (for ${subject ? `subject ${subject.name}` : 'the school'}). \n` +
           'Here is the analyzed curriculum material:\n' +
           (material.extracted || '') + '\n\n' +
           'Write a complete, student-friendly STUDY HANDOUT that teaches EVERY part of this material. ' +
@@ -339,7 +338,7 @@ async function generateExplainerPdf(user, materialId) {
       title: doc.title || material.title || 'Course explainer',
       sections: Array.isArray(doc.sections) ? doc.sections : [],
       meta: {
-        group: group?.name || null,
+        subject: subject?.name || null,
         intro: doc.intro || null,
         course: material.title || null,
         keyTerms: Array.isArray(doc.keyTerms) ? doc.keyTerms : [],
@@ -386,7 +385,7 @@ async function tutorAsk(student, materialId, question) {
 
   const roleLabel = { student: 'Student', ai: 'Tutor' };
   const context = [
-    `Course: ${pack.pack.title} (student group: ${pack.pack.group_name})`,
+    `Lesson: ${pack.pack.title} (subject: ${pack.pack.subject_name || 'school-wide'})`,
     pack.pack.summary ? `Course explainer:\n${pack.pack.summary}` : '',
     pack.pack.keyTopics?.length ? `Key topics: ${pack.pack.keyTopics.join(', ')}` : '',
     note ? `IMPORTANT personalization for THIS student from their teacher: ${note.note}` : '',
@@ -468,13 +467,13 @@ function packScopeWhere(user) {
   if (user.role === 'teacher') {
     return {
       where:
-        ' AND c.school_id = ? AND (m.teacher_id = ? OR m.group_id IN (SELECT group_id FROM teacher_groups WHERE teacher_id = ?))',
+        ' AND c.school_id = ? AND (m.teacher_id = ? OR c.subject_id IN (SELECT id FROM subjects WHERE teacher_id = ?))',
       params: [user.school_id, user.id, user.id],
     };
   }
   return {
-    where: ' AND c.group_id = (SELECT group_id FROM users WHERE id = ?)',
-    params: [user.id],
+    where: ' AND c.school_id = ?',
+    params: [user.school_id],
   };
 }
 
@@ -494,12 +493,12 @@ function listPacks(user) {
   const scope = packScopeWhere(user);
   const rows = db
     .prepare(
-      `SELECT m.id, m.title, m.summary, m.extracted, m.created_at, m.course_id, m.group_id, m.teacher_id,
+      `SELECT m.id, m.title, m.summary, m.extracted, m.created_at, m.course_id, m.subject_id, m.teacher_id,
               c.code AS course_code, c.title AS course_title,
-              g.name AS group_name, u.name AS teacher_name
+              sub.name AS subject_name, u.name AS teacher_name
          FROM ai_materials m
          JOIN courses c ON c.id = m.course_id
-         LEFT JOIN groups g ON g.id = m.group_id
+         LEFT JOIN subjects sub ON sub.id = m.subject_id
          LEFT JOIN users u ON u.id = m.teacher_id
         WHERE m.is_course = 1${scope.where}
         ORDER BY m.id DESC`
@@ -509,6 +508,8 @@ function listPacks(user) {
     const t = packQuizzes(p.id, { studentId: user.role === 'student' ? user.id : null });
     p.homework = t.homework;
     p.exam = t.exam;
+    // a lesson is completed once the student solved both its homework and its exam
+    p.completed = user.role === 'student' ? !!(t.homework?.attempted && t.exam?.attempted) : false;
     p.docs = listDocs(p.id);
     p.mine = p.teacher_id === user.id;
     p.summary = packSummarySnippet(p);
@@ -523,10 +524,10 @@ function packDetail(user, packId) {
   const pack = db
     .prepare(
       `SELECT m.*, c.code AS course_code, c.title AS course_title,
-              g.name AS group_name, u.name AS teacher_name
+              sub.name AS subject_name, u.name AS teacher_name
          FROM ai_materials m
          JOIN courses c ON c.id = m.course_id
-         LEFT JOIN groups g ON g.id = m.group_id
+         LEFT JOIN subjects sub ON sub.id = m.subject_id
          LEFT JOIN users u ON u.id = m.teacher_id
         WHERE m.id = ? AND m.is_course = 1${scope.where}`
     )
@@ -553,6 +554,8 @@ function packDetail(user, packId) {
     pack,
     homework: panels.homework,
     exam: panels.exam,
+    completed:
+      user.role === 'student' ? !!(panels.homework?.attempted && panels.exam?.attempted) : false,
     docs: listDocs(packId),
     isOwner,
   };
@@ -601,7 +604,7 @@ async function coachAsk(student, question) {
 
   const context = [
     packs.length
-      ? `THE STUDENT COURSE PACKS:\n${packs.map((p) => `- ${p.title} (${p.group_name}, teacher ${p.teacher_name}): ${p.summary || 'no summary yet'}`).join('\n')}`
+      ? `THE STUDENT LESSONS:\n${packs.map((p) => `- ${p.title} (${p.subject_name || 'no subject'}, teacher ${p.teacher_name}): ${p.summary || 'no summary yet'}`).join('\n')}`
       : 'The student has no course packs yet — give general study help and encourage them.',
     weak.length
       ? `QUESTIONS THE STUDENT GOT WRONG RECENTLY (weak spots):\n${weak.map((w) => `- ${w}`).join('\n')}`

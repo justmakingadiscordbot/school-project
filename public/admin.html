@@ -43,17 +43,16 @@
     </section>
 
     <section class="card reveal" style="--d:.08s">
-      <h2>Courses</h2>
-      <form id="course-form" class="post-form">
-        <input type="text" id="course-code" placeholder="Code (e.g. CS101)" required />
-        <input type="text" id="course-title" placeholder="Course title" required />
-        <input type="number" id="course-credits" placeholder="Credits" value="3" min="0" style="max-width:7rem" />
-        <label style="max-width:14rem">Group
-          <select id="course-group"><option value="">(school-wide)</option></select>
+      <h2>Subjects</h2>
+      <p class="muted" style="font-size:.84rem;margin:-.4rem 0 .8rem">Create the curriculum containers (Math, Biology…) and assign each to one teacher — their lessons land inside.</p>
+      <form id="subject-form" class="post-form">
+        <input type="text" id="subject-name" placeholder="Subject name (e.g. Biology)" required />
+        <label style="max-width:14rem">Assigned teacher
+          <select id="subject-teacher"></select>
         </label>
-        <button class="btn btn-primary" type="submit">Open course</button>
+        <button class="btn btn-primary" type="submit">Create subject</button>
       </form>
-      <div id="course-list" style="margin-top:.8rem"></div>
+      <div id="subject-list" style="margin-top:.8rem"></div>
     </section>
 
     <section class="card reveal" style="--d:.16s">

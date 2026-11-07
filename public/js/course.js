@@ -29,11 +29,19 @@
   const { pack, homework, exam, docs } = data;
   const isOwner = data.isOwner;
 
-  document.getElementById('c-title').textContent = pack.title || 'Course';
+  document.getElementById('c-title').textContent = pack.title || 'Lesson';
   document.getElementById('c-meta').textContent =
-    `${pack.group_name} · teacher: ${pack.teacher_name}`;
+    `${pack.subject_name ? 'subject: ' + pack.subject_name + ' · ' : ''}teacher: ${pack.teacher_name}`;
 
   tabsNav.hidden = false;
+  // completed banner: the student solved both the homework and the exam
+  if (data.completed && isStudent) {
+    const banner = document.createElement('div');
+    banner.className = 'panel-card result-ok reveal';
+    banner.style.marginBottom = '1rem';
+    banner.innerHTML = '<span class="badge-pass">Lesson completed</span> <span class="muted"> — you solved the homework and the exam. Nicely done!</span>';
+    tabsNav.before(banner);
+  }
   let active = params.get('t') || 'pdf';
 
   function activate(tab) {
