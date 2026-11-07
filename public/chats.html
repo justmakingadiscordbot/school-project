@@ -27,12 +27,7 @@
           <h2>Conversations</h2>
         </div>
         <div class="chat-list" id="room-list"></div>
-        <button type="button" class="btn btn-ghost btn-sm" id="new-room-btn" style="margin:.45rem;border:1.5px solid var(--ink)">+ New study group</button>
-        <form id="room-form" class="post-form" hidden style="margin:.45rem;border-top:1px solid var(--border);padding-top:.6rem">
-          <input type="text" id="room-name" placeholder="Study group name" required />
-          <div id="room-contacts" style="max-height:9rem;overflow:auto;margin:.5rem 0"></div>
-          <button class="btn btn-primary" type="submit">Create</button>
-        </form>
+        <p class="muted" style="padding:.5rem .7rem;font-size:.76rem">Rooms are made by your school — every class and group gets its own automatically.</p>
       </aside>
 
       <section class="chat-side reveal" id="chat-panel" style="--d:.1s">
@@ -47,6 +42,7 @@
   </main>
 
   <script src="js/api.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/chats.js"></script>
 </body>

@@ -53,17 +53,44 @@
 
   analyzeBtn.addEventListener('click', async () => {
     analyzeBtn.disabled = true;
-    API.toast('Reading your photos…', 'info');
+    // progress UI: staged bar while the AI reads the photos and writes drafts
+    const progressBox = document.getElementById('tz-progress');
+    const bar = document.getElementById('tz-progress-bar');
+    const num = document.getElementById('tz-progress-num');
+    const label = document.getElementById('tz-progress-label');
+    progressBox.hidden = false;
+    let pct = 0;
+    let stage = 0;
+    const stages = [
+      [8, 'Uploading your photos…'],
+      [22, 'AI is reading your photos…'],
+      [45, 'Understanding the material…'],
+      [68, 'Writing 20 draft questions…'],
+      [88, 'Almost there — checking the drafts…'],
+    ];
+    const tick = setInterval(() => {
+      pct = Math.min(95, pct + 2 + Math.random() * 3);
+      bar.style.width = pct + '%';
+      num.textContent = Math.round(pct) + '%';
+      if (stage < stages.length && pct >= stages[stage][0]) label.textContent = stages[stage++][1];
+    }, 350);
     try {
       const images = await Promise.all(files.map(fileToDataUrl));
       const r = await API.post('/ai/materials/analyze', { subject_id: Number(subjectSel.value), images });
+      clearInterval(tick);
+      bar.style.width = '100%';
+      num.textContent = '100%';
+      label.textContent = 'Done — drafts are ready below.';
       material = r.materialId;
       editingId = null;
       API.toast('Drafts ready — review below', 'gold');
       work.hidden = false;
       await loadWork();
       work.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => { progressBox.hidden = true; }, 1500);
     } catch (err) {
+      clearInterval(tick);
+      progressBox.hidden = true;
       API.toast(err.message, 'err');
     }
     analyzeBtn.disabled = false;

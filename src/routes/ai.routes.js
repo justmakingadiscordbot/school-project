@@ -80,7 +80,7 @@ router.get('/course-packs/:id', authRequired, (req, res) => {
 
 // tutor chat + history (per course pack, students only)
 router.post('/materials/:id/tutor', authRequired, requireRole('student'), (req, res, next) => {
-  service.tutorAsk(req.user, Number(req.params.id), req.body.question).then((r) => res.json(r)).catch(next);
+  service.tutorAsk(req.user, Number(req.params.id), req.body.question, req.body.lang).then((r) => res.json(r)).catch(next);
 });
 
 router.get('/materials/:id/tutor', authRequired, requireRole('student'), (req, res, next) => {
@@ -93,7 +93,7 @@ router.get('/materials/:id/tutor', authRequired, requireRole('student'), (req, r
 
 // general AI assistant: cross-course coach for the student (weak spots + what to study)
 router.post('/coach', authRequired, requireRole('student'), (req, res, next) => {
-  service.coachAsk(req.user, req.body.question).then((r) => res.json(r)).catch(next);
+  service.coachAsk(req.user, req.body.question, req.body.lang).then((r) => res.json(r)).catch(next);
 });
 
 router.get('/coach', authRequired, requireRole('student'), (req, res) => {

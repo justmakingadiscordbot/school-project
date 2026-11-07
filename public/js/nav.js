@@ -11,7 +11,6 @@
     ['dashboard.html', 'Dashboard'],
     ['subjects.html', 'Subjects'],
     ['chats.html', 'Chats'],
-    ['announcements.html', 'News'],
   ];
   // the market/wallet economy is student-only — admins manage it instead
   if (user?.role === 'student') {
@@ -31,6 +30,19 @@
   const initials = (user?.name || '?')
     .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
   const activePath = location.pathname;
+  const L = (key) => (window.I18N ? I18N.t(key) : key);
+
+  const sectionKey = {
+    'dashboard.html': 'dashboard',
+    'subjects.html': 'subjects',
+    'assistant.html': 'assistant',
+    'wallet.html': 'wallet',
+    'market.html': 'market',
+    'chats.html': 'chats',
+    'teacher.html': 'teacherzone',
+    'students.html': 'students',
+    'admin.html': 'admin',
+  };
 
   host.innerHTML = `
     <button class="rail-fab" id="rail-fab" aria-label="Menu"><img src="assets/icon-192.png" alt="School Portal" /></button>
@@ -47,20 +59,27 @@
           ${user?.school_name ? `<small class="rail-school">${user.school_name}</small>` : ''}
         </span>
       </div>
-      <span class="rail-label">Sections</span>
+      <span class="rail-label">${L('sections')}</span>
       <nav class="rail-links">
         ${links
           .map(([href, label]) =>
-            `<a href="${href}" ${activePath.endsWith(href) ? 'class="active"' : ''}>${label}</a>`)
+            `<a href="${href}" ${activePath.endsWith(href) ? 'class="active"' : ''}>${L(sectionKey[href]) || label}</a>`)
           .join('')}
       </nav>
       <div class="rail-foot">
-        <button class="btn btn-ghost btn-block" id="rail-logout">Log out</button>
+        <button class="btn btn-ghost btn-block" id="rail-lang" style="margin-bottom:.5rem">${I18N.current() === 'ar' ? 'English' : 'عربي'}</button>
+        <button class="btn btn-ghost btn-block" id="rail-logout">${L('logout')}</button>
       </div>
     </aside>
     <div class="rail-scrim" id="rail-scrim"></div>`;
 
   document.body.classList.add('has-rail');
+  I18N.apply();
+
+  host.querySelector('#rail-lang').addEventListener('click', () => {
+    I18N.toggle();
+    location.reload(); // re-render the page in the new language
+  });
 
   const rail = host.querySelector('#rail');
   const scrim = host.querySelector('#rail-scrim');

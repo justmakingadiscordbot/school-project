@@ -40,13 +40,14 @@ function canUse(room, user) {
   return false;
 }
 
-// students create their own study rooms; admins create official scoped rooms
+// every room is created by the school: admins only (groups/classes also spawn their
+// rooms automatically when the admin builds the tree)
 function createRoom(user, { name, audience = 'custom', group_id = null, class_id = null, members = [] }) {
   requireFields({ name }, ['name']);
   const custom = String(audience).toLowerCase();
 
   if (user.role !== 'admin') {
-    if (custom !== 'custom') throw new ApiError(403, 'Only admins create rooms for a group or a class');
+    throw new ApiError(403, 'Chat rooms are made by the school — ask your admin');
   }
 
   const tx = db.transaction(() => {
@@ -162,6 +163,21 @@ function removeMember(admin, roomId, userId) {
   return { removed: info.changes };
 }
 
+// Admin: rename any room of their school
+function renameRoom(admin, roomId, { name }) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Only admins rename rooms');
+  requireFields({ name }, ['name']);
+  const clean = String(name).trim();
+  const room = db.prepare('SELECT * FROM chat_groups WHERE id = ?').get(roomId);
+  if (!room) throw new ApiError(404, 'Room not found');
+  const ownerSchool = room.group_id
+    ? db.prepare('SELECT school_id FROM groups WHERE id = ?').get(room.group_id)?.school_id
+    : db.prepare('SELECT school_id FROM users WHERE id = ?').get(room.owner_id)?.school_id;
+  if (ownerSchool !== admin.school_id) throw new ApiError(403, 'That room belongs to another school');
+  db.prepare('UPDATE chat_groups SET name = ? WHERE id = ?').run(clean, roomId);
+  return { id: roomId, name: clean };
+}
+
 // All rooms for the admin manager (with their scope) — their school only
 function allRooms(admin) {
   if (admin?.role !== 'admin') throw new ApiError(403, 'Admins only');
@@ -270,7 +286,7 @@ function contacts(user) {
 }
 
 module.exports = {
-  createRoom, listRooms, roomMessages, sendRoom,
+  createRoom, listRooms, roomMessages, sendRoom, renameRoom,
   addMembers, removeMember, allRooms, roomMembers,
   startDm, dmMessages, sendDm, dmPeers, contacts,
 };

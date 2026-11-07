@@ -17,10 +17,10 @@
       <img class="auth-icon" src="assets/icon-192.png" alt="School Portal" />
       <span class="auth-mark">School Portal</span>
     </header>
-    <h1>Create your <span class="grad-text">student account</span></h1>
+    <h1 data-i18n="createaccount"></h1>
     <form id="register-form">
-      <label>Full name <input type="text" id="name" required autocomplete="name" /></label>
-      <label>Email <input type="email" id="email" required autocomplete="email" /></label>
+      <label data-i18n="full_name"></label> <input type="text" id="name" required autocomplete="name" />
+      <label data-i18n="email"></label> <input type="email" id="email" required autocomplete="email" />
       <label>Password (6+ characters)
         <span class="pw-wrap">
           <input type="password" id="password" required minlength="6" autocomplete="new-password" />
@@ -38,6 +38,7 @@
     <p class="auth-alt">Already registered? <a href="login.html">Log in</a></p>
   </main>
   <script src="js/api.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/auth.js"></script>
 </body>
 </html>

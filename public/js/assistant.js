@@ -15,6 +15,18 @@
 
   const myInitials = (me.name || '?').split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
+  // exam lock: while an exam paper is open elsewhere, the coach refuses to help
+  function examLockActive() {
+    try {
+      const lock = JSON.parse(localStorage.getItem('sp_exam_lock') || 'null');
+      return !!(lock && lock.until > Date.now());
+    } catch { return false; }
+  }
+
+  function renderLock() {
+    list.innerHTML = '<p><span class="badge-fail">Exam in progress</span> <span class="muted">— the assistant is locked until you hand in your exam paper. Come back after you hand in.</span></p>';
+  }
+
   function render(msgs) {
     let last = null;
     list.innerHTML =
@@ -38,9 +50,26 @@
     list.scrollTop = list.scrollHeight;
   }
 
-  API.get('/ai/coach').then(render).catch(console.error);
+  API.get('/ai/coach').then((msgs) => { if (examLockActive()) return renderLock(); render(msgs); }).catch(console.error);
+  if (examLockActive()) renderLock();
+  setInterval(() => {
+    if (examLockActive()) {
+      if (!list.dataset.locked) {
+        renderLock();
+        list.dataset.locked = '1';
+      }
+    } else if (list.dataset.locked) {
+      delete list.dataset.locked;
+      API.get('/ai/coach').then(render).catch(console.error);
+    }
+  }, 1000);
 
   const send = async () => {
+    if (examLockActive()) {
+      renderLock();
+      list.dataset.locked = '1';
+      return;
+    }
     const question = input.value.trim();
     if (!question) return;
     input.value = '';
@@ -54,7 +83,7 @@
     list.appendChild(pending);
     list.scrollTop = list.scrollHeight;
     try {
-      await API.post('/ai/coach', { question });
+      await API.post('/ai/coach', { question, lang: I18N.current() });
       render(await API.get('/ai/coach'));
     } catch (err) {
       pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry.`;

@@ -48,8 +48,15 @@ function create(admin, { name }) {
   if (db.prepare('SELECT id FROM groups WHERE school_id = ? AND name = ?').get(admin.school_id, clean)) {
     throw new ApiError(409, 'A group with this name already exists in your school');
   }
-  const info = db.prepare('INSERT INTO groups (school_id, name) VALUES (?, ?)').run(admin.school_id, clean);
-  return detail(admin, info.lastInsertRowid);
+  const tx = db.transaction(() => {
+    const info = db.prepare('INSERT INTO groups (school_id, name) VALUES (?, ?)').run(admin.school_id, clean);
+    // every school group gets its own announcement room automatically
+    db.prepare("INSERT INTO chat_groups (name, owner_id, audience, group_id) VALUES (?, ?, 'group', ?)")
+      .run(`${clean} — Announcements`, admin.id, info.lastInsertRowid);
+    return info.lastInsertRowid;
+  });
+  const groupId = tx();
+  return detail(admin, groupId);
 }
 
 function remove(_admin, groupId) {
@@ -59,10 +66,19 @@ function remove(_admin, groupId) {
 }
 
 function addClass(_user, groupId, { name }) {
-  assertGroupExists(groupId);
+  const group = assertGroupExists(groupId);
   requireFields({ name }, ['name']);
-  const info = db.prepare('INSERT INTO classes (group_id, name) VALUES (?, ?)').run(groupId, String(name).trim());
-  return db.prepare('SELECT * FROM classes WHERE id = ?').get(info.lastInsertRowid);
+  const clean = String(name).trim();
+  const tx = db.transaction(() => {
+    const info = db.prepare('INSERT INTO classes (group_id, name) VALUES (?, ?)').run(groupId, clean);
+    // every class gets its own chat room automatically
+    db.prepare("INSERT INTO chat_groups (name, owner_id, audience, class_id, group_id) VALUES (?, ?, 'class', ?, ?)")
+      .run(`${clean} — Class Chat`, _user.id, info.lastInsertRowid, groupId);
+    return info.lastInsertRowid;
+  });
+  const classId = tx();
+  void group;
+  return db.prepare('SELECT * FROM classes WHERE id = ?').get(classId);
 }
 
 function removeClass(_admin, classId) {

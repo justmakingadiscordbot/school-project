@@ -4,8 +4,6 @@
   const myInitials = (me.name || '?').split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
   const roomList = document.getElementById('room-list');
-  const roomBtn = document.getElementById('new-room-btn');
-  const roomForm = document.getElementById('room-form');
   const panel = document.getElementById('msg-list');
   const chatTitle = document.getElementById('chat-title');
   const chatForm = document.getElementById('chat-form');
@@ -162,40 +160,6 @@
         await API.post(`/messages/dm/${mode.id}/messages`, { body });
         renderFlow(panel, await API.get(`/messages/dm/${mode.id}/messages`));
       }
-    } catch (err) {
-      API.toast(err.message, 'err');
-    }
-  });
-
-  roomBtn.addEventListener('click', async () => {
-    roomForm.hidden = !roomForm.hidden;
-    if (roomForm.hidden) return;
-    roomForm.querySelector('button[type=submit]').disabled = true;
-    try {
-      const contacts = await API.get('/messages/contacts');
-      document.getElementById('room-contacts').innerHTML = contacts
-        .map((c) => `<label style="display:flex;gap:.45rem;align-items:center;padding:.25rem 0;font-size:.88rem">
-        <input type="checkbox" value="${c.id}" style="width:auto" /> ${c.name} <span class="muted" style="font-size:.7rem;text-transform:uppercase">${c.role}</span>
-      </label>`)
-        .join('');
-      roomForm.querySelector('button[type=submit]').disabled = false;
-    } catch (err) {
-      API.toast(err.message, 'err');
-    }
-  });
-
-  roomForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const name = document.getElementById('room-name').value.trim();
-    const memberIds = [...document.querySelectorAll('#room-contacts input:checked')].map((c) => Number(c.value));
-    if (!name) return;
-    try {
-      const r = await API.post('/messages/groups', { name, audience: 'custom', members: memberIds });
-      API.toast(`Study group "${r.name}" created`, 'gold');
-      roomForm.reset();
-      roomForm.hidden = true;
-      await load();
-      await showRoom(r.roomId, name, 'study group');
     } catch (err) {
       API.toast(err.message, 'err');
     }

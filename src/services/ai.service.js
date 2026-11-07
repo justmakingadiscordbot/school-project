@@ -270,14 +270,32 @@ async function publishCourse(user, materialId, {
     kind: 'homework',
     due_at: hwDue,
   });
-  const exQuiz = quizzes.create(user, {
-    course_id: courseId,
-    title: `${title} — Exam`,
-    reward_points,
-    questions: exam,
-    kind: 'exam',
-    due_at: exDue,
+  // three exam papers (A/B/C) from the same questions — shuffled order and shuffled
+  // options per paper, so neighbours can't copy answers
+  const shuffle = (arr) => {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const variantOf = (q, i) => ({
+    ...q,
+    points: q.points,
+    options: Array.isArray(q.options) && q.options.length > 1 ? shuffle(q.options) : q.options,
   });
+  const exQuizzes = ['A', 'B', 'C'].map((label) =>
+    quizzes.create(user, {
+      course_id: courseId,
+      title: `${title} — Exam ${label}`,
+      reward_points,
+      questions: shuffle(exam).map(variantOf),
+      kind: 'exam',
+      due_at: exDue,
+    })
+  );
+  const exQuiz = exQuizzes[0];
   const all = [...homework, ...exam];
   const marks = all.map(() => '?').join(',');
   db.prepare(`UPDATE ai_questions SET status = 'published' WHERE id IN (${marks})`).run(...all.map((q) => q.id));
@@ -299,7 +317,7 @@ async function publishCourse(user, materialId, {
     subject: subject.name,
     title,
     homework: { quizId: hwQuiz.id, questions: homework.length, due_at: hwDue },
-    exam: { quizId: exQuiz.id, questions: exam.length, due_at: exDue },
+    exam: { quizId: exQuiz.id, questions: exam.length, due_at: exDue, variants: ['A', 'B', 'C'] },
     pdf,
   };
 }
@@ -373,7 +391,11 @@ const TUTOR_SYSTEM =
   'course material provided and general study help around it. Explain at a student level with short paragraphs, ' +
   'concrete examples, and when helpful, numbered steps. Keep answers under ~180 words unless asked for more.';
 
-async function tutorAsk(student, materialId, question) {
+const LANG_LINE = {
+  ar: 'Always reply in Modern Standard Arabic (clear, simple school Arabic).',
+  en: '',
+};
+async function tutorAsk(student, materialId, question, lang = 'en') {
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
   const pack = packDetail(student, materialId); // group/visibility guards run here
@@ -395,7 +417,7 @@ async function tutorAsk(student, materialId, question) {
     { text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}` },
   ];
 
-  const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM });
+  const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + (LANG_LINE[lang] || '') });
 
   const ins = db.prepare('INSERT INTO ai_tutor (material_id, student_id, role, text) VALUES (?, ?, ?, ?)');
   ins.run(materialId, student.id, 'student', String(question).slice(0, 2000));
@@ -413,19 +435,20 @@ function tutorHistory(studentId, materialId) {
 // Course packs: a published material with its homework + exam + PDF panels.
 
 function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
+  const out = { homework: null, exam: null, examVariants: 0 };
+  const material = db.prepare('SELECT course_id FROM ai_materials WHERE id = ?').get(materialId);
+  if (!material?.course_id) return out;
+
+  // every paper of this lesson's course record — the three exam variants included
   const rows = db
-    .prepare(
-      `SELECT q.id, q.title, q.kind, q.due_at, q.reward_points
-         FROM ai_questions aq JOIN quizzes q ON q.id = aq.quiz_id
-        WHERE aq.material_id = ? AND aq.status = 'published'
-        ORDER BY q.id`
-    )
-    .all(materialId);
-  const seen = new Set();
-  const out = { homework: null, exam: null };
-  for (const q of rows) {
-    if (seen.has(q.id)) continue;
-    seen.add(q.id);
+    .prepare('SELECT id, title, kind, due_at, reward_points FROM quizzes WHERE course_id = ? ORDER BY id')
+    .all(material.course_id);
+  const homeworkRow = rows.find((q) => q.kind === 'homework');
+  const examRows = rows.filter((q) => q.kind === 'exam');
+  out.examVariants = examRows.length;
+
+  const entryFor = (q) => {
+    if (!q) return null;
     const questions = keys
       ? questionsWithKeysLike(q.id)
       : db.prepare('SELECT id, prompt, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
@@ -436,16 +459,25 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
         delete one.options;
       }
     });
-    const entry = {
+    return {
       ...q,
       questions,
       attempted: studentId
         ? !!db.prepare('SELECT 1 FROM quiz_attempts WHERE quiz_id = ? AND student_id = ?').get(q.id, studentId)
         : false,
     };
-    if (q.kind === 'homework' && !out.homework) out.homework = entry;
-    if (q.kind === 'exam' && !out.exam) out.exam = entry;
+  };
+
+  out.homework = entryFor(homeworkRow);
+  // each student sits their own exam variant (stable pick across A/B/C) — no copying
+  let exam = examRows[0] || null;
+  let variant = examRows.length > 1 ? 'A' : null;
+  if (examRows.length > 1 && studentId) {
+    exam = examRows[studentId % examRows.length];
+    variant = ['A', 'B', 'C'][examRows.indexOf(exam)] || 'A';
   }
+  out.exam = entryFor(exam);
+  if (out.exam && variant) out.exam.variant = variant;
   return out;
 }
 
@@ -592,7 +624,7 @@ function coachWeakSpots(studentId, schoolId) {
   return wrong.slice(0, 15);
 }
 
-async function coachAsk(student, question) {
+async function coachAsk(student, question, lang = 'en') {
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
   const packs = listPacks(student); // school scoping runs inside
@@ -619,7 +651,7 @@ async function coachAsk(student, question) {
     },
   ];
 
-  const answer = await gemini.generate(parts, { system: COACH_SYSTEM });
+  const answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + (LANG_LINE[lang] || '') });
 
   const ins = db.prepare('INSERT INTO ai_coach (student_id, role, text) VALUES (?, ?, ?)');
   ins.run(student.id, 'student', String(question).slice(0, 2000));

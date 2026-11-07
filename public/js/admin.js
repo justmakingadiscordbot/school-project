@@ -245,11 +245,26 @@
         (r) => `<div class="review-card">
       <div class="review-actions"><strong>${r.name}</strong><span class="tag blue">${r.scope}</span>
       <span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
-      <div class="review-actions" style="margin-top:.5rem">${r.audience === 'custom' ? `<button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>` : '<span class="muted">scope room — everyone in range can read</span>'}</div>
+      <div class="review-actions" style="margin-top:.5rem">
+        <button class="btn btn-ghost btn-sm" data-rrename="${r.id}" data-rname="${r.name}">Rename</button>
+        ${r.audience === 'custom' ? `<button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>` : '<span class="muted">scope room — everyone in range can read</span>'}
+      </div>
       <div id="room-detail-${r.id}"></div>
     </div>`
       )
       .join('') || '<p class="muted">No rooms yet.</p>';
+
+    box.querySelectorAll('[data-rrename]').forEach((btn) =>
+      btn.addEventListener('click', async () => {
+        const next = prompt('New room name:', btn.dataset.rname);
+        if (!next || !next.trim()) return;
+        try {
+          await API.patch(`/messages/admin/rooms/${btn.dataset.rrename}`, { name: next.trim() });
+          API.toast('Room renamed', 'ok');
+          await loadRooms();
+        } catch (err) { API.toast(err.message, 'err'); }
+      })
+    );
 
     box.querySelectorAll('[data-rview]').forEach((btn) =>
       btn.addEventListener('click', async () => {

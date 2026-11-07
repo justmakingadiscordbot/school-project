@@ -56,6 +56,18 @@ body {
 
 ::selection { background: rgba(10, 127, 235, 0.22); }
 
+/* ---------- Arabic / RTL mode ---------- */
+html[dir="rtl"] body { direction: rtl; }
+html[dir="rtl"] .rail { left: auto; right: 0; border-right: 0; border-left: 2px solid var(--ink); }
+html[dir="rtl"] body.has-rail .container.page { margin-left: 0; margin-right: calc(var(--rail-w) + 1.4rem); }
+html[dir="rtl"] .rail-fab { left: auto; right: 12px; }
+html[dir="rtl"] .chat-row { flex-direction: row; }
+html[dir="rtl"] .chat-row.me { flex-direction: row-reverse; }
+html[dir="rtl"] .ledger-row { flex-direction: row-reverse; }
+html[dir="rtl"] .page-head { flex-direction: row-reverse; }
+html[dir="rtl"] .q-row { flex-direction: row-reverse; }
+html[dir="rtl"] .school-line { flex-direction: row-reverse; }
+
 h1, h2, h3 { text-wrap: balance; }
 
 a { color: var(--accent); }

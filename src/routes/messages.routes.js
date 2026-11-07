@@ -28,6 +28,7 @@ router.post('/dm/:peerId/messages', authRequired, wrap((req) => service.sendDm(r
 
 const adminOnly = [authRequired, requireRole('admin')];
 router.get('/admin/rooms', ...adminOnly, wrap((req) => service.allRooms(req.user)));
+router.patch('/admin/rooms/:id', ...adminOnly, wrap((req) => service.renameRoom(req.user, Number(req.params.id), req.body)));
 router.get('/admin/rooms/:id/members', ...adminOnly, wrap((req) => service.roomMembers(req.user, Number(req.params.id))));
 router.post('/admin/rooms/:id/members', ...adminOnly, wrap((req) => service.addMembers(req.user, Number(req.params.id), req.body.user_ids)));
 router.delete('/admin/rooms/:id/members/:userId', ...adminOnly, wrap((req) => service.removeMember(req.user, Number(req.params.id), Number(req.params.userId))));

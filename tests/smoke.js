@@ -309,19 +309,24 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const statsBlocked = await api('/dashboard/stats', { token: student.token });
   check('students are blocked from school stats', statsBlocked.status === 403);
 
-  // ---- chats: rooms carry real scoping (same school only) ----
-  const room = await api('/messages/groups', { token: student.token, method: 'POST', body: { name: 'CS101 Study Room', audience: 'custom', members: [teacherId] } });
-  check('student creates a study room with a same-school teacher', room.status === 201 && !!room.data.roomId);
-  const send = await api(`/messages/groups/${room.data.roomId}/messages`, { token: student.token, method: 'POST', body: { body: 'hello' } });
-  check('room message send', send.status === 200 && !!send.data.id);
-  const invited = await api(`/messages/groups/${room.data.roomId}/messages`, { token: teacher.token });
-  check('invited member reads the room', invited.status === 200 && invited.data.length === 1);
-  const outsider = await api(`/messages/groups/${room.data.roomId}/messages`, { token: kid.token });
+  // ---- chats: school-made rooms only, auto-created per group/class ----
+  const studentRooms = (await api('/messages/groups', { token: student.token })).data;
+  const annRoom = studentRooms.find((r) => r.name === 'Secondary 1 — Announcements');
+  const classChat = studentRooms.find((r) => r.name === '1A — Class Chat');
+  check('creating a school group auto-creates its announcement room', !!annRoom);
+  check('adding a class auto-creates its class chat', !!classChat);
+  const studentBlocked = await api('/messages/groups', { token: student.token, method: 'POST', body: { name: 'Sneaky Room', audience: 'custom' } });
+  check('students cannot create rooms', studentBlocked.status === 403);
+  const annRead = await api(`/messages/groups/${annRoom.id}/messages`, { token: student.token });
+  check('the group announcement room is readable', annRead.status === 200);
+  const outsider = await api(`/messages/groups/${annRoom.id}/messages`, { token: kid.token });
   check('the other school cannot read the room', outsider.status === 403);
   const classRoom = await api('/messages/groups', { token: admin.token, method: 'POST', body: { name: '1A Announcements', audience: 'class', group_id: groupId, class_id: k.data.id } });
-  check('admin creates a class-scoped room', classRoom.status === 201);
-  const inClass = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: student.token });
-  check('1A student reads the class room', inClass.status === 200);
+  check('admin can still create a scoped room by hand', classRoom.status === 201);
+  const rename = await api(`/messages/admin/rooms/${annRoom.id}`, { token: admin.token, method: 'PATCH', body: { name: 'Secondary 1 — News Room' } });
+  check('admin renames any room', rename.status === 200 && rename.data.name === 'Secondary 1 — News Room');
+  const renamed = (await api('/messages/groups', { token: student.token })).data.find((r) => r.id === annRoom.id);
+  check('the rename is visible to readers', renamed?.name === 'Secondary 1 — News Room');
   const kidRoom = await api(`/messages/groups/${classRoom.data.roomId}/messages`, { token: kid.token });
   check('the other school is blocked from the class room', kidRoom.status === 403);
   const kidDm = await api('/messages/dm/' + student.user.id + '/messages', { token: kid.token, method: 'POST', body: { body: 'hi' } });
@@ -333,7 +338,7 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const adminForbidden = await api('/admin/users', { token: teacher.token });
   check('non-admin receives 403 on admin routes', adminForbidden.status === 403);
   const adminRooms = (await api('/messages/admin/rooms', { token: admin.token })).data;
-  check('admin room list carries scopes', adminRooms.length === 2 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));
+  check('admin room list carries scopes', adminRooms.length === 3 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));
   const directory = (await api('/students', { token: teacher.token })).data;
   check('staff directory lists their school students', directory.length === 1 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(directory.map((s) => s.member_no)));
 

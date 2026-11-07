@@ -31,11 +31,21 @@
       <h2>2 · Take photos of the material</h2>
       <div class="review-actions">
         <label class="btn btn-primary">Add photos
-          <input id="tz-images" type="file" accept="image/*" capture="environment" multiple hidden />
+          <input id="tz-images" type="file" accept="image/*" multiple hidden />
         </label>
         <button class="btn btn-ghost" id="tz-analyze" disabled>Read &amp; build drafts</button>
       </div>
       <div id="tz-previews" class="review-actions" style="margin-top:.6rem"></div>
+      <div id="tz-progress" class="card" hidden style="margin-top:.8rem;padding:.9rem 1rem">
+        <div class="review-actions" style="justify-content:space-between;align-items:baseline">
+          <strong id="tz-progress-label">Reading your photos…</strong>
+          <span class="stat-num" id="tz-progress-num" style="font-size:1.1rem">0%</span>
+        </div>
+        <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:.5rem;border:1.5px solid var(--border-strong)">
+          <div id="tz-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .4s ease"></div>
+        </div>
+        <p class="muted" style="font-size:.78rem;margin-top:.4rem">The AI reads every photo and writes 20 draft questions — this can take up to a minute.</p>
+      </div>
     </section>
 
     <section id="tz-work" class="card reveal" style="--d:.16s" hidden>
@@ -98,6 +108,7 @@
   </main>
 
   <script src="js/api.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/teacher.js"></script>
 </body>

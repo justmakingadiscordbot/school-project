@@ -17,6 +17,24 @@
   const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const isOverdue = (d) => d && new Date(d).getTime() < Date.now();
 
+  // exam session: a 20-minute window; while it runs, the AI assistant is locked
+  const EXAM_MINUTES = 20;
+  const examLock = {
+    start(quizId) {
+      localStorage.setItem('sp_exam_lock', JSON.stringify({ quiz: quizId, until: Date.now() + EXAM_MINUTES * 60000 }));
+    },
+    active() {
+      try {
+        const lock = JSON.parse(localStorage.getItem('sp_exam_lock') || 'null');
+        return lock && lock.until > Date.now() ? lock : null;
+      } catch { return null; }
+    },
+    end() {
+      localStorage.removeItem('sp_exam_lock');
+    },
+  };
+  window.spExamLock = examLock; // the assistant page reads the same lock
+
   let data;
   try {
     data = await API.get(`/ai/course-packs/${packId}`);
@@ -97,6 +115,10 @@
       return `<div class="panel-card"><h2>AI assistant</h2>
         <p class="muted">The assistant is for students of this group: they open their own course pack and chat there. Staff see this panel instead — the student conversations and explanations are private. Test it by logging in with a student account.</p></div>`;
     }
+    if (examLock.active()) {
+      return `<div class="panel-card"><h2>AI assistant</h2>
+        <p><span class="badge-fail">Exam in progress</span> <span class="muted">— the assistant is locked until you hand in your exam paper.</span></p></div>`;
+    }
     return `
       <div class="panel-card tutor-panel">
         <h2>AI assistant</h2>
@@ -152,7 +174,7 @@
       document.getElementById('tutor-list').appendChild(pending);
       document.getElementById('tutor-list').scrollTop = document.getElementById('tutor-list').scrollHeight;
       try {
-        await API.post(`/ai/materials/${packId}/tutor`, { question });
+        await API.post(`/ai/materials/${packId}/tutor`, { question, lang: I18N.current() });
         render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');
@@ -198,16 +220,25 @@
         ? `<p class="state-due">Closed ${fmtDue(kindQuiz.due_at)}</p>`
         : `<p class="muted">Open until <strong>${fmtDue(kindQuiz.due_at)}</strong></p>`
       : '';
+    const isExam = kindQuiz.kind === 'exam';
+    const examHead = isExam
+      ? `<div class="review-actions" style="justify-content:space-between;align-items:center;background:var(--accent-soft);border:1.5px solid rgba(10,127,235,.35);border-radius:12px;padding:.6rem .9rem;margin:.4rem 0 .2rem">
+          <span class="tag blue">exam paper ${kindQuiz.variant || 'A'}${kindQuiz.variant ? ' — your personal paper' : ''}</span>
+          <span id="exam-timer" style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent);font-variant-numeric:tabular-nums">20:00</span>
+        </div>
+        <p class="muted" style="font-size:.8rem">You have ${EXAM_MINUTES} minutes. The AI assistant is locked while this exam is open — the paper hands itself in when time runs out.</p>`
+      : '';
     return `
       <div class="panel-card">
         <h2>${label}</h2>
         <p class="muted" style="margin:.3rem 0 .6rem">${blurb}</p>
         ${dueLine}
+        ${examHead}
         <p class="muted">Reward: <strong style="color:var(--amber)">${kindQuiz.reward_points}</strong> points</p>
         <form id="attempt-form" style="margin-top:.8rem">
           ${qInputs}
           <div class="review-actions" style="margin-top:.9rem">
-            <button class="btn btn-primary" type="submit">Hand in my answers</button>
+            <button class="btn btn-primary" type="submit">${I18N.t('handin')}</button>
             ${isOwner ? '<span class="muted" style="align-self:center">Keys are visible to the author only.</span>' : ''}
           </div>
         </form>
@@ -237,6 +268,27 @@
   function wireQuizTab(kindQuiz) {
     const form = document.getElementById('attempt-form');
     if (!form || !kindQuiz || !isStudent) return;
+
+    // exam session: 20-minute timer, auto hand-in, assistant lock
+    let timerInt = null;
+    if (kindQuiz.kind === 'exam') {
+      examLock.start(kindQuiz.id);
+      let left = EXAM_MINUTES * 60;
+      const timerEl = document.getElementById('exam-timer');
+      timerInt = setInterval(() => {
+        left -= 1;
+        if (timerEl) {
+          timerEl.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
+          if (left <= 60) timerEl.style.color = 'var(--bad)';
+        }
+        if (left <= 0) {
+          clearInterval(timerInt);
+          API.toast('Time is up — handing in your paper', 'info');
+          form.requestSubmit();
+        }
+      }, 1000);
+    }
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const answers = {};
@@ -254,6 +306,8 @@
       API.toast('Marking your answers…', 'info');
       try {
         const r = await API.post(`/quizzes/${kindQuiz.id}/attempts`, { answers });
+        if (timerInt) clearInterval(timerInt);
+        examLock.end();
         form.hidden = true;
         const box = document.getElementById('attempt-result');
         const rows = (r.results || [])
@@ -282,6 +336,8 @@
         API.toast(r.passed ? `Passed — +${r.earnedPoints} points` : `Marked: ${r.score}/${r.maxScore}`, r.passed ? 'gold' : 'info');
       } catch (err) {
         API.toast(err.message, 'err');
+        if (timerInt) clearInterval(timerInt);
+        examLock.end(); // the paper is handed in (or refused) — the assistant unlocks
       }
       submitBtn.disabled = false;
     });
@@ -296,10 +352,10 @@
       panel.innerHTML = aiTab();
       wireAiTab();
     } else if (active === 'exam') {
-      panel.innerHTML = quizTab(exam, 'Exam', 'Graded at 80% to pass — a pass goes straight into your grades.');
+      panel.innerHTML = quizTab(exam, I18N.t('exam'), 'Graded at 80% to pass — a pass goes straight into your grades.');
       wireQuizTab(exam);
     } else {
-      panel.innerHTML = quizTab(homework, 'Homework', 'Full marks to earn the points — attempt once, hand in before the deadline.');
+      panel.innerHTML = quizTab(homework, I18N.t('homework'), 'Full marks to earn the points — attempt once, hand in before the deadline.');
       wireQuizTab(homework);
     }
     window.scrollTo({ top: tabsNav.offsetTop - 80, behavior: 'smooth' });
