@@ -406,6 +406,7 @@
         await API.post(`/admin/users/${u.id}/role`, { role });
         API.toast(`${u.name} is now a ${role}`, 'ok');
         await loadRoster();
+        await runLookup(u.member_no ?? String(u.id)); // re-render the card with the fresh role
       } catch (err) { API.toast(err.message, 'err'); }
     });
     document.getElementById('lookup-kick').addEventListener('click', async () => {
