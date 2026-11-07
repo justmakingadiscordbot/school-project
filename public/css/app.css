@@ -14,15 +14,16 @@
   display: flex; gap: 0.55rem; align-items: center;
   padding: 0.5rem 0.6rem; border-radius: 10px; cursor: pointer; font-size: 0.9rem;
   border: 1.5px solid transparent;
+  overflow: hidden;
   transition: background var(--speed), color var(--speed);
 }
 .conv-item:hover { background: var(--surface-2); }
 .conv-item.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .conv-item.active .meta, .conv-item.active .msg-preview { color: rgba(255, 255, 255, 0.65); }
-.conv-item .meta { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; }
-.conv-item .chat-head { min-width: 0; }
-.conv-item .chat-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.conv-item .msg-preview { color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 10rem; }
+.conv-item .meta { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; white-space: nowrap; }
+.conv-item .chat-head { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.conv-item .chat-name { max-width: 100%; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conv-item .msg-preview { max-width: 100%; color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-stamp { flex: 0 0 auto; width: 2rem; height: 2rem; display: grid; place-items: center; font-weight: 700; font-size: 0.72rem; border: 2px solid var(--ink); background: var(--mint); color: var(--mint-ink); border-radius: 999px; }
 .conv-item.active .chat-stamp { background: var(--accent); border-color: var(--accent); color: #fff; }
 

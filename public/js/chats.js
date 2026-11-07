@@ -92,7 +92,6 @@
           <span class="chat-stamp">${stamp}</span>
           <span class="chat-head">
             <span class="chat-name">${esc(r.name)}</span>
-            ${r.last_time ? `<span class="msg-preview" data-preview="${r.id}"></span>` : ''}
           </span>
           <span class="meta">${esc(r.scope)}</span>
         </div>`;
