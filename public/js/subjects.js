@@ -1,6 +1,6 @@
 // subjects.js — the school's subjects; open one for its lessons.
 (async () => {
-  API.requireLogin();
+  const me = API.requireLogin();
   const esc = API.esc;
   const grid = document.getElementById('subjects-grid');
   const empty = document.getElementById('subjects-empty');
