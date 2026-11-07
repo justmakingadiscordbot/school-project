@@ -37,7 +37,7 @@
       .map(
         (s) => `<div class="review-card" data-subject="${s.id}">
         <div class="review-actions" style="justify-content:space-between;align-items:baseline">
-          <span><strong>${s.name}</strong> <span class="muted">· teacher: ${s.teacher_name || 'unassigned'} · ${s.lessons_count} lesson${s.lessons_count === 1 ? '' : 's'}</span></span>
+          <span><strong>${s.name}</strong> <span class="muted">· group: ${s.group_name || '-'} · teacher: ${s.teacher_name || 'unassigned'} · ${s.lessons_count} lesson${s.lessons_count === 1 ? '' : 's'}</span></span>
           <button class="btn btn-danger btn-sm" data-sdel="${s.id}">Delete</button>
         </div>
       </div>`
@@ -60,6 +60,10 @@
     sel.innerHTML = teachers
       .map((t) => `<option value="${t.id}">${t.name}</option>`)
       .join('') || '<option value="">(no teachers yet)</option>';
+    const gsel = document.getElementById('subject-group');
+    gsel.innerHTML = treeCache
+      .map((g) => `<option value="${g.id}">${g.name}</option>`)
+      .join('') || '<option value="">(no groups yet — create one first)</option>';
   }
 
   document.getElementById('subject-form').addEventListener('submit', async (e) => {
@@ -67,9 +71,10 @@
     try {
       const r = await API.post('/subjects', {
         name: document.getElementById('subject-name').value,
+        group_id: document.getElementById('subject-group').value || null,
         teacher_id: document.getElementById('subject-teacher').value || null,
       });
-      API.toast(`Subject "${r.subject.name}" created`, 'gold');
+      API.toast(`Subject "${r.subject.name}" created for ${r.subject.group_name}`, 'gold');
       e.target.reset();
       await loadSubjects();
     } catch (err) {

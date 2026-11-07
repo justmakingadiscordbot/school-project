@@ -31,13 +31,13 @@ function get(viewer, id) {
     )
     .get(id);
   if (!student || (viewer && student.school_id !== viewer.school_id)) throw new ApiError(404, 'Student not found');
-  // courses of the student's school (every lesson record in it)
+  // the lesson records of the student's group's subjects
   student.courses = db
     .prepare(
       `SELECT c.id, c.code, c.title, c.credits FROM courses c
-        WHERE c.school_id = ? ORDER BY c.id DESC`
+        WHERE c.subject_id IN (SELECT id FROM subjects WHERE group_id = ?) ORDER BY c.id DESC`
     )
-    .all(student.school_id);
+    .all(student.group_id);
   student.grades = db
     .prepare(
       `SELECT g.score, g.max_score, g.term, c.code, c.title FROM grades g

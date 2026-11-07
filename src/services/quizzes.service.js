@@ -141,9 +141,17 @@ function questionsWithKeys(quizId) {
 // The strict-marking attempt engine — instant result, zero subjectivity.
 async function take(student, quizId, answers) {
   const quiz = get(quizId);
-  const course = db.prepare('SELECT school_id FROM courses WHERE id = ?').get(quiz.course_id);
+  const course = db
+    .prepare(
+      'SELECT c.school_id, sub.group_id FROM courses c LEFT JOIN subjects sub ON sub.id = c.subject_id WHERE c.id = ?'
+    )
+    .get(quiz.course_id);
   if (!course || course.school_id !== student.school_id) {
     throw new ApiError(403, 'This course belongs to another school');
+  }
+  const meGroup = db.prepare('SELECT group_id FROM users WHERE id = ?').get(student.id)?.group_id;
+  if (!meGroup || meGroup !== course.group_id) {
+    throw new ApiError(403, 'This lesson belongs to another group of students');
   }
 
   // Homework & exams close at their deadline
@@ -255,11 +263,12 @@ function listAll(student) {
               (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count,
               (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id = q.id AND a.student_id = ?) AS attempted
          FROM quizzes q JOIN courses c ON c.id = q.course_id
-        WHERE c.school_id = ? AND (? = 'admin' OR ? = 'student'
-               OR c.subject_id IN (SELECT id FROM subjects WHERE teacher_id = ?))
+        WHERE c.school_id = ? AND (? = 'admin'
+               OR c.subject_id IN (SELECT id FROM subjects WHERE teacher_id = ? AND ? = 'teacher')
+               OR c.subject_id IN (SELECT id FROM subjects WHERE group_id = (SELECT group_id FROM users WHERE id = ?)))
         ORDER BY q.created_at DESC`
     )
-    .all(student.id, student.school_id, student.role, student.role, student.id);
+    .all(student.id, student.school_id, student.role, student.id, student.role, student.id);
   return rows;
 }
 

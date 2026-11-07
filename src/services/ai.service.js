@@ -501,9 +501,10 @@ function packScopeWhere(user) {
       params: [user.school_id, user.id, user.id],
     };
   }
+  // students see the lessons of their own group's subjects
   return {
-    where: ' AND c.school_id = ?',
-    params: [user.school_id],
+    where: ' AND c.subject_id IN (SELECT id FROM subjects WHERE group_id = (SELECT group_id FROM users WHERE id = ?))',
+    params: [user.id],
   };
 }
 

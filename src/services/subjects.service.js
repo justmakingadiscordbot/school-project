@@ -1,5 +1,6 @@
-// subjects: the curriculum containers (Math, Biology…). Admins create them and
-// assign each to one teacher of their school; teachers publish lessons inside.
+// subjects: the curriculum containers (Math, Biology…). Admins create them per
+// GROUP (each subject belongs to one school group) and assign each to one teacher;
+// that teacher publishes lessons inside, and only that group's students see them.
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
@@ -23,16 +24,21 @@ function assertSubjectAuthorized(user, subjectId) {
 const BASE = `
   SELECT s.*,
          u.name AS teacher_name,
+         g.name AS group_name,
          (SELECT COUNT(*) FROM ai_materials m WHERE m.subject_id = s.id AND m.is_course = 1) AS lessons_count
-    FROM subjects s LEFT JOIN users u ON u.id = s.teacher_id`;
+    FROM subjects s
+    LEFT JOIN users u ON u.id = s.teacher_id
+    LEFT JOIN groups g ON g.id = s.group_id`;
 
-function create(admin, { name, teacher_id }) {
+function create(admin, { name, group_id, teacher_id }) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Only admins create subjects');
-  requireFields({ name }, ['name']);
+  requireFields({ name, group_id }, ['name', 'group_id']);
   if (!admin.school_id) throw new ApiError(400, 'Create or join a school first');
   const clean = String(name).trim();
-  if (db.prepare('SELECT id FROM subjects WHERE school_id = ? AND name = ?').get(admin.school_id, clean)) {
-    throw new ApiError(409, 'A subject with this name already exists in your school');
+  const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(group_id));
+  if (!group || group.school_id !== admin.school_id) throw new ApiError(404, 'Group not found');
+  if (db.prepare('SELECT id FROM subjects WHERE school_id = ? AND group_id = ? AND name = ?').get(admin.school_id, group.id, clean)) {
+    throw new ApiError(409, `A subject named "${clean}" already exists in ${group.name}`);
   }
   let teacherId = null;
   if (teacher_id != null && teacher_id !== '') {
@@ -42,7 +48,9 @@ function create(admin, { name, teacher_id }) {
       .get(teacherId, admin.school_id);
     if (!teacher) throw new ApiError(404, 'Teacher not found in your school');
   }
-  const info = db.prepare('INSERT INTO subjects (school_id, name, teacher_id) VALUES (?, ?, ?)').run(admin.school_id, clean, teacherId);
+  const info = db
+    .prepare('INSERT INTO subjects (school_id, group_id, name, teacher_id) VALUES (?, ?, ?, ?)')
+    .run(admin.school_id, group.id, clean, teacherId);
   return get(admin, info.lastInsertRowid);
 }
 
@@ -54,13 +62,20 @@ function remove(admin, subjectId) {
   return { removed: true };
 }
 
-// list for the signed-in user: admins/students see their school's subjects,
-// teachers see the subjects assigned to them (admins see all of the school)
+// list for the signed-in user: admins see all their school's subjects, teachers
+// see the subjects assigned to them, students see their own group's subjects
 function list(user) {
   if (user.role === 'teacher') {
-    return db.prepare(`${BASE} WHERE s.school_id = ? AND s.teacher_id = ? ORDER BY s.name`).all(user.school_id, user.id);
+    return db
+      .prepare(`${BASE} WHERE s.school_id = ? AND s.teacher_id = ? ORDER BY s.name`)
+      .all(user.school_id, user.id);
   }
-  return db.prepare(`${BASE} WHERE s.school_id = ? ORDER BY s.name`).all(user.school_id);
+  if (user.role === 'student') {
+    return db
+      .prepare(`${BASE} WHERE s.group_id = (SELECT group_id FROM users WHERE id = ?) ORDER BY s.name`)
+      .all(user.id);
+  }
+  return db.prepare(`${BASE} WHERE s.school_id = ? ORDER BY g.name, s.name`).all(user.school_id);
 }
 
 function get(user, subjectId) {

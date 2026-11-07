@@ -22,8 +22,12 @@ function list(user) {
       )
       .all(user.school_id, user.id, user.id);
   }
-  // students: every lesson of their school (subjects are school-wide)
-  return db.prepare(`${BASE} WHERE c.school_id = ? ORDER BY c.id`).all(user.school_id);
+  // students: the lessons of their own group's subjects
+  return db
+    .prepare(
+      `${BASE} WHERE c.subject_id IN (SELECT id FROM subjects WHERE group_id = (SELECT group_id FROM users WHERE id = ?)) ORDER BY c.id`
+    )
+    .all(user.id);
 }
 
 function get(user, id) {

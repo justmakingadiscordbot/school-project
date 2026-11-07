@@ -53,6 +53,7 @@ ensureColumn('schools', 'owner_id', 'owner_id INTEGER REFERENCES users(id) ON DE
 ensureColumn('users', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL');
 ensureColumn('groups', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
 ensureColumn('subjects', 'teacher_id', 'teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+ensureColumn('subjects', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
 ensureColumn('courses', 'subject_id', 'subject_id INTEGER REFERENCES subjects(id) ON DELETE CASCADE');
 ensureColumn('ai_materials', 'subject_id', 'subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL');
 ensureColumn('courses', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');

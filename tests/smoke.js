@@ -99,15 +99,17 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const kidGroups = await api('/groups', { token: kid.token });
   check('the other school sees none of them', kidGroups.status === 200 && kidGroups.data.length === 0);
 
-  // ---- subjects: the curriculum layer (admin creates, assigns one teacher) ----
-  const subj = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Biology', teacher_id: teacher.user.id } });
-  check('admin creates a subject assigned to the teacher', subj.status === 201 && subj.data.subject.teacher_name === 'Ms. Harper', JSON.stringify(subj.data).slice(0, 140));
+  // ---- subjects: the curriculum layer (admin creates per group, assigns one teacher) ----
+  const subj = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Biology', group_id: groupId, teacher_id: teacher.user.id } });
+  check('admin creates a subject for the group, assigned to the teacher', subj.status === 201 && subj.data.subject.teacher_name === 'Ms. Harper' && subj.data.subject.group_name === 'Secondary 1', JSON.stringify(subj.data).slice(0, 160));
   const subjectId = subj.data.subject.id;
   const subjStudent = (await api('/subjects', { token: student.token })).data;
-  check('students see their school subjects', subjStudent.length === 1 && subjStudent[0].name === 'Biology');
+  check('students see their own group subjects', subjStudent.length === 1 && subjStudent[0].name === 'Biology');
   const subjKid = (await api('/subjects', { token: kid.token })).data;
-  check('the other school sees no subjects', subjKid.length === 0);
-  const subjWrongTeacher = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Physics', teacher_id: kid.user.id } });
+  check('ungrouped students see no subjects', subjKid.length === 0);
+  const subjNoGroup = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Physics' } });
+  check('a subject requires a group', subjNoGroup.status === 400);
+  const subjWrongTeacher = await api('/subjects', { token: admin.token, method: 'POST', body: { name: 'Physics', group_id: groupId, teacher_id: kid.user.id } });
   check('subjects cannot be assigned across schools', subjWrongTeacher.status === 404);
 
   // ---- course record inside the subject (admin opens it; the AI lesson flow creates its own) ----

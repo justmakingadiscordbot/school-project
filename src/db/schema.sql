@@ -37,10 +37,11 @@ CREATE TABLE IF NOT EXISTS teacher_groups (
 CREATE TABLE IF NOT EXISTS subjects (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   school_id  INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+  group_id   INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, -- the group this subject belongs to
   name       TEXT NOT NULL,
   teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  UNIQUE (school_id, name)
+  UNIQUE (school_id, group_id, name)
 );
 
 CREATE TABLE IF NOT EXISTS users (
