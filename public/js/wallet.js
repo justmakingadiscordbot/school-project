@@ -1,11 +1,12 @@
 // wallet.js — balance and the full points ledger.
 (async () => {
   API.requireLogin();
+  const esc = API.esc;
   const ledgerBox = document.getElementById('ledger');
 
   const fmt = (tx) => {
     const amt = `<span class="amt ${tx.amount >= 0 ? 'pos' : 'neg'}">${tx.amount >= 0 ? '+' : ''}${tx.amount}</span>`;
-    return `<div class="ledger-row">${amt}<span class="why">${tx.reason || tx.type} · ${tx.created_at?.slice(0, 10)}</span></div>`;
+    return `<div class="ledger-row">${amt}<span class="why">${esc(tx.reason || tx.type)} · ${tx.created_at?.slice(0, 10)}</span></div>`;
   };
 
   try {

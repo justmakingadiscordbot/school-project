@@ -1,6 +1,7 @@
 // course.js — one course pack, four panels: explanation, AI assistant, exam, homework.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
   const isStudent = me.role === 'student';
 
   const params = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -82,7 +83,7 @@
       <div class="panel-card">
         <h2>Explained</h2>
         <p class="muted" style="margin:.35rem 0 .8rem">Read the summary first, then open the PDF for the full lesson.</p>
-        <div style="white-space:pre-wrap">${pack.summary || 'The explainer text comes with the next publish.'}</div>
+        <div style="white-space:pre-wrap">${esc(pack.summary || 'The explainer text comes with the next publish.')}</div>
         ${topics ? `<div style="margin-top:.7rem">${topics}</div>` : ''}
         ${docLinks ? `<div style="margin-top:.9rem">${docLinks}</div>` : ''}
         ${isOwner && !(docs || []).length
@@ -149,7 +150,7 @@
           <span class="chat-avatar">${mine ? (API.user()?.name || 'S').slice(0, 2).toUpperCase() : 'TA'}</span>
           <div class="chat-bubble ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
             ${grouped ? '' : `<span class="chat-who">${mine ? 'You' : 'Assistant'}</span>`}
-            ${m.text}
+            ${esc(m.text)}
             <span class="chat-time">${time}</span>
           </div>
         </div>`;
@@ -206,7 +207,7 @@
           <div style="display:flex;gap:.6rem;align-items:baseline">
             <span style="font-family:var(--serif);font-weight:700">${i + 1}.</span>
             <div style="flex:1">
-              <div class="q-prompt">${q.prompt}</div>
+              <div class="q-prompt">${esc(q.prompt)}</div>
               ${inputFor(q, i)}
               <div class="muted" style="font-size:.72rem;margin-top:.2rem">${typeLabel[q.type] || typeLabel.short}</div>
               ${isOwner && q.answer != null ? `<div class="q-key" style="margin-top:.3rem">answer key: <code>${q.answer}</code></div>` : ''}
@@ -314,13 +315,13 @@
           .map(
             (res, i) => `<div class="card q-card ${res.correct ? 'result-ok' : 'result-bad'}" style="margin-bottom:.6rem;--d:${(i * 0.05).toFixed(2)}s">
             <div class="review-actions" style="justify-content:space-between;align-items:baseline">
-              <span class="q-prompt">${i + 1}. ${res.prompt}</span>
+              <span class="q-prompt">${i + 1}. ${esc(res.prompt)}</span>
               <span>${res.correct ? '<span class="badge-pass">right</span>' : '<span class="badge-fail">wrong</span>'}</span>
             </div>
-            <p class="muted" style="margin:.35rem 0 0;font-size:.86rem">Your answer: <strong>${res.given ? res.given : '(blank)'}</strong>
+            <p class="muted" style="margin:.35rem 0 0;font-size:.86rem">Your answer: <strong>${esc(res.given ? res.given : '(blank)')}</strong>
               ${res.aiGraded ? ' · <span class="state-done">accepted by the AI — same meaning, different wording</span>' : ''}
               · ${res.earned}/${res.value} pt</p>
-            ${!res.correct && res.key ? `<p class="q-key">accepted answer: <code>${res.key}</code></p>` : ''}
+            ${!res.correct && res.key ? `<p class="q-key">accepted answer: <code>${esc(res.key)}</code></p>` : ''}
           </div>`
           )
           .join('');

@@ -393,6 +393,11 @@ function listDocs(materialId) {
 function docStream(user, docId, res) {
   const doc = db.prepare('SELECT * FROM ai_docs WHERE id = ?').get(docId);
   if (!doc) throw new ApiError(404, 'Document not found');
+  // a lesson PDF belongs to its school — no cross-school downloads
+  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(doc.material_id);
+  if (materialSchool(material) !== user.school_id) {
+    throw new ApiError(403, 'That document belongs to another school');
+  }
   const p = path.join(uploadsDir, doc.file);
   if (!fs.existsSync(p)) throw new ApiError(404, 'File missing on disk');
   res.download(p, 'course-explainer.pdf');

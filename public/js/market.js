@@ -1,6 +1,7 @@
-﻿// market.js — browse, buy, live balance; admins manage inventory.
+// market.js — browse, buy, live balance; admins manage inventory.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
 
   async function load() {
     const [items, wallet] = await Promise.all([API.get('/market'), API.get('/points/wallet')]);
@@ -11,8 +12,8 @@
         .map(
           (i, idx) => `<div class="item-card reveal" style="--d:${(idx * 0.06).toFixed(2)}s">
         <span class="item-cat">${i.category} ${i.stock !== -1 ? `· stock ${i.stock}` : '· ∞'}</span>
-        <strong>${i.name}</strong>
-        <span class="muted">${i.description || ''}</span>
+        <strong>${esc(i.name)}</strong>
+        <span class="muted">${esc(i.description || '')}</span>
         <span class="item-cost">${i.cost_points} pts</span>
         <button class="btn btn-primary" data-id="${i.id}">Buy</button>
       </div>`

@@ -1,6 +1,7 @@
-﻿// students.js — staff-only directory: school tree placement + per-student learning notes.
+// students.js — staff-only directory: school tree placement + per-student learning notes.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
   if (!['admin', 'teacher'].includes(me.role)) {
     document.querySelector('.page').innerHTML = '<h1>Staff only</h1><p>Your account does not have access to this page.</p>';
     return;
@@ -13,8 +14,8 @@
       .map(
         (s) => `<tr>
           <td data-label="Id"><code>${s.member_no ?? '-'}</code></td>
-          <td data-label="Name">${s.name}</td>
-          <td data-label="Email">${s.email}</td>
+          <td data-label="Name">${esc(s.name)}</td>
+          <td data-label="Email">${esc(s.email)}</td>
           <td data-label="Group">${s.group_name ?? '<span class="muted">unassigned</span>'}</td>
           <td data-label="Class">${s.class_name ?? '<span class="muted">-</span>'}</td>
           <td data-label="Grades">${s.grades_count ?? 0}</td>

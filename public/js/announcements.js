@@ -1,6 +1,7 @@
-﻿// announcements.js — grouped news feed + staff-only publishing with a chosen audience.
+// announcements.js — grouped news feed + staff-only publishing with a chosen audience.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
   const isStaff = ['admin', 'teacher'].includes(me.role);
 
   const postForm = document.getElementById('new-post');
@@ -28,11 +29,11 @@
       .map(
         (a, i) => `<article class="card ann-card reveal" style="--d:${(i * 0.06).toFixed(2)}s">
           <div class="review-actions" style="align-items:baseline;justify-content:space-between">
-            <h3 style="margin:0">${a.title}</h3>
+            <h3 style="margin:0">${esc(a.title)}</h3>
             <span class="tag ${a.group_name ? 'blue' : ''}">${a.group_name || 'whole school'}</span>
           </div>
-          <p>${a.body}</p>
-          <footer>— ${a.author_name ?? 'School'} · ${a.created_at?.slice(0, 10) ?? ''}</footer>
+          <p>${esc(a.body)}</p>
+          <footer>— ${esc(a.author_name ?? 'School')} · ${a.created_at?.slice(0, 10) ?? ''}</footer>
         </article>`
       )
       .join('');

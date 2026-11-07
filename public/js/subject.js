@@ -2,6 +2,7 @@
 // A lesson counts as completed once the student solved both its homework and its exam.
 (async () => {
   API.requireLogin();
+  const esc = API.esc;
   const me = API.user();
   const isStudent = me.role === 'student';
 
@@ -66,8 +67,8 @@
       return `<article class="pack-card reveal" style="--d:${(i * 0.07).toFixed(2)}s;${done ? 'padding-top:2.4rem;' : ''}" data-id="${p.id}">
         <span class="num">${String(i + 1).padStart(2, '0')}</span>
         ${done ? `<span class="badge-pass" style="position:absolute;top:.55rem;left:.9rem">completed</span>` : ''}
-        <h3>${p.title}</h3>
-        <p class="snippet">${p.summary || 'Open the lesson to read the explainer.'}</p>
+        <h3>${esc(p.title)}</h3>
+        <p class="snippet">${esc(p.summary || 'Open the lesson to read the explainer.')}</p>
         ${progress}
       </article>`;
     })

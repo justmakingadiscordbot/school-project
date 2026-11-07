@@ -1,6 +1,7 @@
-﻿// admin.js — school tree, gift review, orders, users, adjustments, rooms (toast-driven).
+// admin.js — school tree, gift review, orders, users, adjustments, rooms (toast-driven).
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
   if (me.role !== 'admin') {
     document.querySelector('.page').innerHTML = '<h1>Admin only</h1><p>Your account does not have access to this page.</p>';
     return;
@@ -37,7 +38,7 @@
       .map(
         (s) => `<div class="review-card" data-subject="${s.id}">
         <div class="review-actions" style="justify-content:space-between;align-items:baseline">
-          <span><strong>${s.name}</strong> <span class="muted">· group: ${s.group_name || '-'} · teacher: ${s.teacher_name || 'unassigned'} · ${s.lessons_count} lesson${s.lessons_count === 1 ? '' : 's'}</span></span>
+          <span><strong>${esc(s.name)}</strong> <span class="muted">· group: ${esc(s.group_name || '-')} · teacher: ${esc(s.teacher_name || 'unassigned')} · ${s.lessons_count} lesson${s.lessons_count === 1 ? '' : 's'}</span></span>
           <button class="btn btn-danger btn-sm" data-sdel="${s.id}">Delete</button>
         </div>
       </div>`
@@ -58,11 +59,11 @@
   function populateSubjectTeachers() {
     const sel = document.getElementById('subject-teacher');
     sel.innerHTML = teachers
-      .map((t) => `<option value="${t.id}">${t.name}</option>`)
+      .map((t) => `<option value="${t.id}">${esc(t.name)}</option>`)
       .join('') || '<option value="">(no teachers yet)</option>';
     const gsel = document.getElementById('subject-group');
     gsel.innerHTML = treeCache
-      .map((g) => `<option value="${g.id}">${g.name}</option>`)
+      .map((g) => `<option value="${g.id}">${esc(g.name)}</option>`)
       .join('') || '<option value="">(no groups yet — create one first)</option>';
   }
 
@@ -102,7 +103,7 @@
     // fetch full detail per group in parallel (classes, assigned teachers)
     const details = await Promise.all(treeCache.map((g) => API.get(`/groups/${g.id}`)));
     const roomSelect = document.getElementById('room-group');
-    roomSelect.innerHTML = treeCache.map((g) => `<option value="${g.id}">${g.name}</option>`).join('');
+    roomSelect.innerHTML = treeCache.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
 
     box.innerHTML = details
       .map((d) => {
@@ -112,14 +113,14 @@
         const unassigned = d.teachers.filter((t) => !d.assigned_teacher_ids.includes(t.id));
         return `<div class="review-card" data-group="${g.id}">
         <div class="review-actions" style="align-items:baseline">
-          <strong>${g.name}</strong>
+          <strong>${esc(g.name)}</strong>
           <span class="muted">${counts.classes_count} classes · ${counts.students_count} students · ${counts.teacher_count} teachers · ${counts.courses_count} courses</span>
           <button class="btn btn-danger btn-sm" data-gdel="${g.id}">Delete group</button>
         </div>
         <div class="review-actions" style="margin-top:.6rem">
           <strong>Classes:</strong>
           <div class="review-actions">${d.classes
-            .map((k) => `<span class="tag">${k.name} (${k.students}) <button class="btn btn-ghost btn-sm" data-kdel="${k.id}" data-kname="${k.name}" style="padding:0 .25rem">×</button></span>`)
+            .map((k) => `<span class="tag">${esc(k.name)} (${k.students}) <button class="btn btn-ghost btn-sm" data-kdel="${k.id}" data-kname="${esc(k.name)}" style="padding:0 .25rem">×</button></span>`)
             .join('') || '<span class="muted">none</span>'}</div>
           <input data-kadd="${g.id}" placeholder="new class name" style="max-width:9rem" />
           <button class="btn btn-ghost btn-sm" data-kgo="${g.id}">Add class</button>
@@ -127,21 +128,21 @@
         <div class="review-actions" style="margin-top:.5rem">
           <strong>Teachers:</strong>
           <div class="review-actions">${assignedNames
-            .map((t) => `<span class="tag blue">${t.name} <button class="btn btn-ghost btn-sm" data-trevoke="${t.id}" data-tgroup="${g.id}" style="padding:0 .25rem">×</button></span>`)
+            .map((t) => `<span class="tag blue">${esc(t.name)} <button class="btn btn-ghost btn-sm" data-trevoke="${t.id}" data-tgroup="${g.id}" style="padding:0 .25rem">×</button></span>`)
             .join('') || '<span class="muted">none</span>'}</div>
           <select data-tgrant="${g.id}" style="max-width:12rem">
-            ${unassigned.map((t) => `<option value="${t.id}">${t.name}</option>`).join('')}
+            ${unassigned.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}
           </select>
           <button class="btn btn-ghost btn-sm" data-tgo="${g.id}">Grant access</button>
         </div>
         <div class="review-actions" style="margin-top:.5rem">
           <strong>Place a student here:</strong>
           <select data-spick style="max-width:12rem">
-            ${studentDirectory.map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}
+            ${studentDirectory.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}
           </select>
           <select data-kpick="${g.id}" style="max-width:8rem">
             <option value="">(no class)</option>
-            ${d.classes.map((k) => `<option value="${k.id}">${k.name}</option>`).join('')}
+            ${d.classes.map((k) => `<option value="${k.id}">${esc(k.name)}</option>`).join('')}
           </select>
           <button class="btn btn-ghost btn-sm" data-sgo="${g.id}">Move student</button>
         </div>
@@ -242,16 +243,16 @@
     if (membersPicker.hidden) return;
     if (teachers.length) {
       membersPicker.innerHTML = teachers
-        .map((u) => `<option value="${u.id}">${u.name} (${u.role})</option>`)
+        .map((u) => `<option value="${u.id}">${esc(u.name)} (${esc(u.role)})</option>`)
         .join('');
     }
     box.innerHTML = rooms
       .map(
         (r) => `<div class="review-card">
-      <div class="review-actions"><strong>${r.name}</strong><span class="tag blue">${r.scope}</span>
+      <div class="review-actions"><strong>${esc(r.name)}</strong><span class="tag blue">${esc(r.scope)}</span>
       <span class="muted">${r.member_count} members · owner: ${r.owner_name ?? '-'}</span></div>
       <div class="review-actions" style="margin-top:.5rem">
-        <button class="btn btn-ghost btn-sm" data-rrename="${r.id}" data-rname="${r.name}">Rename</button>
+        <button class="btn btn-ghost btn-sm" data-rrename="${r.id}" data-rname="${esc(r.name)}">Rename</button>
         ${r.audience === 'custom' ? `<button class="btn btn-ghost btn-sm" data-rview="${r.id}">Members</button>` : '<span class="muted">scope room — everyone in range can read</span>'}
       </div>
       <div id="room-detail-${r.id}"></div>
@@ -278,9 +279,9 @@
         const pickerId = `rpick-${rid}`;
         document.getElementById(`room-detail-${rid}`).innerHTML = `
           <div class="review-card">
-            <p><strong>Members:</strong> ${members.map((m) => `${m.name} <span class="muted">(${m.role})</span>`).join(', ') || 'none'}</p>
+            <p><strong>Members:</strong> ${members.map((m) => `${esc(m.name)} <span class="muted">(${esc(m.role)})</span>`).join(', ') || 'none'}</p>
             <div class="review-actions">${members
-              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">Remove ${m.name}</button>`)
+              .map((m) => `<button class="btn btn-danger btn-sm" data-rm="${rid}-${m.id}">Remove ${esc(m.name)}</button>`)
               .join('')}</div>
             <select id="${pickerId}" multiple style="min-height:6rem"></select>
             <div class="review-actions" style="margin-top:.4rem">
@@ -288,7 +289,7 @@
             </div>
           </div>`;
         membersPicker.innerHTML = teachers
-          .map((u) => `<option value="${u.id}">${u.name} (${u.role})</option>`)
+          .map((u) => `<option value="${u.id}">${esc(u.name)} (${esc(u.role)})</option>`)
           .join('');
         document.querySelectorAll(`[data-rm^="${rid}-"]`).forEach((rm) =>
           rm.addEventListener('click', async () => {
@@ -330,7 +331,7 @@
     try {
       const d = await API.get(`/groups/${document.getElementById('room-group').value}`);
       document.getElementById('room-class').innerHTML = d.classes
-        .map((k) => `<option value="${k.id}">${k.name}</option>`)
+        .map((k) => `<option value="${k.id}">${esc(k.name)}</option>`)
         .join('');
     } catch (err) { API.toast(err.message, 'err'); }
   });
@@ -361,7 +362,7 @@
       ? orders
           .map(
             (p) => `<div class="review-card">
-          <strong>${p.buyer_name}</strong> (${p.buyer_role}) — ${p.qty}× ${p.item_name} — ${p.cost_total} pts · ${p.created_at?.slice(0, 10)}
+          <strong>${esc(p.buyer_name)}</strong> (${esc(p.buyer_role)}) — ${p.qty}× ${esc(p.item_name)} — ${p.cost_total} pts · ${p.created_at?.slice(0, 10)}
           <div class="review-actions"><button class="btn btn-primary btn-sm" data-p="${p.id}">Mark fulfilled</button></div>
         </div>`
           )
@@ -385,8 +386,8 @@
     document.getElementById('user-list').innerHTML = users
       .map(
         (u) => `<div class="review-card">
-          <strong>${u.name}</strong> <code>${u.member_no ?? ''}</code> <span class="muted">${u.email}</span>
-          <p>${u.role} · ${u.balance} pts · pending items: ${u.pending_items}</p>
+          <strong>${esc(u.name)}</strong> <code>${esc(u.member_no ?? '')}</code> <span class="muted">${esc(u.email)}</span>
+          <p>${esc(u.role)} · ${u.balance} pts · pending items: ${u.pending_items}</p>
           <div class="review-actions">
             <select data-role="${u.id}">
               ${['student', 'teacher', 'admin'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}

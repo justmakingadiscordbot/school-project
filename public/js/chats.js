@@ -1,6 +1,7 @@
-﻿// chats.js — messenger-style: scoped rooms + direct messages, with your school tree only.
+// chats.js — messenger-style: scoped rooms + direct messages, with your school tree only.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
   const myInitials = (me.name || '?').split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
   const roomList = document.getElementById('room-list');
@@ -41,8 +42,8 @@
           html += `<div class="chat-row ${mine ? 'me' : ''}">
           <span class="chat-avatar">${mine ? myInitials : initial(who)}</span>
         <div class="chat-bubble ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
-          ${showHead && !mine ? `<span class="chat-who">${who}</span>` : ''}
-          ${m.body}
+          ${showHead && !mine ? `<span class="chat-who">${esc(who)}</span>` : ''}
+          ${esc(m.body)}
           <span class="chat-time">${(m.created_at || '').slice(11, 16) || ''}</span>
         </div>
       </div>`;
@@ -64,7 +65,7 @@
 
   async function showDm(id, name) {
     mode = { type: 'dm', id, name };
-    chatTitle.innerHTML = `<h2>${name}</h2><span class="scope">direct</span>`;
+    chatTitle.innerHTML = `<h2>${esc(name)}</h2><span class="scope">direct</span>`;
     chatForm.hidden = false;
     const messages = await API.get(`/messages/dm/${id}/messages`);
     lastMessageId = messages.length ? messages[messages.length - 1].id : null;
@@ -87,13 +88,13 @@
       const roomHtml = rooms
         .map((r) => {
           const stamp = r.audience === 'group' ? 'GR' : r.audience === 'class' ? 'CL' : 'ST';
-          return `<div class="conv-item" data-sid="room-${r.id}" data-room="${r.id}" data-name="${r.name}" data-scope="${r.scope}" data-audience="${r.audience}">
+          return `<div class="conv-item" data-sid="room-${r.id}" data-room="${r.id}" data-name="${esc(r.name)}" data-scope="${r.scope}" data-audience="${r.audience}">
           <span class="chat-stamp">${stamp}</span>
           <span class="chat-head">
-            <span class="chat-name">${r.name}</span>
+            <span class="chat-name">${esc(r.name)}</span>
             ${r.last_time ? `<span class="msg-preview" data-preview="${r.id}"></span>` : ''}
           </span>
-          <span class="meta">${r.scope}</span>
+          <span class="meta">${esc(r.scope)}</span>
         </div>`;
         })
         .join('');
@@ -102,7 +103,7 @@
           .map(
             (p) => `<div class="conv-item" data-sid="dm-${p.peer_id}" data-dm="${p.peer_id}" data-name="${p.peer_name}">
           <span class="chat-stamp">${initial(p.peer_name)}</span>
-          <span class="chat-head"><span class="chat-name">${p.peer_name}</span></span>
+          <span class="chat-head"><span class="chat-name">${esc(p.peer_name)}</span></span>
         </div>`
           )
           .join('') || '<p class="muted" style="padding:.4rem .6rem">Pick a contact below to start a DM.</p>';

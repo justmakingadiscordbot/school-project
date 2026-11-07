@@ -2,6 +2,7 @@
 // student's course packs and their wrong answers, and tells them what to study.
 (async () => {
   const me = API.requireLogin();
+  const esc = API.esc;
 
   const list = document.getElementById('coach-list');
   const form = document.getElementById('coach-form');
@@ -40,7 +41,7 @@
           <span class="chat-avatar">${mine ? myInitials : 'AI'}</span>
           <div class="chat-bubble ${mine ? 'mine' : ''} ${grouped ? 'grouped' : ''}">
             ${grouped ? '' : `<span class="chat-who">${mine ? 'You' : 'Study coach'}</span>`}
-            ${m.text}
+            ${esc(m.text)}
             <span class="chat-time">${time}</span>
           </div>
         </div>`;

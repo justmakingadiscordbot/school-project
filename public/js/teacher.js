@@ -25,7 +25,7 @@
   let mySubjects = [];
   try { mySubjects = await API.get('/subjects'); } catch (err) { API.toast(err.message, 'err'); }
   subjectSel.innerHTML = mySubjects
-    .map((s) => `<option value="${s.id}">${s.name}</option>`)
+    .map((s) => `<option value="${s.id}">${esc(s.name)}</option>`)
     .join('');
   if (!mySubjects.length) API.toast('No subjects assigned to you yet — ask the admin to assign one', 'err');
 

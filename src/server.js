@@ -7,22 +7,38 @@ const config = require('./config');
 const apiRoutes = require('./routes');
 const { logger } = require('./middleware/logger');
 const { errorHandler, notFound } = require('./middleware/errors');
+const { bruteGuard } = require('./middleware/ratelimit');
 const seed = require('./db/seed');
 
 const app = express();
 
 app.disable('x-powered-by');
+// basic hardening headers on every response
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  res.setHeader('X-XSS-Protection', '0'); // modern browsers: rely on CSP-style discipline, not the legacy auditor
+  next();
+});
 // photo uploads arrive as base64 data URLs inside JSON — several phone photos
 // blow past the default 100kb body limit long before the handlers see them
 app.use(express.json({ limit: '25mb' }));
 app.use(logger);
+// slow down credential stuffing on the auth endpoints
+app.use('/api/auth/login', bruteGuard({ windowMs: 15 * 60_000, max: 20 }));
+app.use('/api/auth/register', bruteGuard({ windowMs: 60 * 60_000, max: 30 }));
 
 // API
 app.use('/api', apiRoutes);
 
 // Website (public folder)
 const publicDir = path.join(__dirname, '..', 'public');
-app.use(express.static(publicDir));
+// no-cache: browsers must revalidate scripts/styles — stale cached JS after an
+// update made pages half-break for users returning to the site
+app.use(express.static(publicDir, {
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+}));
 
 // 404 + errors (must be after all routes)
 app.use(notFound);
