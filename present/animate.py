@@ -1,7 +1,7 @@
 import zipfile, re, shutil
 
 SRC = 'School-Portal-Presentation-v2.pptx'
-ANIMATED_SLIDES = {1, 14}  # cover + closing: staggered entrances
+ANIMATED_SLIDES = {1, 14}  # first cover + closing cover: staggered entrances
 
 def shape_ids(xml):
     """real shape ids in document order (skip the slide root group, id=1, empty name)"""
@@ -60,12 +60,7 @@ for name in entries:
             xml = xml.replace('</p:cSld>', '</p:cSld>' + TRANSITION, 1)
         if num in ANIMATED_SLIDES and '<p:timing>' not in xml:
             ids = shape_ids(xml)
-            if num == 1:
-                groups = [[i] for i in ids]  # icon, title, subtitle, tagline — one by one
-            else:
-                rest = ids[1:]  # skip the title
-                pairs = [rest[i:i+2] for i in range(0, len(rest) - 1, 2)]  # stat number + label together
-                groups = [[ids[0]]] + pairs + ([[rest[-1]]] if len(rest) % 2 else [])
+            groups = [[i] for i in ids]  # icon, title, subtitle, tagline — one by one
             xml = xml.replace('</p:sld>', timing_xml(groups) + '</p:sld>')
         data = xml.encode('utf-8')
     zout.writestr(name, data)

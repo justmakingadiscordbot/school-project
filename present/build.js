@@ -33,8 +33,8 @@ function shotSlide(title, subtitle, img, bullets) {
   return s;
 }
 
-// ---- 1 · cover (dark) ----
-{
+// ---- cover (dark) — used for the first and the last slide ----
+function addCover() {
   const s = p.addSlide();
   s.background = { color: NAVY };
   s.addImage({ path: "public/assets/icon-192.png", x: W / 2 - 0.75, y: 1.15, w: 1.5, h: 1.5 });
@@ -45,6 +45,7 @@ function shotSlide(title, subtitle, img, bullets) {
   s.addText("progress today, points tomorrow", { x: 1, y: 4.05, w: W - 2, h: 0.6, fontSize: 22, color: "9FB4E8", align: "center", fontFace: F, margin: 0 });
   s.addText("A full tour of every feature — school, subjects, lessons, AI, exams, economy", { x: 1, y: 5.5, w: W - 2, h: 0.5, fontSize: 15, color: "C9D6F5", align: "center", fontFace: F, margin: 0 });
 }
+addCover();
 
 // ---- 2 · getting started ----
 shotSlide("Every school is self-service", "Register once — then create a school or join one with its code.", "02-login.png", [
@@ -141,23 +142,7 @@ shotSlide("Points students actually feel", "Earn on papers, spend at the market.
   "The gradebook is fed by real exam attempts — never by hand-waving",
 ]);
 
-// ---- 14 · closing (dark) ----
-{
-  const s = p.addSlide();
-  s.background = { color: NAVY };
-  s.addText("Built, tested, secured.", { x: 1, y: 0.8, w: W - 2, h: 0.9, fontSize: 40, bold: true, color: "FFFFFF", align: "center", fontFace: F, margin: 0 });
-  const stats = [
-    ["108", "automated checks, all green"],
-    ["22", "pages swept for errors — zero found"],
-    ["6", "security layers: scoping, escaping, rate limits, headers, school checks, strong secrets"],
-    ["1", "Android app, always current, signed"],
-  ];
-  stats.forEach(([num, label], i) => {
-    const x = 0.7 + i * 3.05;
-    s.addText(num, { x, y: 2.35, w: 2.8, h: 1.1, fontSize: 64, bold: true, color: MINT, align: "center", fontFace: F, margin: 0 });
-    s.addText(label, { x: x + 0.15, y: 3.5, w: 2.5, h: 1.0, fontSize: 13.5, color: "C9D6F5", align: "center", fontFace: F, margin: 0 });
-  });
-  s.addText("progress today, points tomorrow", { x: 1, y: 5.7, w: W - 2, h: 0.5, fontSize: 20, color: "9FB4E8", align: "center", fontFace: F, margin: 0 });
-}
+// ---- closing = a second cover ----
+addCover();
 
 p.writeFile({ fileName: "D:/school projecy/School-Portal-Presentation-v2.pptx" }).then(() => console.log("deck written"));
