@@ -19,7 +19,7 @@
     <header class="page-head reveal">
       <h1>AI Assistant</h1>
       <p>Your study coach across every course — it sees your past answers, spots what to work on, and explains anything you ask.</p>
-      <button type="button" class="btn btn-ghost btn-sm" id="coach-reset" style="margin-left:auto" data-i18n="clear_chat">Clear chat</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="coach-reset" style="margin-left:auto">Clear chat</button>
     </header>
 
     <section class="chat-layout solo">
@@ -27,7 +27,7 @@
         <div class="chat-panel-head"><h2>Study coach</h2><span class="scope">all courses</span></div>
         <div class="msg-list chat-flow" id="coach-list"></div>
         <form id="coach-form" class="chat-composer">
-          <input type="text" id="coach-q" placeholder="Ask anything — or say “what should I study?”" data-i18n-ph="askanything" autocomplete="off" />
+          <input type="text" id="coach-q" placeholder="Ask anything — or say “what should I study?”" autocomplete="off" />
           <button class="btn btn-primary" type="submit">Send</button>
         </form>
       </section>
@@ -35,7 +35,6 @@
   </main>
 
   <script src="js/api.js"></script>
-  <script src="js/i18n.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/assistant.js"></script>
 </body>

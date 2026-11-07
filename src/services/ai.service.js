@@ -391,10 +391,8 @@ const TUTOR_SYSTEM =
   'course material provided and general study help around it. Explain at a student level with short paragraphs, ' +
   'concrete examples, and when helpful, numbered steps. Keep answers under ~180 words unless asked for more.';
 
-const LANG_LINE = {
-  ar: 'Always reply in Modern Standard Arabic (clear, simple school Arabic).',
-  en: '',
-};
+// the AI mirrors the student's language: Arabic question in, Arabic answer out
+const LANG_LINE = 'If the student writes in Arabic, reply in Modern Standard Arabic (clear, simple school Arabic). If they write in English, reply in English.';
 async function tutorAsk(student, materialId, question, lang = 'en') {
   if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
 
@@ -417,7 +415,7 @@ async function tutorAsk(student, materialId, question, lang = 'en') {
     { text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}` },
   ];
 
-  const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + (LANG_LINE[lang] || '') });
+  const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + LANG_LINE });
 
   const ins = db.prepare('INSERT INTO ai_tutor (material_id, student_id, role, text) VALUES (?, ?, ?, ?)');
   ins.run(materialId, student.id, 'student', String(question).slice(0, 2000));
@@ -651,7 +649,7 @@ async function coachAsk(student, question, lang = 'en') {
     },
   ];
 
-  const answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + (LANG_LINE[lang] || '') });
+  const answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + LANG_LINE });
 
   const ins = db.prepare('INSERT INTO ai_coach (student_id, role, text) VALUES (?, ?, ?)');
   ins.run(student.id, 'student', String(question).slice(0, 2000));

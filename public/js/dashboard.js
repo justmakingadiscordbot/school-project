@@ -2,10 +2,8 @@
 (async () => {
   const me = API.requireLogin();
 
-  const ar = I18N.current() === 'ar';
-  document.getElementById('welcome').textContent = ar
-    ? `مرحبًا، ${me.name}! هذا آخر أخبار مدرستك.`
-    : me.role === 'student'
+  document.getElementById('welcome').textContent =
+    me.role === 'student'
       ? `Hello, ${me.name}! Here is what's new in your school.`
       : `Hello, ${me.name}! Here's the school right now.`;
 

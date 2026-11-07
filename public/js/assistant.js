@@ -83,7 +83,7 @@
     list.appendChild(pending);
     list.scrollTop = list.scrollHeight;
     try {
-      await API.post('/ai/coach', { question, lang: I18N.current() });
+      await API.post('/ai/coach', { question });
       render(await API.get('/ai/coach'));
     } catch (err) {
       pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry.`;

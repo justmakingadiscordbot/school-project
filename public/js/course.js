@@ -174,7 +174,7 @@
       document.getElementById('tutor-list').appendChild(pending);
       document.getElementById('tutor-list').scrollTop = document.getElementById('tutor-list').scrollHeight;
       try {
-        await API.post(`/ai/materials/${packId}/tutor`, { question, lang: I18N.current() });
+        await API.post(`/ai/materials/${packId}/tutor`, { question });
         render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');
@@ -238,7 +238,7 @@
         <form id="attempt-form" style="margin-top:.8rem">
           ${qInputs}
           <div class="review-actions" style="margin-top:.9rem">
-            <button class="btn btn-primary" type="submit">${I18N.t('handin')}</button>
+            <button class="btn btn-primary" type="submit">Hand in my answers</button>
             ${isOwner ? '<span class="muted" style="align-self:center">Keys are visible to the author only.</span>' : ''}
           </div>
         </form>
@@ -352,10 +352,10 @@
       panel.innerHTML = aiTab();
       wireAiTab();
     } else if (active === 'exam') {
-      panel.innerHTML = quizTab(exam, I18N.t('exam'), 'Graded at 80% to pass — a pass goes straight into your grades.');
+      panel.innerHTML = quizTab(exam, 'Exam', 'Graded at 80% to pass — a pass goes straight into your grades.');
       wireQuizTab(exam);
     } else {
-      panel.innerHTML = quizTab(homework, I18N.t('homework'), 'Full marks to earn the points — attempt once, hand in before the deadline.');
+      panel.innerHTML = quizTab(homework, 'Homework', 'Full marks to earn the points — attempt once, hand in before the deadline.');
       wireQuizTab(homework);
     }
     window.scrollTo({ top: tabsNav.offsetTop - 80, behavior: 'smooth' });
