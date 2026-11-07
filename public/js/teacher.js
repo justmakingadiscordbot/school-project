@@ -29,15 +29,35 @@
     .join('');
   if (!mySubjects.length) API.toast('No subjects assigned to you yet — ask the admin to assign one', 'err');
 
-  // 2. photos
+  // 2. photos — inside the Android app the native bridge picks them (the WebView
+  // file chooser is unreliable on some devices); in browsers the input works as-is
   let files = [];
-  fileInput.addEventListener('change', () => {
-    files = [...fileInput.files];
+  const IS_APP = !!(window.AndroidPortal && window.AndroidPortal.pickPhotos);
+  const refreshPreviews = () => {
     previews.innerHTML = files
       .map((f) => `<img src="${URL.createObjectURL(f)}" alt="" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />`)
       .join('');
     analyzeBtn.disabled = !files.length || !mySubjects.length;
+  };
+  fileInput.addEventListener('change', () => {
+    files = [...fileInput.files];
+    refreshPreviews();
   });
+  if (IS_APP) {
+    // the bridge returns data URLs — convert them into File objects for the same pipeline
+    window.__portalPhotosReceived = (arr) => {
+      files = (arr || []).slice(0, 8).map((p) => new File(
+        [new Uint8Array(atob(p.dataUrl.split(',')[1]).split('').map((c) => c.charCodeAt(0)))],
+        p.name || 'photo.jpg', { type: p.mime || 'image/jpeg' }
+      ));
+      refreshPreviews();
+      if (!files.length) API.toast('No photos selected', 'info');
+    };
+    document.getElementById('tz-add-photos').addEventListener('click', (e) => {
+      e.preventDefault();
+      window.AndroidPortal.pickPhotos(8);
+    });
+  }
 
   const fileToDataUrl = (f) =>
     new Promise((resolve, reject) => {
