@@ -30,6 +30,15 @@
         return lock && lock.until > Date.now() ? lock : null;
       } catch { return null; }
     },
+    forQuiz(quizId) {
+      const lock = this.active();
+      return lock && lock.quiz === quizId ? lock : null;
+    },
+    remainingSec(quizId) {
+      const lock = this.forQuiz(quizId);
+      if (lock) return Math.max(1, Math.round((lock.until - Date.now()) / 1000));
+      return EXAM_MINUTES * 60;
+    },
     end() {
       localStorage.removeItem('sp_exam_lock');
     },
@@ -191,6 +200,16 @@
     });
   }
 
+  // ---- exam start button ----
+  function wireExamStart(kindQuiz) {
+    const btn = document.getElementById('exam-start');
+    if (!btn || !kindQuiz) return;
+    btn.addEventListener('click', () => {
+      examLock.start(kindQuiz.id);
+      render(); // re-render into the live-paper view with the timer running
+    });
+  }
+
   // ---- quiz panel (shared by exam + homework) ----
   function quizTab(kindQuiz, label, blurb) {
     if (!kindQuiz) {
@@ -222,10 +241,30 @@
         : `<p class="muted">Open until <strong>${fmtDue(kindQuiz.due_at)}</strong></p>`
       : '';
     const isExam = kindQuiz.kind === 'exam';
+    if (isExam && isStudent && !examLock.forQuiz(kindQuiz.id)) {
+      // not started yet: rules screen — the timer only runs after the button
+      return `
+      <div class="panel-card">
+        <h2>${label}</h2>
+        <p class="muted" style="margin:.3rem 0 .6rem">${blurb}</p>
+        ${dueLine}
+        <div class="review-actions" style="justify-content:space-between;align-items:center;background:var(--accent-soft);border:1.5px solid rgba(10,127,235,.35);border-radius:12px;padding:.6rem .9rem;margin:.4rem 0 .2rem">
+          <span class="tag blue">exam paper ${kindQuiz.variant || 'A'}${kindQuiz.variant ? ' — your personal paper' : ''}</span>
+          <span style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent)">${EXAM_MINUTES}:00</span>
+        </div>
+        <p class="muted">Reward: <strong style="color:var(--amber)">${kindQuiz.reward_points}</strong> points</p>
+        <button id="exam-start" class="btn btn-primary btn-block" style="margin-top:.9rem">Start the exam — ${EXAM_MINUTES} minutes</button>
+        <p class="muted" style="font-size:.8rem;margin-top:.6rem">The timer starts the moment you press this. The AI assistant locks while the exam runs, and the paper hands itself in when time runs out. One attempt.</p>
+      </div>`;
+    }
+    const startedLock = isExam ? examLock.forQuiz(kindQuiz.id) : null;
+    const timerText = startedLock
+      ? `${String(Math.floor(examLock.remainingSec(kindQuiz.id) / 60)).padStart(2, '0')}:${String(examLock.remainingSec(kindQuiz.id) % 60).padStart(2, '0')}`
+      : '20:00';
     const examHead = isExam
       ? `<div class="review-actions" style="justify-content:space-between;align-items:center;background:var(--accent-soft);border:1.5px solid rgba(10,127,235,.35);border-radius:12px;padding:.6rem .9rem;margin:.4rem 0 .2rem">
           <span class="tag blue">exam paper ${kindQuiz.variant || 'A'}${kindQuiz.variant ? ' — your personal paper' : ''}</span>
-          <span id="exam-timer" style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent);font-variant-numeric:tabular-nums">20:00</span>
+          <span id="exam-timer" style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent);font-variant-numeric:tabular-nums">${timerText}</span>
         </div>
         <p class="muted" style="font-size:.8rem">You have ${EXAM_MINUTES} minutes. The AI assistant is locked while this exam is open — the paper hands itself in when time runs out.</p>`
       : '';
@@ -270,11 +309,12 @@
     const form = document.getElementById('attempt-form');
     if (!form || !kindQuiz || !isStudent) return;
 
-    // exam session: 20-minute timer, auto hand-in, assistant lock
+    // exam session: the timer only runs after "Start the exam" was pressed
     let timerInt = null;
     if (kindQuiz.kind === 'exam') {
-      examLock.start(kindQuiz.id);
-      let left = EXAM_MINUTES * 60;
+      const lock = examLock.forQuiz(kindQuiz.id);
+      if (!lock) return; // start screen — the start button drives everything
+      let left = examLock.remainingSec(kindQuiz.id);
       const timerEl = document.getElementById('exam-timer');
       timerInt = setInterval(() => {
         left -= 1;
@@ -354,6 +394,7 @@
       wireAiTab();
     } else if (active === 'exam') {
       panel.innerHTML = quizTab(exam, 'Exam', 'Graded at 80% to pass — a pass goes straight into your grades.');
+      wireExamStart(exam);
       wireQuizTab(exam);
     } else {
       panel.innerHTML = quizTab(homework, 'Homework', 'Full marks to earn the points — attempt once, hand in before the deadline.');
