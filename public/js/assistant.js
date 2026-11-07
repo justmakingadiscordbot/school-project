@@ -10,7 +10,8 @@
 
   if (me.role !== 'student') {
     document.querySelector('.page').innerHTML =
-      '<h1>AI Assistant</h1><p class="muted">The assistant is for students — it coaches them across their courses and past answers.</p>';
+      '<h1>AI Assistant</h1><p class="muted">The assistant coaches <strong>students</strong> across their courses and past answers. '
+      + 'You are signed in as <strong>' + me.role + '</strong> — log in with a student account to use it.</p>';
     return;
   }
 
@@ -25,7 +26,16 @@
   }
 
   function renderLock() {
-    list.innerHTML = '<p><span class="badge-fail">Exam in progress</span> <span class="muted">— the assistant is locked until you hand in your exam paper. Come back after you hand in.</span></p>';
+    list.innerHTML = '<p><span class="badge-fail">Exam in progress</span> <span class="muted">— the assistant is locked until you hand in your exam paper.</span></p>'
+      + '<p class="muted" style="margin-top:.5rem"><a href="#" id="force-unlock" style="font-size:.8rem">Closed my exam by mistake — unlock anyway</a></p>';
+    const un = document.getElementById('force-unlock');
+    if (un) un.addEventListener('click', (e) => {
+      e.preventDefault();
+      localStorage.removeItem('sp_exam_lock');
+      delete list.dataset.locked;
+      API.get('/ai/coach').then(render).catch(console.error);
+      API.toast('Assistant unlocked', 'ok');
+    });
   }
 
   function render(msgs) {
@@ -69,6 +79,7 @@
     if (examLockActive()) {
       renderLock();
       list.dataset.locked = '1';
+      API.toast('Exam in progress — hand in your paper first', 'err');
       return;
     }
     const question = input.value.trim();
@@ -88,6 +99,7 @@
       render(await API.get('/ai/coach'));
     } catch (err) {
       pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry.`;
+      API.toast(err.message, 'err');
     }
     sendBtn.disabled = false;
   };
