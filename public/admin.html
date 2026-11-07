@@ -65,7 +65,13 @@
 
     <section class="card reveal" style="--d:.24s">
       <h2>Users</h2>
-      <div id="user-list"></div>
+      <p class="muted" style="font-size:.84rem;margin:-.4rem 0 .8rem">Type a member's ID to find them — change their role or kick them out of the school.</p>
+      <form id="user-lookup" class="post-form">
+        <input type="text" id="lookup-input" placeholder="Member ID (e.g. SP-0004) or user ID" required />
+        <button class="btn btn-primary" type="submit">Find member</button>
+      </form>
+      <div id="user-result" style="margin-top:.8rem"></div>
+      <div id="user-roster" style="margin-top:1rem"></div>
     </section>
 
     <section class="card reveal" style="--d:.32s">

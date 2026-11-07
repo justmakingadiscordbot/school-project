@@ -381,31 +381,78 @@
     );
   }
 
-  async function loadUsers() {
+  // ---------- users: lookup by ID, assign role, kick out of the school ----------
+  function userCard(u) {
+    return `<div class="review-card">
+      <div class="review-actions" style="justify-content:space-between;align-items:baseline">
+        <span><strong>${esc(u.name)}</strong> <code>${esc(u.member_no ?? '')}</code> <span class="muted">${esc(u.email)}</span></span>
+        <span class="tag ${u.role === 'admin' ? 'blue' : ''}">${esc(u.role)}</span>
+      </div>
+      <p class="muted" style="margin:.35rem 0 .6rem">${u.balance} pts · joined ${u.created_at?.slice(0, 10) ?? ''}</p>
+      <div class="review-actions">
+        <select id="lookup-role">
+          ${['student', 'teacher', 'admin'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
+        </select>
+        <button class="btn btn-primary btn-sm" id="lookup-save">Save role</button>
+        <button class="btn btn-danger btn-sm" id="lookup-kick">Kick out of school</button>
+      </div>
+    </div>`;
+  }
+
+  function wireUserCard(u) {
+    document.getElementById('lookup-save').addEventListener('click', async () => {
+      const role = document.getElementById('lookup-role').value;
+      try {
+        await API.post(`/admin/users/${u.id}/role`, { role });
+        API.toast(`${u.name} is now a ${role}`, 'ok');
+        await loadRoster();
+      } catch (err) { API.toast(err.message, 'err'); }
+    });
+    document.getElementById('lookup-kick').addEventListener('click', async () => {
+      if (!confirm(`Kick ${u.name} out of the school? They keep their account but lose the school, their group and their grants.`)) return;
+      try {
+        const r = await API.post(`/admin/users/${u.id}/kick`);
+        API.toast(r.message, 'ok');
+        document.getElementById('user-result').innerHTML = '<p class="muted">Member removed from the school.</p>';
+        await loadRoster();
+      } catch (err) { API.toast(err.message, 'err'); }
+    });
+  }
+
+  async function runLookup(value) {
+    const box = document.getElementById('user-result');
+    box.innerHTML = '<p class="muted">Searching…</p>';
+    try {
+      const u = await API.get(`/admin/users/lookup/${encodeURIComponent(value.trim())}`);
+      box.innerHTML = userCard(u);
+      wireUserCard(u);
+    } catch (err) {
+      box.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  document.getElementById('user-lookup').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runLookup(document.getElementById('lookup-input').value);
+  });
+
+  // compact roster: member IDs for reference — click one to look them up
+  async function loadRoster() {
     const users = await API.get('/admin/users');
-    document.getElementById('user-list').innerHTML = users
-      .map(
-        (u) => `<div class="review-card">
-          <strong>${esc(u.name)}</strong> <code>${esc(u.member_no ?? '')}</code> <span class="muted">${esc(u.email)}</span>
-          <p>${esc(u.role)} · ${u.balance} pts · pending items: ${u.pending_items}</p>
-          <div class="review-actions">
-            <select data-role="${u.id}">
-              ${['student', 'teacher', 'admin'].map((r) => `<option ${r === u.role ? 'selected' : ''}>${r}</option>`).join('')}
-            </select>
-            <button class="btn btn-ghost btn-sm" data-save="${u.id}">Save role</button>
-          </div></div>`
-      )
-      .join('');
-    document.querySelectorAll('#user-list [data-save]').forEach((btn) =>
-      btn.addEventListener('click', async () => {
-        const role = document.querySelector(`select[data-role="${btn.dataset.save}"]`).value;
-        try {
-          await API.post(`/admin/users/${btn.dataset.save}/role`, { role });
-          API.toast('Role updated', 'ok');
-          await refreshTree();
-        } catch (err) {
-          API.toast(err.message, 'err');
-        }
+    document.getElementById('user-roster').innerHTML =
+      '<h3 style="margin-bottom:.5rem">Members (click an ID to manage)</h3>' +
+      (users
+        .map(
+          (u) => `<div class="ledger-row" data-lookup="${esc(u.member_no ?? u.id)}" style="cursor:pointer">
+          <span class="amt">${esc(u.member_no ?? '#' + u.id)}</span>
+          <span class="why">${esc(u.name)} · ${esc(u.role)}</span>
+        </div>`
+        )
+        .join('') || '<p class="muted">No members yet.</p>');
+    document.querySelectorAll('#user-roster [data-lookup]').forEach((row) =>
+      row.addEventListener('click', () => {
+        document.getElementById('lookup-input').value = row.dataset.lookup;
+        runLookup(row.dataset.lookup);
       })
     );
   }
@@ -420,7 +467,7 @@
       });
       API.toast('Points adjusted', 'gold');
       e.target.reset();
-      await loadUsers();
+      await loadRoster();
     } catch (err) {
       API.toast(err.message, 'err');
     }
@@ -429,7 +476,7 @@
   syncRoomForm();
   try {
     await refreshTree();
-    await Promise.all([loadOrders(), loadUsers(), loadRooms()]);
+    await Promise.all([loadOrders(), loadRoster(), loadRooms()]);
   } catch (err) {
     console.error(err);
   }

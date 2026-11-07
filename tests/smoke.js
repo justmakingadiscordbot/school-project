@@ -334,15 +334,37 @@ async function api(path, { token, method = 'GET', body } = {}) {
   const kidDm = await api('/messages/dm/' + student.user.id + '/messages', { token: kid.token, method: 'POST', body: { body: 'hi' } });
   check('DMs stay inside a school', kidDm.status === 404);
 
+  // ---- admin user management: lookup by ID, assign role, kick out ----
+  const found = await api('/admin/users/lookup/' + teacher.user.member_no, { token: admin.token });
+  check('admin finds a member by their ID', found.status === 200 && found.data.name === 'Ms. Harper' && found.data.role === 'teacher');
+  const byNumber = await api('/admin/users/lookup/' + teacher.user.id, { token: admin.token });
+  check('lookup also works with the numeric user id', byNumber.status === 200 && byNumber.data.id === teacher.user.id);
+  const notFound = await api('/admin/users/lookup/SP-9999', { token: admin.token });
+  check('unknown member ID rejected', notFound.status === 404);
+  const kidLookup = await api('/admin/users/lookup/' + kid.user.member_no, { token: admin.token });
+  check('lookup stays inside the school', kidLookup.status === 404);
+
+  // kick a disposable member and watch them rejoin
+  const kicked = (await api('/auth/register', { method: 'POST', body: { name: 'Kick Me', email: 'kickme@t.edu', password: 'student123' } })).data;
+  await api('/schools/join', { token: kicked.token, method: 'POST', body: { code: schoolCode } });
+  const kick = await api(`/admin/users/${kicked.user.id}/kick`, { token: admin.token, method: 'POST' });
+  check('admin kicks a member out of the school', kick.status === 200 && kick.data.kicked === 'Kick Me', JSON.stringify(kick.data));
+  const kickedMe = (await api('/auth/me', { token: kicked.token })).data;
+  check('the kicked member is school-less again', !kickedMe.school_id);
+  const rejoin = await api('/schools/join', { token: kicked.token, method: 'POST', body: { code: schoolCode } });
+  check('the kicked member can rejoin with the code', rejoin.status === 200);
+  const selfKick = await api(`/admin/users/${admin.user.id}/kick`, { token: admin.token, method: 'POST' });
+  check('admin cannot kick themselves', selfKick.status === 400);
+
   // ---- admin overviews (their school only) ----
   const users = (await api('/admin/users', { token: admin.token })).data;
-  check('admin user list with balances (their school)', users.length === 3 && users.every((u) => 'balance' in u && /^SP-\d{4}$/.test(u.member_no)), JSON.stringify(users.map((u) => u.member_no)));
+  check('admin user list with balances (their school, incl. the rejoined member)', users.length === 4 && users.every((u) => 'balance' in u && /^SP-\d{4}$/.test(u.member_no)), JSON.stringify(users.map((u) => u.member_no)));
   const adminForbidden = await api('/admin/users', { token: teacher.token });
   check('non-admin receives 403 on admin routes', adminForbidden.status === 403);
   const adminRooms = (await api('/messages/admin/rooms', { token: admin.token })).data;
   check('admin room list carries scopes', adminRooms.length === 3 && adminRooms.every((r) => typeof r.scope === 'string'), JSON.stringify(adminRooms).slice(0, 160));
   const directory = (await api('/students', { token: teacher.token })).data;
-  check('staff directory lists their school students', directory.length === 1 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(directory.map((s) => s.member_no)));
+  check('staff directory lists their school students', directory.length === 2 && directory.every((s) => /^SP-\d{4}$/.test(s.member_no)), JSON.stringify(directory.map((s) => s.member_no)));
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

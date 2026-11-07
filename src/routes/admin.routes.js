@@ -9,8 +9,14 @@ const adminOnly = [authRequired, requireRole('admin')];
 
 router.get('/users', ...adminOnly, (req, res) => res.json(service.listUsers(req.user)));
 
+router.get('/users/lookup/:member', ...adminOnly, (req, res) => res.json(service.lookup(req.user, req.params.member)));
+
 router.post('/users/:id/role', ...adminOnly, (req, res) => {
   res.json(service.setRole(req.user, req.params.id, req.body.role));
+});
+
+router.post('/users/:id/kick', ...adminOnly, (req, res) => {
+  res.json(service.kick(req.user, Number(req.params.id)));
 });
 
 router.post('/points-adjust', ...adminOnly, (req, res) => {
