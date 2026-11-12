@@ -49,8 +49,8 @@ if (config.db.reset) seed.resetAndSeed();
 else seed.seedIfEmpty();
 
 app.listen(config.port, () => {
-  console.log(`\n🏫 School Portal running`);
+  console.log(`\n🏫 Anwar Portal running`);
   console.log(`   Website: http://localhost:${config.port}`);
   console.log(`   API:     http://localhost:${config.port}/api`);
-  console.log(`   Demo login: admin@school.edu / admin123\n`);
+  console.log(`   Admin login: admin / admin123\n`);
 });

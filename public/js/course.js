@@ -1,4 +1,4 @@
-// course.js — one course pack, four panels: explanation, AI assistant, exam, homework.
+// course.js — one lesson: Explanation, Practice (Duolingo-style), AI assistant.
 (async () => {
   const me = API.requireLogin();
   const esc = API.esc;
@@ -11,39 +11,12 @@
 
   if (!packId) {
     tabsNav.hidden = true;
-    panel.innerHTML = '<div class="panel-card"><p class="muted">Open a course from the Courses page.</p></div>';
+    panel.innerHTML = '<div class="panel-card"><p class="muted">Open a lesson from the Subjects page.</p></div>';
     return;
   }
 
   const fmtDue = (d) => (d ? new Date(d).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const isOverdue = (d) => d && new Date(d).getTime() < Date.now();
-
-  // exam session: a 20-minute window; while it runs, the AI assistant is locked
-  const EXAM_MINUTES = 20;
-  const examLock = {
-    start(quizId) {
-      localStorage.setItem('sp_exam_lock', JSON.stringify({ quiz: quizId, until: Date.now() + EXAM_MINUTES * 60000 }));
-    },
-    active() {
-      try {
-        const lock = JSON.parse(localStorage.getItem('sp_exam_lock') || 'null');
-        return lock && lock.until > Date.now() ? lock : null;
-      } catch { return null; }
-    },
-    forQuiz(quizId) {
-      const lock = this.active();
-      return lock && lock.quiz === quizId ? lock : null;
-    },
-    remainingSec(quizId) {
-      const lock = this.forQuiz(quizId);
-      if (lock) return Math.max(1, Math.round((lock.until - Date.now()) / 1000));
-      return EXAM_MINUTES * 60;
-    },
-    end() {
-      localStorage.removeItem('sp_exam_lock');
-    },
-  };
-  window.spExamLock = examLock; // the assistant page reads the same lock
 
   let data;
   try {
@@ -62,14 +35,7 @@
     `${pack.subject_name ? 'subject: ' + pack.subject_name + ' · ' : ''}teacher: ${pack.teacher_name}`;
 
   tabsNav.hidden = false;
-  // completed banner: the student solved both the homework and the exam
-  if (data.completed && isStudent) {
-    const banner = document.createElement('div');
-    banner.className = 'panel-card result-ok reveal';
-    banner.style.marginBottom = '1rem';
-    banner.innerHTML = '<span class="badge-pass">Lesson completed</span> <span class="muted"> — you solved the homework and the exam. Nicely done!</span>';
-    tabsNav.before(banner);
-  }
+
   let active = params.get('t') || 'pdf';
 
   function activate(tab) {
@@ -80,10 +46,37 @@
   }
   document.querySelectorAll('#ctabs .ctab').forEach((b) => b.addEventListener('click', () => activate(b.dataset.tab)));
 
-  // ---- explanation panel ----
+  // ---- exam lock helpers (per-quiz) ----
+  const EXAM_MINUTES = 20;
+  const examLock = {
+    start(quizId) {
+      localStorage.setItem('sp_exam_lock', JSON.stringify({ quiz: quizId, until: Date.now() + EXAM_MINUTES * 60000 }));
+    },
+    active() {
+      try {
+        const lock = JSON.parse(localStorage.getItem('sp_exam_lock') || 'null');
+        return lock && lock.until > Date.now() ? lock : null;
+      } catch { return null; }
+    },
+    forQuiz(quizId) {
+      const lock = this.active();
+      return lock && String(lock.quiz) === String(quizId) ? lock : null;
+    },
+    remainingSec(quizId) {
+      const lock = this.forQuiz(quizId);
+      if (lock) return Math.max(1, Math.round((lock.until - Date.now()) / 1000));
+      return EXAM_MINUTES * 60;
+    },
+    end() {
+      localStorage.removeItem('sp_exam_lock');
+    },
+  };
+  window.spExamLock = examLock;
+
+  // ---- explanation tab ----
   function pdfTab() {
     const topics = (pack.keyTopics || [])
-      .map((t) => `<span class="tag blue">${t}</span>`)
+      .map((t) => `<span class="tag blue">${esc(t)}</span>`)
       .join(' ');
     const docLinks = (docs || []).length
       ? `<a class="btn btn-primary btn-sm" href="${API.authedUrl(`/api/ai/docs/${docs[docs.length - 1].id}/download`)}" target="_blank" rel="noopener">Open the explainer PDF</a>`
@@ -119,11 +112,11 @@
     });
   }
 
-  // ---- AI assistant panel ----
+  // ---- AI assistant tab ----
   function aiTab() {
     if (!isStudent) {
       return `<div class="panel-card"><h2>AI assistant</h2>
-        <p class="muted">The assistant is for students of this group: they open their own course pack and chat there. Staff see this panel instead — the student conversations and explanations are private. Test it by logging in with a student account.</p></div>`;
+        <p class="muted">The assistant is for students — they open their own lesson and chat there. Staff see this panel instead.</p></div>`;
     }
     if (examLock.active()) {
       return `<div class="panel-card"><h2>AI assistant</h2>
@@ -132,10 +125,10 @@
     return `
       <div class="panel-card tutor-panel">
         <h2>AI assistant</h2>
-        <p class="muted" style="margin-bottom:.7rem">Ask anything about this course — it only answers from the course material and your teacher's notes.</p>
+        <p class="muted" style="margin-bottom:.7rem">Ask anything about this lesson — it only answers from the lesson material and your teacher's notes.</p>
         <div class="msg-list chat-flow" id="tutor-list"></div>
         <div class="chat-composer">
-          <input type="text" id="tutor-q" placeholder="Ask about this course…" autocomplete="off" />
+          <input type="text" id="tutor-q" placeholder="Ask about this lesson…" autocomplete="off" />
           <button class="btn btn-primary" id="tutor-send">Send</button>
         </div>
       </div>`;
@@ -146,7 +139,6 @@
     const listBox = document.getElementById('tutor-list');
     if (!listBox) return;
     const render = (msgs) => {
-      // only show consecutive sender labels + group consecutive bubbles like a messenger
       let last = null;
       listBox.innerHTML =
         msgs
@@ -176,7 +168,6 @@
       input.value = '';
       button.disabled = true;
       render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: question, created_at: '…sent' }]));
-      // the answer can take well over ten seconds — make the wait visible
       const pending = document.createElement('div');
       pending.className = 'chat-row';
       pending.innerHTML = `<span class="chat-avatar">TA</span><div class="chat-bubble"><span class="chat-who">Assistant</span><span class="muted"></span></div>`;
@@ -184,12 +175,10 @@
       document.getElementById('tutor-list').appendChild(pending);
       document.getElementById('tutor-list').scrollTop = document.getElementById('tutor-list').scrollHeight;
       try {
-        await API.post(`/ai/materials/${packId}/tutor`, { question });
+        await API.post(`/ai/materials/${packId}/tutor`, { question, lang: 'en' });
         render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');
-        // show the failure in the thread itself so it cannot be missed
-        pending.innerHTML = `<span class="chat-avatar">TA</span><div class="chat-bubble"><span class="chat-who">Assistant</span><span class="muted"></span></div>`;
         pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry your question.`;
       }
       button.disabled = false;
@@ -200,187 +189,277 @@
     });
   }
 
-  // ---- exam start button ----
-  function wireExamStart(kindQuiz) {
-    const btn = document.getElementById('exam-start');
-    if (!btn || !kindQuiz) return;
-    btn.addEventListener('click', () => {
-      examLock.start(kindQuiz.id);
-      render(); // re-render into the live-paper view with the timer running
-    });
+  // ---- practice tab (Duolingo-style) ----
+
+  let practice = null;
+
+  function initPractice() {
+    const hw = homework;
+    const ex = exam;
+    const hwDone = hw ? hw.attempted : true;
+    const exDone = ex ? ex.attempted : true;
+    const hwTotal = hw ? hw.questions.length : 0;
+    const exTotal = ex ? ex.questions.length : 0;
+    practice = {
+      phase: 'start',
+      hw: hw, ex: ex,
+      hwDone: hwDone, exDone: exDone,
+      hwTotal: hwTotal, exTotal: exTotal,
+      current: null, index: 0, answers: {}, feedback: null,
+      hwResult: null, exResult: null,
+    };
   }
 
-  // ---- quiz panel (shared by exam + homework) ----
-  function quizTab(kindQuiz, label, blurb) {
-    if (!kindQuiz) {
-      return `<div class="panel-card"><h2>${label}</h2><p class="muted">Nothing published in this panel yet.</p></div>`;
-    }
-    if (kindQuiz.attempted && isStudent) {
-      return `<div class="panel-card"><h2>${label}</h2>
-        <p><span class="badge-pass">Completed</span> <span class="muted">— one attempt only, results stay graded.</span></p></div>`;
-    }
-    const typeLabel = { short: 'Short answer', true_false: 'True or false', multiple_choice: 'Multiple choice', complete: 'Complete the sentence' };
-    const qInputs = kindQuiz.questions
-      .map(
-        (q, i) => `<div class="card q-card" style="--d:${(i * 0.06).toFixed(2)}s">
-          <div style="display:flex;gap:.6rem;align-items:baseline">
-            <span style="font-family:var(--serif);font-weight:700">${i + 1}.</span>
-            <div style="flex:1">
-              <div class="q-prompt">${esc(q.prompt)}</div>
-              ${inputFor(q, i)}
-              <div class="muted" style="font-size:.72rem;margin-top:.2rem">${typeLabel[q.type] || typeLabel.short}</div>
-              ${isOwner && q.answer != null ? `<div class="q-key" style="margin-top:.3rem">answer key: <code>${q.answer}</code></div>` : ''}
-            </div>
-          </div>
-        </div>`
-      )
-      .join('');
-    const dueLine = kindQuiz.due_at
-      ? isOverdue(kindQuiz.due_at)
-        ? `<p class="state-due">Closed ${fmtDue(kindQuiz.due_at)}</p>`
-        : `<p class="muted">Open until <strong>${fmtDue(kindQuiz.due_at)}</strong></p>`
-      : '';
-    const isExam = kindQuiz.kind === 'exam';
-    if (isExam && isStudent && !examLock.forQuiz(kindQuiz.id)) {
-      // not started yet: rules screen — the timer only runs after the button
-      return `
-      <div class="panel-card">
-        <h2>${label}</h2>
-        <p class="muted" style="margin:.3rem 0 .6rem">${blurb}</p>
-        ${dueLine}
-        <div class="review-actions" style="justify-content:space-between;align-items:center;background:var(--accent-soft);border:1.5px solid rgba(10,127,235,.35);border-radius:12px;padding:.6rem .9rem;margin:.4rem 0 .2rem">
-          <span class="tag blue">exam paper ${kindQuiz.variant || 'A'}${kindQuiz.variant ? ' — your personal paper' : ''}</span>
-          <span style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent)">${EXAM_MINUTES}:00</span>
-        </div>
-        <p class="muted">Reward: <strong style="color:var(--amber)">${kindQuiz.reward_points}</strong> points</p>
-        <button id="exam-start" class="btn btn-primary btn-block" style="margin-top:.9rem">Start the exam — ${EXAM_MINUTES} minutes</button>
-        <p class="muted" style="font-size:.8rem;margin-top:.6rem">The timer starts the moment you press this. The AI assistant locks while the exam runs, and the paper hands itself in when time runs out. One attempt.</p>
-      </div>`;
-    }
-    const startedLock = isExam ? examLock.forQuiz(kindQuiz.id) : null;
-    const timerText = startedLock
-      ? `${String(Math.floor(examLock.remainingSec(kindQuiz.id) / 60)).padStart(2, '0')}:${String(examLock.remainingSec(kindQuiz.id) % 60).padStart(2, '0')}`
-      : '20:00';
-    const examHead = isExam
-      ? `<div class="review-actions" style="justify-content:space-between;align-items:center;background:var(--accent-soft);border:1.5px solid rgba(10,127,235,.35);border-radius:12px;padding:.6rem .9rem;margin:.4rem 0 .2rem">
-          <span class="tag blue">exam paper ${kindQuiz.variant || 'A'}${kindQuiz.variant ? ' — your personal paper' : ''}</span>
-          <span id="exam-timer" style="font-family:var(--serif);font-weight:700;font-size:1.3rem;color:var(--accent);font-variant-numeric:tabular-nums">${timerText}</span>
-        </div>
-        <p class="muted" style="font-size:.8rem">You have ${EXAM_MINUTES} minutes. The AI assistant is locked while this exam is open — the paper hands itself in when time runs out.</p>`
-      : '';
-    return `
-      <div class="panel-card">
-        <h2>${label}</h2>
-        <p class="muted" style="margin:.3rem 0 .6rem">${blurb}</p>
-        ${dueLine}
-        ${examHead}
-        <p class="muted">Reward: <strong style="color:var(--amber)">${kindQuiz.reward_points}</strong> points</p>
-        <form id="attempt-form" style="margin-top:.8rem">
-          ${qInputs}
-          <div class="review-actions" style="margin-top:.9rem">
-            <button class="btn btn-primary" type="submit">Hand in my answers</button>
-            ${isOwner ? '<span class="muted" style="align-self:center">Keys are visible to the author only.</span>' : ''}
-          </div>
-        </form>
-        <div id="attempt-result"></div>
-      </div>`;
-  }
-
-  // answer input depends on the question type
-  function inputFor(q, i) {
-    const n = i + 1;
+  function inputHTML(q, idx) {
+    const n = idx + 1;
     if (q.type === 'true_false') {
-      return `<div class="q-choices">
-        <label><input type="radio" name="a${n}" value="True" required /><span>True</span></label>
-        <label><input type="radio" name="a${n}" value="False" /><span>False</span></label>
+      return `<div class="practice-choices">
+        <label class="pc-choice"><input type="radio" name="p${n}" value="True" /><span>True</span></label>
+        <label class="pc-choice"><input type="radio" name="p${n}" value="False" /><span>False</span></label>
       </div>`;
     }
     if (q.type === 'multiple_choice') {
       const opts = Array.isArray(q.options) ? q.options : [];
-      return `<div class="q-choices">
-        ${opts.map((o) => `<label><input type="radio" name="a${n}" value="${String(o).replace(/"/g, '&quot;')}" required /><span>${o}</span></label>`).join('')}
+      return `<div class="practice-choices">
+        ${opts.map((o) => `<label class="pc-choice"><input type="radio" name="p${n}" value="${esc(o)}" /><span>${esc(o)}</span></label>`).join('')}
       </div>`;
     }
-    const hint = q.type === 'complete' ? 'Missing word…' : 'Your answer…';
-    return `<input name="a${n}" placeholder="${hint}" autocomplete="off" />`;
+    return `<input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : 'Type your answer…'}" autocomplete="off" />`;
   }
 
-  function wireQuizTab(kindQuiz) {
-    const form = document.getElementById('attempt-form');
-    if (!form || !kindQuiz || !isStudent) return;
+  function practiceTab() {
+    if (!isStudent) {
+      return `<div class="panel-card"><h2>Practice</h2><p class="muted">The practice mode is for students — staff see this panel instead.</p></div>`;
+    }
+    if (!practice) initPractice();
+    const p = practice;
 
-    // exam session: the timer only runs after "Start the exam" was pressed
-    let timerInt = null;
-    if (kindQuiz.kind === 'exam') {
-      const lock = examLock.forQuiz(kindQuiz.id);
-      if (!lock) return; // start screen — the start button drives everything
-      let left = examLock.remainingSec(kindQuiz.id);
-      const timerEl = document.getElementById('exam-timer');
-      timerInt = setInterval(() => {
-        left -= 1;
-        if (timerEl) {
-          timerEl.textContent = `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-          if (left <= 60) timerEl.style.color = 'var(--bad)';
-        }
-        if (left <= 0) {
-          clearInterval(timerInt);
-          API.toast('Time is up — handing in your paper', 'info');
-          form.requestSubmit();
-        }
-      }, 1000);
+    if (p.phase === 'start') return practiceStart(p);
+    if (p.phase === 'question') return practiceQuestion(p);
+    if (p.phase === 'quiz-result') return practiceQuizResult(p);
+    if (p.phase === 'done') return practiceDone(p);
+    return '<div class="panel-card"><p class="muted">Loading…</p></div>';
+  }
+
+  function practiceStart(p) {
+    const bothDone = p.hwDone && p.exDone;
+    const rows = [];
+    if (p.hw) rows.push(`<div class="info-row"><span class="label">Homework</span><span class="value">${p.hwTotal} questions${p.hwDone ? ' ✓' : ''}</span></div>`);
+    if (p.ex) rows.push(`<div class="info-row"><span class="label">Exam</span><span class="value">${p.exTotal} questions · ${EXAM_MINUTES} min${p.exDone ? ' ✓' : ''}</span></div>`);
+    if (!p.hw && !p.ex) rows.push('<div class="info-row"><span class="label">No practice available yet</span><span class="value"></span></div>');
+
+    const hwBtn = p.hw && !p.hwDone ? `<button class="btn btn-primary big-btn" id="start-hw">Start homework — ${p.hwTotal} questions</button>` : '';
+    const exBtn = p.ex && !p.exDone ? `<button class="btn btn-blue big-btn" id="start-ex" style="margin-top:.6rem">Start exam — ${p.exTotal} questions · ${EXAM_MINUTES} min</button>` : '';
+    const doneMsg = bothDone ? '<div class="badge-pass" style="margin-top:1rem;display:inline-block">Lesson completed</div>' : '';
+
+    return `<div class="panel-card practice-card">
+      <div class="practice-start">
+        <h2>Practice this lesson</h2>
+        <div style="margin-top:1rem;text-align:left">${rows.join('')}</div>
+        ${doneMsg}
+        ${hwBtn}
+        ${exBtn}
+        ${bothDone ? '<p class="muted" style="margin-top:1rem">You\u2019ve completed everything for this lesson.</p>' : ''}
+        ${!p.hw && !p.ex ? '<p class="muted" style="margin-top:1rem">The teacher hasn\u2019t published practice for this lesson yet.</p>' : ''}
+      </div>
+    </div>`;
+  }
+
+  function practiceQuestion(p) {
+    const quiz = p.current === 'hw' ? p.hw : p.ex;
+    const q = quiz.questions[p.index];
+    const total = quiz.questions.length;
+    const pct = Math.round((p.index / total) * 100);
+    const label = p.current === 'hw' ? 'Homework' : `Exam paper ${quiz.variant || 'A'}`;
+
+    const fb = p.feedback;
+    const fbHtml = fb ? `<div class="practice-feedback show ${fb.correct ? 'correct' : 'wrong'}">
+      <div class="fb-head">${fb.correct ? '✓ Correct!' : '✗ Not quite'}</div>
+      ${!fb.correct ? `<div class="fb-body">Correct answer: <strong>${esc(fb.key)}</strong></div>` : ''}
+    </div>` : '';
+
+    const bottomBtn = fb
+      ? `<button class="btn btn-primary" id="practice-continue">Continue</button>`
+      : `<button class="btn btn-primary" id="practice-check" disabled>Check</button>`;
+
+    return `<div class="panel-card practice-card">
+      <div class="practice-topbar">
+        <button class="close" id="practice-close" title="Exit practice">✕</button>
+        <div class="practice-progress"><div class="fill" style="width:${pct}%"></div></div>
+        <span style="font-size:.82rem;color:var(--muted);font-weight:600;white-space:nowrap">${p.index + 1} / ${total}</span>
+      </div>
+      <div class="practice-type-tag">${label} · ${q.type === 'short' ? 'Short answer' : q.type === 'true_false' ? 'True or false' : q.type === 'multiple_choice' ? 'Multiple choice' : 'Complete the sentence'}</div>
+      <div class="practice-question">${esc(q.prompt)}</div>
+      ${inputHTML(q, p.index)}
+      ${fbHtml}
+      <div class="practice-bottombar">${bottomBtn}</div>
+      <p class="practice-hint">${fb ? 'Press Continue to go to the next question.' : 'Answer the question, then press Check.'}</p>
+    </div>`;
+  }
+
+  function practiceQuizResult(p) {
+    const quiz = p.current === 'hw' ? p.hw : p.ex;
+    const label = p.current === 'hw' ? 'Homework' : 'Exam';
+    const result = p.current === 'hw' ? p.hwResult : p.exResult;
+    const pct = result.percent;
+    const passed = p.current === 'hw' ? result.fullMarks : result.passed;
+
+    return `<div class="panel-card practice-card">
+      <div class="practice-done">
+        <h2>${label} — ${passed ? 'Passed!' : 'Result'}</h2>
+        <div class="score">${result.score}/${result.maxScore} (${pct}%)</div>
+        <p class="sub">${result.earnedPoints > 0 ? `+${result.earnedPoints} points earned` : 'No points this time'}</p>
+        ${p.current === 'ex' ? '<p class="muted">The grade is recorded in your gradebook.</p>' : ''}
+        ${result.learningTip ? `<p class="muted" style="margin-top:.5rem">Teacher tip: ${result.learningTip}</p>` : ''}
+      </div>
+      <div class="practice-bottombar" style="justify-content:center">
+        ${nextActionButton(p)}
+      </div>
+    </div>`;
+  }
+
+  function nextActionButton(p) {
+    if (p.current === 'hw' && p.ex && !p.exDone) {
+      return `<button class="btn btn-blue" id="practice-next">Start the exam →</button>`;
+    }
+    return `<button class="btn btn-primary" id="practice-done-btn">Back to the lesson</button>`;
+  }
+
+  function practiceDone(p) {
+    return `<div class="panel-card practice-card">
+      <div class="practice-done">
+        <h2>Lesson complete! 🎉</h2>
+        <p class="sub">You finished all the practice for this lesson.</p>
+        ${p.hwResult ? `<p class="sub">Homework: ${p.hwResult.score}/${p.hwResult.maxScore}</p>` : ''}
+        ${p.exResult ? `<p class="sub">Exam: ${p.exResult.score}/${p.exResult.maxScore} (${p.exResult.percent}%)</p>` : ''}
+      </div>
+      <div class="practice-bottombar" style="justify-content:center">
+        <a class="btn btn-primary" href="subjects.html">Back to subjects</a>
+      </div>
+    </div>`;
+  }
+
+  // ---- practice wiring ----
+
+  function wirePractice() {
+    if (!isStudent || !practice) return;
+    const p = practice;
+
+    const close = document.getElementById('practice-close');
+    if (close) close.addEventListener('click', () => { p.phase = 'start'; p.feedback = null; render(); });
+
+    const choices = panel.querySelectorAll('.pc-choice input');
+    const checkBtn = document.getElementById('practice-check');
+    if (choices.length && checkBtn) {
+      choices.forEach((c) => c.addEventListener('change', () => {
+        checkBtn.disabled = false;
+        panel.querySelectorAll('.pc-choice').forEach((l) => l.classList.remove('selected'));
+        c.closest('label').classList.add('selected');
+      }));
     }
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const answers = {};
-      kindQuiz.questions.forEach((q, i) => {
-        if (q.type === 'true_false' || q.type === 'multiple_choice') {
-          const checked = form.querySelector(`input[name="a${i + 1}"]:checked`);
-          answers[i + 1] = checked ? checked.value : '';
-        } else {
-          const inp = form.querySelector(`input[name="a${i + 1}"]:not([type=radio])`);
-          answers[i + 1] = inp ? inp.value.trim() : '';
-        }
+    const textInput = panel.querySelector('.practice-answer-input');
+    if (textInput && checkBtn) {
+      textInput.addEventListener('input', () => { checkBtn.disabled = !textInput.value.trim(); });
+      textInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !checkBtn.disabled) { e.preventDefault(); checkBtn.click(); }
       });
-      const submitBtn = form.querySelector('button[type=submit]');
-      submitBtn.disabled = true;
-      API.toast('Marking your answers…', 'info');
+      textInput.focus();
+    }
+
+    const check = document.getElementById('practice-check');
+    if (check) check.addEventListener('click', () => {
+      const quiz = p.current === 'hw' ? p.hw : p.ex;
+      const q = quiz.questions[p.index];
+      const n = p.index + 1;
+      let given = '';
+      if (q.type === 'true_false' || q.type === 'multiple_choice') {
+        const sel = panel.querySelector(`input[name="p${n}"]:checked`);
+        given = sel ? sel.value : '';
+      } else {
+        const inp = panel.querySelector(`input[name="p${n}"]`);
+        given = inp ? inp.value.trim() : '';
+      }
+      p.answers[n] = given;
+
+      const norm = (t) => String(t ?? '').toLowerCase().trim().replace(/[.,;:!?"'`()[\]{}]/g, '').replace(/\s+/g, ' ');
+      const keyAlt = String(q.answer || '').split('|').map((k) => norm(k)).filter(Boolean);
+      let correct = keyAlt.includes(norm(given));
+      if (q.type === 'true_false') {
+        const tv = norm(given);
+        const isTrue = ['true', 't', 'yes', 'y'].includes(tv);
+        const isFalse = ['false', 'f', 'no', 'n'].includes(tv);
+        correct = keyAlt.includes(isTrue ? 'true' : isFalse ? 'false' : tv);
+      }
+      p.feedback = { correct, key: q.answer, given };
+
+      check.style.display = 'none';
+      render();
+    });
+
+    const cont = document.getElementById('practice-continue');
+    if (cont) cont.addEventListener('click', async () => {
+      const quiz = p.current === 'hw' ? p.hw : p.ex;
+      const total = quiz.questions.length;
+      p.feedback = null;
+      p.index += 1;
+
+      if (p.index < total) {
+        render();
+        return;
+      }
+      cont.disabled = true;
+      const answers = {};
+      quiz.questions.forEach((q, i) => { answers[i + 1] = p.answers[i + 1] ?? ''; });
       try {
-        const r = await API.post(`/quizzes/${kindQuiz.id}/attempts`, { answers });
-        if (timerInt) clearInterval(timerInt);
-        examLock.end();
-        form.hidden = true;
-        const box = document.getElementById('attempt-result');
-        const rows = (r.results || [])
-          .map(
-            (res, i) => `<div class="card q-card ${res.correct ? 'result-ok' : 'result-bad'}" style="margin-bottom:.6rem;--d:${(i * 0.05).toFixed(2)}s">
-            <div class="review-actions" style="justify-content:space-between;align-items:baseline">
-              <span class="q-prompt">${i + 1}. ${esc(res.prompt)}</span>
-              <span>${res.correct ? '<span class="badge-pass">right</span>' : '<span class="badge-fail">wrong</span>'}</span>
-            </div>
-            <p class="muted" style="margin:.35rem 0 0;font-size:.86rem">Your answer: <strong>${esc(res.given ? res.given : '(blank)')}</strong>
-              ${res.aiGraded ? ' · <span class="state-done">accepted by the AI — same meaning, different wording</span>' : ''}
-              · ${res.earned}/${res.value} pt</p>
-            ${!res.correct && res.key ? `<p class="q-key">accepted answer: <code>${esc(res.key)}</code></p>` : ''}
-          </div>`
-          )
-          .join('');
-        box.innerHTML = `
-          <div class="card review-card ${r.passed ? 'result-ok' : 'result-bad'}">
-            <h3 style="margin-bottom:.4rem">${r.passed ? 'Passed the check' : 'Not yet — see the marks below'}</h3>
-            <p><strong>${r.score}/${r.maxScore}</strong> (${r.percent}%) · earned <strong style="color:var(--amber)">${r.earnedPoints}</strong> pts · wallet ${r.balance} pts</p>
-            ${kindQuiz.kind === 'exam' ? '<p class="muted">Exam marked — the grade is recorded in your record.</p>' : ''}
-            ${r.learningTip ? `<p class="muted">Teacher tip: ${r.learningTip}</p>` : ''}
-          </div>
-          ${rows ? `<h3 style="margin:.9rem 0 .6rem">Every question, marked</h3>${rows}` : ''}`;
-        box.scrollIntoView({ behavior: 'smooth' });
-        API.toast(r.passed ? `Passed — +${r.earnedPoints} points` : `Marked: ${r.score}/${r.maxScore}`, r.passed ? 'gold' : 'info');
+        const result = await API.post(`/quizzes/${quiz.id}/attempts`, { answers });
+        if (p.current === 'hw') { p.hwResult = result; p.hwDone = true; }
+        else { p.exResult = result; p.exDone = true; examLock.end(); }
+        p.phase = 'quiz-result';
+        render();
       } catch (err) {
         API.toast(err.message, 'err');
-        if (timerInt) clearInterval(timerInt);
-        examLock.end(); // the paper is handed in (or refused) — the assistant unlocks
+        p.phase = 'start';
+        render();
       }
-      submitBtn.disabled = false;
+      cont.disabled = false;
+    });
+
+    const startHw = document.getElementById('start-hw');
+    if (startHw) startHw.addEventListener('click', () => {
+      p.current = 'hw';
+      p.index = 0;
+      p.answers = {};
+      p.feedback = null;
+      p.phase = 'question';
+      render();
+    });
+
+    const startEx = document.getElementById('start-ex');
+    if (startEx) startEx.addEventListener('click', () => {
+      examLock.start(p.ex.id);
+      p.current = 'ex';
+      p.index = 0;
+      p.answers = {};
+      p.feedback = null;
+      p.phase = 'question';
+      render();
+    });
+
+    const next = document.getElementById('practice-next');
+    if (next) next.addEventListener('click', () => {
+      p.current = 'ex';
+      p.index = 0;
+      p.answers = {};
+      p.feedback = null;
+      p.phase = 'start';
+      render();
+    });
+
+    const doneBtn = document.getElementById('practice-done-btn');
+    if (doneBtn) doneBtn.addEventListener('click', () => {
+      p.phase = 'done';
+      render();
     });
   }
 
@@ -392,13 +471,9 @@
     } else if (active === 'ai') {
       panel.innerHTML = aiTab();
       wireAiTab();
-    } else if (active === 'exam') {
-      panel.innerHTML = quizTab(exam, 'Exam', 'Graded at 80% to pass — a pass goes straight into your grades.');
-      wireExamStart(exam);
-      wireQuizTab(exam);
-    } else {
-      panel.innerHTML = quizTab(homework, 'Homework', 'Full marks to earn the points — attempt once, hand in before the deadline.');
-      wireQuizTab(homework);
+    } else if (active === 'practice') {
+      panel.innerHTML = practiceTab();
+      wirePractice();
     }
     window.scrollTo({ top: tabsNav.offsetTop - 80, behavior: 'smooth' });
   }
