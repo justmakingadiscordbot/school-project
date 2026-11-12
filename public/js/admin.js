@@ -12,23 +12,11 @@
   let studentDirectory = [];
   let treeCache = [];
 
-  // ---------- your school (join code) ----------
-  try {
-    const school = await API.get('/schools/mine');
-    if (school) {
-      document.getElementById('school-card').hidden = false;
-      document.getElementById('school-name').textContent = school.name;
-      document.getElementById('school-code').textContent = school.code;
-      document.getElementById('copy-school-code').addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(school.code);
-          API.toast('School code copied', 'ok');
-        } catch {
-          API.toast(`Copy failed — the code is ${school.code}`, 'info');
-        }
-      });
-    }
-  } catch (err) { API.toast(err.message, 'err'); }
+  // ---------- your school (static — one school) ----------
+  {
+    document.getElementById('school-card').hidden = false;
+    document.getElementById('school-name').textContent = 'My School';
+  }
 
   // ---------- subjects (admin creates the curriculum, assigns teachers) ----------
   async function loadSubjects() {
