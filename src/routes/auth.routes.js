@@ -1,13 +1,9 @@
-// register / login / me
+// login with the member ID the admin handed out + /me
 const express = require('express');
 const authService = require('../services/auth.service');
 const { authRequired } = require('../middleware/auth');
 
 const router = express.Router();
-
-router.post('/register', (req, res) => {
-  res.status(201).json(authService.register(req.body));
-});
 
 router.post('/login', (req, res) => {
   res.json(authService.login(req.body));

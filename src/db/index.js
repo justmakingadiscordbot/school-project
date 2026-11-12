@@ -51,6 +51,8 @@ function ensureColumn(table, column, ddl) {
 
 ensureColumn('schools', 'owner_id', 'owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
 ensureColumn('users', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL');
+ensureColumn('users', 'login_id', 'login_id TEXT');
+ensureColumn('users', 'initial_password', 'initial_password TEXT');
 ensureColumn('groups', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
 ensureColumn('subjects', 'teacher_id', 'teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
 ensureColumn('subjects', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
@@ -105,6 +107,16 @@ db.nextMemberNo = function nextMemberNo() {
 };
 
 assignMemberNos();
+
+// every member gets a login handle: the admin uses "admin", everyone else their SP number
+{
+  const missing = db.prepare('SELECT id, member_no FROM users WHERE login_id IS NULL').all();
+  const upd = db.prepare('UPDATE users SET login_id = ? WHERE id = ?');
+  for (const row of missing) {
+    upd.run(row.member_no ? row.member_no.toLowerCase() : 'user' + row.id, row.id);
+  }
+  db.exec("UPDATE users SET login_id = 'admin' WHERE role = 'admin' AND login_id LIKE 'sp-%'");
+}
 
 // One-shot rebuild: old databases keep the lesson-based AI tables; the portal
 // now hangs everything off groups. Data that still fits is carried over.

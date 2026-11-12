@@ -7,7 +7,7 @@ const { requireFields } = require('../utils/validators');
 function list(schoolId) {
   return db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.role, u.created_at,
+      `SELECT u.id, u.member_no, u.login_id, u.name, u.role, u.initial_password, u.created_at,
               g.name  AS group_name,
               cl.name AS class_name,
               (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count
@@ -23,7 +23,7 @@ function list(schoolId) {
 function get(viewer, id) {
   const student = db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.created_at, u.group_id, u.class_id, u.school_id,
+      `SELECT u.id, u.member_no, u.login_id, u.name, u.role, u.initial_password, u.created_at, u.group_id, u.class_id, u.school_id,
               g.name AS group_name, cl.name AS class_name
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id

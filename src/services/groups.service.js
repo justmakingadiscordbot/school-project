@@ -174,7 +174,7 @@ function detail(user, groupId) {
     )
     .all(groupId);
   const teachers = db
-    .prepare(`SELECT id, name, email FROM users WHERE role IN ('teacher', 'admin') AND school_id = ? ORDER BY name`)
+    .prepare(`SELECT id, name FROM users WHERE role IN ('teacher', 'admin') AND school_id = ? ORDER BY name`)
     .all(group.school_id);
   const assigned = db.prepare('SELECT teacher_id FROM teacher_groups WHERE group_id = ?').all(groupId);
   const assignedIds = new Set(assigned.map((r) => r.teacher_id));

@@ -1,12 +1,112 @@
 // user management for the school's admin tier — only inside their own school.
 const db = require('../db');
+const fs = require('node:fs');
+const path = require('node:path');
 const ApiError = require('../utils/ApiError');
+const gemini = require('../utils/gemini');
+const { buildCredentialsPdf } = require('../utils/credentials-pdf');
+const config = require('../config');
+
+const PW_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+function randomPassword() {
+  const bytes = require('node:crypto').randomBytes(8);
+  let pw = '';
+  for (let i = 0; i < 8; i++) pw += PW_ALPHABET[bytes[i] % PW_ALPHABET.length];
+  return pw;
+}
+
+function nextLoginId() {
+  const max = db.prepare("SELECT COALESCE(MAX(CAST(SUBSTR(member_no, 4) AS INTEGER)), 0) AS n FROM users WHERE member_no LIKE 'SP-%'").get().n;
+  return 'SP-' + String(max + 1).padStart(4, '0');
+}
+
+function createUser({ name, role, group_id = null, class_id = null }) {
+  const bcrypt = require('bcryptjs');
+  const password = randomPassword();
+  const memberNo = db.nextMemberNo();
+  const info = db
+    .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id) VALUES (?, ?, ?, ?, ?, ?, 1)")
+    .run(name, bcrypt.hashSync(password, 10), role, memberNo, memberNo.toLowerCase(), password);
+  if (group_id) db.prepare('UPDATE users SET group_id = ?, class_id = ? WHERE id = ?').run(group_id, class_id, info.lastInsertRowid);
+  return { id: info.lastInsertRowid, name, role, memberNo, loginId: memberNo.toLowerCase(), password };
+}
+
+// the admin uploads photo(s) of a class name sheet; AI reads every full name and
+// one account per student is created (random password, login = their SP number)
+async function createRoster(admin, { group_id, class_id, images, class_name }) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+  if (!Array.isArray(images) || !images.length) throw new ApiError(400, 'Upload at least one photo of the name sheet');
+  if (images.length > 4) throw new ApiError(400, 'Up to 4 photos per roster');
+  const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(group_id));
+  if (!group) throw new ApiError(404, 'Group not found');
+  let klass = null;
+  if (class_id != null && class_id !== '') {
+    klass = db.prepare('SELECT * FROM classes WHERE id = ?').get(Number(class_id));
+    if (!klass || klass.group_id !== group.id) throw new ApiError(400, 'That class is not part of this group');
+  }
+
+  const out = await gemini.generateJson(
+    [
+      { text:
+        'These are photo(s) of a school class roster — a handwritten or printed list of student full names. ' +
+        'Read every single name carefully, in order, top to bottom. Ignore anything that is not a student name ' +
+        '(titles, dates, headers, numbers). Return STRICT JSON: {"names": ["full name one", "full name two"]}' },
+      ...images.map((img) => {
+        const m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/.exec(img || '');
+        if (!m) throw new ApiError(400, 'Images must be base64 data URLs (png/jpeg/webp)');
+        return { inline_data: { mime_type: m[1], data: m[2] } };
+      }),
+    ],
+    { system: 'You are a precise OCR reader for school rosters. Output only JSON.' }
+  );
+
+  const names = (Array.isArray(out.names) ? out.names : [])
+    .map((n) => String(n || '').replace(/\s+/g, ' ').trim())
+    .filter((n) => n.length >= 2 && n.length <= 60);
+  if (!names.length) throw new ApiError(400, 'No student names could be read from the photos — try clearer photos');
+
+  const created = [];
+  const existing = new Set(
+    db.prepare("SELECT LOWER(name) AS n FROM users WHERE school_id = ? AND role = 'student'").all(admin.school_id)
+      .map((r) => r.n)
+  );
+  for (const name of names) {
+    if (existing.has(name.toLowerCase())) continue; // same-name students are skipped, not duplicated
+    created.push(createUser({ name, role: 'student', group_id: group.id, class_id: klass ? klass.id : null }));
+    existing.add(name.toLowerCase());
+  }
+  if (!created.length) throw new ApiError(409, 'Every name on the sheet already has an account');
+
+  const className = klass ? klass.name : group.name;
+  const pdf = await buildCredentialsPdf(
+    { title: `${className} — member credentials`, rows: created.map((c) => ({ name: c.name, loginId: c.loginId, password: c.password })) },
+    path.resolve(__dirname, '../..', config.ai.uploadsDir)
+  );
+  const pdfBase64 = fs.readFileSync(pdf.outPath).toString('base64');
+
+  return {
+    className,
+    groupName: group.name,
+    skippedDuplicates: names.length - created.length,
+    accounts: created.map((c) => ({ name: c.name, userId: c.loginId, password: c.password })),
+    pdf: 'data:application/pdf;base64,' + pdfBase64,
+  };
+}
+
+// add one staff member (teacher or admin) by hand
+function createStaff(admin, { name, role }) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+  if (!['teacher', 'admin'].includes(role)) throw new ApiError(400, 'Role must be teacher or admin');
+  if (!name || !String(name).trim()) throw new ApiError(400, 'Give the staff member a full name');
+  const created = createUser({ name: String(name).trim(), role });
+  return { ...created, message: `${created.name} added — login ${created.loginId} / ${created.password}` };
+}
 
 function listUsers(admin) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.role, u.created_at,
+      `SELECT u.id, u.member_no, u.name, u.role, u.created_at,
               COALESCE((SELECT SUM(amount) FROM point_transactions t WHERE t.user_id = u.id), 0) AS balance,
               (SELECT COUNT(*) FROM purchases p WHERE p.user_id = u.id AND p.status = 'pending') AS pending_items
          FROM users u WHERE u.school_id = ? ORDER BY u.role, u.name`
@@ -22,7 +122,7 @@ function lookup(admin, memberNo) {
   const asNumber = /^\d+$/.test(clean) ? Number(clean) : null;
   const user = db
     .prepare(
-      `SELECT u.id, u.member_no, u.name, u.email, u.role,
+      `SELECT u.id, u.member_no, u.name, u.role,
               COALESCE((SELECT SUM(amount) FROM point_transactions t WHERE t.user_id = u.id), 0) AS balance
          FROM users u
         WHERE u.school_id = ? AND (UPPER(u.member_no) = ? OR ? IS NOT NULL AND u.id = ?)`
@@ -41,23 +141,19 @@ function setRole(admin, userId, role) {
   return { userId, newRole: role };
 }
 
-// kick a member out of the school: they keep their account (and points) but lose
-// the school, their tree placement, grants and subject assignments
+// remove a member entirely: single school, so leaving means the account is deleted
+// (their ledger rows stay for the history, the rest cascades via FK)
 function kick(admin, userId) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
-  if (userId === admin.id) throw new ApiError(400, "You can't kick yourself out of your own school");
+  if (userId === admin.id) throw new ApiError(400, "You can't remove your own admin account");
   const user = db
     .prepare('SELECT id, name, role FROM users WHERE id = ? AND school_id = ?')
     .get(userId, admin.school_id);
   if (!user) throw new ApiError(404, 'User not found in your school');
 
-  db.transaction(() => {
-    db.prepare('UPDATE users SET school_id = NULL, group_id = NULL, class_id = NULL WHERE id = ?').run(userId);
-    db.prepare('DELETE FROM teacher_groups WHERE teacher_id = ?').run(userId);
-    db.prepare('UPDATE subjects SET teacher_id = NULL WHERE teacher_id = ? AND school_id = ?').run(userId, admin.school_id);
-  })();
+  db.prepare('DELETE FROM users WHERE id = ?').run(userId);
 
-  return { kicked: user.name, message: `${user.name} was removed from your school — they'll land on the join page.` };
+  return { kicked: user.name, message: `${user.name} was removed from the school — account deleted.` };
 }
 
 function adjustPoints(admin, { user_id, amount, reason }) {
@@ -70,4 +166,4 @@ function adjustPoints(admin, { user_id, amount, reason }) {
   return { userId: user_id, adjustment: amount };
 }
 
-module.exports = { listUsers, lookup, setRole, kick, adjustPoints };
+module.exports = { listUsers, lookup, setRole, kick, adjustPoints, createRoster, createStaff };

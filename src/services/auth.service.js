@@ -1,16 +1,16 @@
-// register, login, and current-user logic.
-// Accounts are born school-less: after registering, the user either creates a
-// school (becoming its admin) or joins one with its code — see schools.service.
+// login and current-user logic. Accounts are created by the admin (roster sheets
+// for students, hand-added staff) — there is no self-registration and no emails.
+// Members log in with their ID ("admin", "SP-0004"…) and their password.
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const ApiError = require('../utils/ApiError');
-const { requireFields, requireEmail } = require('../utils/validators');
+const { requireFields } = require('../utils/validators');
 const config = require('../config');
 
 const USER_FIELDS = `
-  u.id, u.name, u.email, u.role, u.member_no, u.school_id,
-  s.name AS school_name, s.code AS school_code
+  u.id, u.name, u.role, u.member_no, u.login_id, u.school_id,
+  s.name AS school_name
 `;
 
 function signToken(user) {
@@ -27,27 +27,14 @@ function withSchool(user) {
   );
 }
 
-function register({ name, email, password }) {
-  requireFields({ name, email, password }, ['name', 'email', 'password']);
-  requireEmail(email);
-  if (String(password).length < 6) throw new ApiError(400, 'Password must be at least 6 characters');
-
-  const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (exists) throw new ApiError(409, 'An account with that email already exists');
-
-  const info = db
-    .prepare("INSERT INTO users (name, email, password_hash, role, member_no) VALUES (?, ?, ?, 'student', ?)")
-    .run(name, email, bcrypt.hashSync(password, 10), db.nextMemberNo());
-
-  const created = withSchool(info.lastInsertRowid);
-  return { user: created, token: signToken(created) };
-}
-
-function login({ email, password }) {
-  requireFields({ email, password }, ['email', 'password']);
-  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+function login({ userId, password }) {
+  requireFields({ userId, password }, ['userId', 'password']);
+  const handle = String(userId).trim().toLowerCase();
+  const user = db
+    .prepare('SELECT * FROM users WHERE LOWER(login_id) = ? OR LOWER(member_no) = ?')
+    .get(handle, handle);
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-    throw new ApiError(401, 'Wrong email or password');
+    throw new ApiError(401, 'Wrong ID or password');
   }
   return {
     user: withSchool(user),
@@ -61,4 +48,4 @@ function me(userId) {
   return user;
 }
 
-module.exports = { register, login, me, signToken };
+module.exports = { login, me, signToken };

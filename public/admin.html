@@ -58,7 +58,46 @@
       <div id="subject-list" style="margin-top:.8rem"></div>
     </section>
 
-    <section class="card reveal" style="--d:.16s">
+    <section class="card reveal" style="--d:.12s">
+      <h2>Create student accounts from a class sheet</h2>
+      <p class="muted" style="font-size:.84rem;margin:-.4rem 0 .8rem">Write every student's full name on paper, photograph the sheet, and the AI reads the names and creates one account per student — each with their own user ID and a random password. A printable PDF with all credentials is generated for you.</p>
+      <form id="roster-form" class="post-form">
+        <div class="review-actions">
+          <label style="max-width:14rem">Group
+            <select id="roster-group"></select>
+          </label>
+          <label style="max-width:10rem">Class
+            <select id="roster-class"></select>
+          </label>
+        </div>
+        <label>Photo(s) of the name sheet
+          <input id="roster-images" type="file" accept="image/*" multiple hidden />
+        </label>
+        <div class="review-actions">
+          <label class="btn btn-primary" id="roster-add-photos">Add sheet photos</label>
+          <span class="muted" style="font-size:.82rem" id="roster-count">No photos selected</span>
+        </div>
+        <div id="roster-previews" class="review-actions"></div>
+        <div id="roster-progress" hidden style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1.5px solid var(--border-strong)"><div id="roster-bar" style="height:100%;width:0%;background:var(--accent);transition:width .4s ease"></div></div>
+        <button class="btn btn-primary" type="submit" id="roster-go" disabled>Create the accounts</button>
+      </form>
+      <div id="roster-result"></div>
+    </section>
+
+    <section class="card reveal" style="--d:.18s">
+      <h2>Add a staff member</h2>
+      <form id="staff-form" class="post-form">
+        <input type="text" id="staff-name" placeholder="Full name (e.g. Ms. Harper)" required />
+        <select id="staff-role" style="max-width:10rem">
+          <option value="teacher">teacher</option>
+          <option value="admin">admin</option>
+        </select>
+        <button class="btn btn-primary" type="submit">Create account</button>
+      </form>
+      <div id="staff-result"></div>
+    </section>
+
+    <section class="card reveal" style="--d:.24s">
       <h2>Orders to fulfill</h2>
       <div id="order-queue"><p class="muted">Nothing pending.</p></div>
     </section>

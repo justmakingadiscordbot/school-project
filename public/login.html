@@ -19,7 +19,7 @@
     </header>
     <h1>Welcome <span class="grad-text">back</span></h1>
     <form id="login-form">
-      <label>Email <input type="email" id="email" required autocomplete="email" /></label>
+      <label>Member ID <input type="text" id="userId" required autocomplete="username" style="text-transform:uppercase" /></label>
       <label>Password
         <span class="pw-wrap">
           <input type="password" id="password" required autocomplete="current-password" />
@@ -32,7 +32,7 @@
       <p id="error" class="form-error" hidden></p>
       <button class="btn btn-primary btn-block" type="submit" id="login-go">Log in</button>
     </form>
-    <p class="auth-alt">No account? <a href="register.html">Create one</a></p>
+    <p class="auth-alt">No account yet? The school admin creates every account — ask them for your ID and password.</p>
   </main>
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>

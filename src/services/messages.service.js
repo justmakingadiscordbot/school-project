@@ -202,7 +202,7 @@ function roomMembers(admin, roomId) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
   return db
     .prepare(
-      `SELECT u.id, u.name, u.role, u.email FROM chat_members m JOIN users u ON u.id = m.user_id
+      `SELECT u.id, u.name, u.role FROM chat_members m JOIN users u ON u.id = m.user_id
         WHERE m.group_id = ? ORDER BY u.role, u.name`
     )
     .all(roomId);

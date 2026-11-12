@@ -19,6 +19,16 @@ router.post('/users/:id/kick', ...adminOnly, (req, res) => {
   res.json(service.kick(req.user, Number(req.params.id)));
 });
 
+// class roster sheet photos -> AI reads the names -> one account per student + credentials PDF
+router.post('/roster', ...adminOnly, (req, res, next) => {
+  service.createRoster(req.user, req.body).then((r) => res.status(201).json(r)).catch(next);
+});
+
+// add a staff member (teacher/admin) by hand
+router.post('/staff', ...adminOnly, (req, res, next) => {
+  res.status(201).json(service.createStaff(req.user, req.body));
+});
+
 router.post('/points-adjust', ...adminOnly, (req, res) => {
   res.status(201).json(service.adjustPoints(req.user, req.body));
 });

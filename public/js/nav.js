@@ -5,7 +5,6 @@
 
   const user = API.user();
   if (!user) location.href = 'login.html'; // no session, no page
-  if (!user?.school_id) location.href = 'setup.html'; // logged in but no school yet
 
   const links = [
     ['dashboard.html', 'Dashboard'],

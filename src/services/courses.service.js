@@ -44,7 +44,7 @@ function get(user, id) {
 
 // Admin: open an empty course record by hand inside a subject (teachers then publish
 // its quizzes; the AI lesson flow creates its own records). Nothing fake — the admin builds it.
-function create(admin, { code, title, credits = 3, teacher_id = null, subject_id = null }) {
+function create(admin, { code, title, credits = 3, teacher_id = null, group_id = null, subject_id = null }) {
   if (admin.role !== 'admin') throw new ApiError(403, "Only admins open course records");
   const fields = { code, title };
   requireFields(fields, ['code', 'title']);
@@ -66,9 +66,20 @@ function create(admin, { code, title, credits = 3, teacher_id = null, subject_id
     if (!subject || subject.school_id !== admin.school_id) throw new ApiError(404, 'Subject not found');
     subjectId = subject.id;
   }
+  let groupId = null;
+  if (group_id != null && group_id !== '') {
+    const group = db.prepare('SELECT * FROM groups WHERE id = ?').get(Number(group_id));
+    if (!group || group.school_id !== admin.school_id) throw new ApiError(404, 'Group not found');
+    groupId = group.id;
+    // a group without a subject gets an implicit one so lessons can still be published
+    if (subjectId == null) {
+      const implicit = db.prepare('SELECT id FROM subjects WHERE group_id = ? LIMIT 1').get(group.id);
+      subjectId = implicit ? implicit.id : null;
+    }
+  }
   const info = db
-    .prepare('INSERT INTO courses (code, title, credits, teacher_id, school_id, subject_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(code, String(title).trim(), Number(credits) || 3, teacherId, admin.school_id, subjectId);
+    .prepare('INSERT INTO courses (code, title, credits, teacher_id, school_id, subject_id, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(code, String(title).trim(), Number(credits) || 3, teacherId, admin.school_id, subjectId, groupId);
   return db.prepare('SELECT * FROM courses WHERE id = ?').get(info.lastInsertRowid);
 }
 

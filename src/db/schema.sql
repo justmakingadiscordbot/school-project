@@ -47,12 +47,13 @@ CREATE TABLE IF NOT EXISTS subjects (
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   name          TEXT NOT NULL,
-  email         TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'student'
                 CHECK (role IN ('admin', 'teacher', 'student')),
-  -- which school the account belongs to (NULL = not placed yet: must create or join one)
+  -- single-school portal: every account belongs to the one school
   school_id     INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+  -- the handle the member types to log in ("admin", "SP-0004"…)
+  login_id      TEXT UNIQUE,
   -- signed member number shown on the account ("SP-0004"): unique, stable, never reused
   member_no     TEXT UNIQUE,
   -- students: which group/class of the school tree they belong to

@@ -228,10 +228,102 @@
     } catch (err) { API.toast(err.message, 'err'); }
   });
 
+  // ---------- roster: photo(s) of the name sheet -> AI accounts + PDF ----------
+  let rosterFiles = [];
+  const rosterInput = document.getElementById('roster-images');
+
+  function refreshRosterGroupPickers() {
+    const gsel = document.getElementById('roster-group');
+    gsel.innerHTML = treeCache.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('') || '<option value="">(no groups)</option>';
+    fillRosterClasses();
+  }
+  function fillRosterClasses() {
+    const gsel = document.getElementById('roster-group');
+    const csel = document.getElementById('roster-class');
+    const grp = treeCache.find((x) => x.id === Number(gsel.value));
+    if (!grp) { csel.innerHTML = '<option value="">(no class)</option>'; return; }
+    API.get(`/groups/${grp.id}`).then((d) => {
+      csel.innerHTML = d.classes.map((k) => `<option value="${k.id}">${esc(k.name)}</option>`).join('') || '<option value="">(no class)</option>';
+    }).catch(() => { csel.innerHTML = '<option value="">(no class)</option>'; });
+  }
+  document.getElementById('roster-group').addEventListener('change', fillRosterClasses);
+
+  rosterInput.addEventListener('change', () => {
+    rosterFiles = [...rosterInput.files].slice(0, 4);
+    document.getElementById('roster-count').textContent = rosterFiles.length ? `${rosterFiles.length} photo(s) selected` : 'No photos selected';
+    document.getElementById('roster-previews').innerHTML = rosterFiles
+      .map((f) => `<img src="${URL.createObjectURL(f)}" alt="" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />`)
+      .join('');
+    document.getElementById('roster-go').disabled = !rosterFiles.length;
+  });
+
+  document.getElementById('roster-add-photos').addEventListener('click', (e) => {
+    e.preventDefault();
+    rosterInput.click();
+  });
+
+  document.getElementById('roster-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const go = document.getElementById('roster-go');
+    const bar = document.getElementById('roster-bar');
+    const prog = document.getElementById('roster-progress');
+    go.disabled = true;
+    prog.hidden = false;
+    let pct = 10;
+    const tick = setInterval(() => { pct = Math.min(90, pct + 3); bar.style.width = pct + '%'; }, 400);
+    try {
+      const images = await Promise.all(rosterFiles.map((f) => new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(f);
+      })));
+      const r = await API.post('/ai/roster', {
+        group_id: Number(document.getElementById('roster-group').value) || null,
+        class_id: Number(document.getElementById('roster-class').value) || null,
+        images,
+      });
+      clearInterval(tick);
+      bar.style.width = '100%';
+      const rows = r.accounts.map((a) =>
+        `<div class="ledger-row"><span class="amt">${esc(a.userId)}</span><span class="why">${esc(a.name)} — password: <code>${esc(a.password)}</code></span></div>`
+      ).join('');
+      document.getElementById('roster-result').innerHTML =
+        `<div class="review-card"><strong>${r.accounts.length} account(s) created for ${esc(r.className)}</strong>` +
+        (r.skippedDuplicates ? ` <span class="muted">(${r.skippedDuplicates} duplicate name(s) skipped)</span>` : '') +
+        `<div style="margin-top:.5rem">${rows}</div>` +
+        `<a class="btn btn-primary btn-sm" style="margin-top:.6rem" download="credentials.pdf" href="${r.pdf}">Download the credentials PDF</a></div>`;
+      API.toast(`${r.accounts.length} accounts created — PDF ready to print`, 'gold');
+      await refreshTree();
+    } catch (err) {
+      clearInterval(tick);
+      prog.hidden = true;
+      API.toast(err.message, 'err');
+    }
+    go.disabled = false;
+  });
+
+  // ---------- staff: add a teacher/admin by hand ----------
+  document.getElementById('staff-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await API.post('/admin/staff', {
+        name: document.getElementById('staff-name').value,
+        role: document.getElementById('staff-role').value,
+      });
+      API.toast(r.message, 'gold');
+      document.getElementById('staff-result').innerHTML =
+        `<div class="review-card"><strong>${esc(r.name)}</strong> — login ID: <code>${esc(r.loginId)}</code> · password: <code>${esc(r.password)}</code></div>`;
+      e.target.reset();
+      await loadRoster();
+    } catch (err) { API.toast(err.message, 'err'); }
+  });
+
   async function refreshTree() {
     await loadPickers();
     await loadGroups();
     await refreshPickers();
+    refreshRosterGroupPickers();
     if (typeof loadRooms === 'function') await loadRooms();
   }
 

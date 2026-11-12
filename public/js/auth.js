@@ -80,7 +80,7 @@ if (loginForm) {
     submitWithLoading(document.getElementById('login-go'), async () => {
       try {
         const data = await API.post('/auth/login', {
-          email: document.getElementById('email').value,
+          userId: document.getElementById('userId').value,
           password: document.getElementById('password').value,
         });
         API.saveSession(data);

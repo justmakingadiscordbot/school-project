@@ -67,12 +67,15 @@ function withOptions(row) {
 }
 
 function assertOwnsCourse(teacher, courseId) {
-  const course = db.prepare('SELECT id, teacher_id, subject_id, school_id FROM courses WHERE id = ?').get(courseId);
+  const course = db.prepare('SELECT id, teacher_id, subject_id, group_id, school_id FROM courses WHERE id = ?').get(courseId);
   if (!course) throw new ApiError(404, 'Course not found');
   if (course.school_id !== teacher.school_id) throw new ApiError(403, 'This course belongs to another school');
   if (teacher.role !== 'admin' && course.teacher_id !== teacher.id) {
-    const granted = course.subject_id != null
-      && !!db.prepare('SELECT 1 FROM subjects WHERE id = ? AND teacher_id = ?').get(course.subject_id, teacher.id);
+    // granted to the subject, or granted to the group the course lives in
+    const granted = (course.subject_id != null
+      && !!db.prepare('SELECT 1 FROM subjects WHERE id = ? AND teacher_id = ?').get(course.subject_id, teacher.id))
+      || (course.group_id != null
+      && !!db.prepare('SELECT 1 FROM teacher_groups WHERE teacher_id = ? AND group_id = ?').get(teacher.id, course.group_id));
     if (!granted) throw new ApiError(403, 'You can only manage quizzes for your own courses or assigned subjects');
   }
   return course;
@@ -143,14 +146,15 @@ async function take(student, quizId, answers) {
   const quiz = get(quizId);
   const course = db
     .prepare(
-      'SELECT c.school_id, sub.group_id FROM courses c LEFT JOIN subjects sub ON sub.id = c.subject_id WHERE c.id = ?'
+      'SELECT c.school_id, c.group_id, sub.group_id AS subject_group FROM courses c LEFT JOIN subjects sub ON sub.id = c.subject_id WHERE c.id = ?'
     )
     .get(quiz.course_id);
   if (!course || course.school_id !== student.school_id) {
     throw new ApiError(403, 'This course belongs to another school');
   }
   const meGroup = db.prepare('SELECT group_id FROM users WHERE id = ?').get(student.id)?.group_id;
-  if (!meGroup || meGroup !== course.group_id) {
+  const effectiveGroup = course.subject_group ?? course.group_id;
+  if (!meGroup || meGroup !== effectiveGroup) {
     throw new ApiError(403, 'This lesson belongs to another group of students');
   }
 
