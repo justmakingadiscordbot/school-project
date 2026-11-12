@@ -31,11 +31,11 @@
   const activePath = location.pathname;
 
   host.innerHTML = `
-    <button class="rail-fab" id="rail-fab" aria-label="Menu"><img src="assets/icon-192.png" alt="Anwar Portal" /></button>
+    <button class="rail-fab" id="rail-fab" aria-label="Menu"><img src="assets/icon-192.png" alt="AL Anwar Portal" /></button>
     <aside class="rail" id="rail" aria-label="Sections">
       <a class="rail-brand" href="dashboard.html">
-        <img src="assets/icon-192.png" alt="Anwar Portal" />
-        <span>anwar<span class="grad-text">portal</span></span>
+        <img src="assets/icon-192.png" alt="AL Anwar Portal" />
+        <span>al anwaar<span class="grad-text">portal</span></span>
       </a>
       <div class="rail-user">
         <span class="avi">${initials}</span>

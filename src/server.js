@@ -49,7 +49,7 @@ if (config.db.reset) seed.resetAndSeed();
 else seed.seedIfEmpty();
 
 app.listen(config.port, () => {
-  console.log(`\n🏫 Anwar Portal running`);
+  console.log(`\n🏫 AL Anwar Portal running`);
   console.log(`   Website: http://localhost:${config.port}`);
   console.log(`   API:     http://localhost:${config.port}/api`);
   console.log(`   Admin login: admin / admin123\n`);
