@@ -80,7 +80,7 @@ details > summary { cursor: pointer; }
   .rail.open { transform: translateX(0); }
   .rail-scrim {
     display: block; position: fixed; inset: 0; z-index: 60;
-    background: rgba(23, 37, 92, 0.45); opacity: 0; pointer-events: none;
+    background: rgba(26, 58, 26, 0.45); opacity: 0; pointer-events: none;
     transition: opacity 0.25s ease;
   }
   .rail-scrim.show { opacity: 1; pointer-events: auto; }
@@ -94,7 +94,7 @@ details > summary { cursor: pointer; }
   .nav .btn { display: none; }
 
   .hero { padding: 2.4rem 0 1.6rem; }
-  .hero-badge { box-shadow: 2px 2px 0 rgba(23, 37, 92, 0.25); }
+  .hero-badge { box-shadow: 2px 2px 0 rgba(26, 58, 26, 0.25); }
   .spec-band { grid-template-columns: 1fr; }
   .spec-band > div { border-right: 0; border-bottom: 1px solid var(--border-strong); padding: 0.85rem 0.2rem; }
   .spec-band > div:last-child { border-bottom: 0; }
@@ -188,3 +188,15 @@ details > summary { cursor: pointer; }
   .practice-question { font-size: 1.15rem; }
   .practice-choices label { padding: .7rem .9rem; font-size: .92rem; }
 }
+
+/* practice choice highlighting — wrong pick red, correct pick green */
+.pc-choice.picked-wrong { border-color: #ef5350 !important; background: #fce4ec !important; }
+.pc-choice.picked-correct { border-color: #4caf50 !important; background: #e8f5e9 !important; }
+.pc-choice.picked-correct::after { content: ' ✓'; color: #2e7d32; font-weight: 700; float: right; }
+.pc-choice.picked-wrong::after { content: ' ✗'; color: #c62828; font-weight: 700; float: right; }
+.practice-create-exam {
+  margin-top: 1rem; padding: .8rem 1.2rem; text-align: center;
+  border: 2px dashed var(--accent); border-radius: 14px; background: var(--accent-soft);
+}
+.practice-create-exam p { font-size: .88rem; color: var(--muted); margin-bottom: .6rem; }
+.practice-create-exam .btn { margin-top: .4rem; }

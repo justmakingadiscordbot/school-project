@@ -286,4 +286,30 @@ function attempts(studentId) {
     .all(studentId);
 }
 
-module.exports = { create, get, shapeQuestion, questionsForStudent, questionsWithKeys, take, listByCourse, listAll, attempts };
+
+// check a single practice answer against the key — server-side so students never
+// see the raw key, but get instant feedback
+function checkAnswer(student, quizId, questionIndex, answer) {
+  const quiz = get(quizId);
+  const course = db.prepare('SELECT school_id FROM courses WHERE id = ?').get(quiz.course_id);
+  if (!course || course.school_id !== student.school_id) {
+    throw new ApiError(403, 'This course belongs to another school');
+  }
+  const questions = questionsWithKeys(quizId);
+  const q = questions[questionIndex];
+  if (!q) throw new ApiError(404, 'Question not found');
+
+  const norm = (t) => String(t ?? '').toLowerCase().trim().replace(/[.,;:!?"'`()\[\]{}]/g, '').replace(/\s+/g, ' ');
+  const keyAlt = String(q.answer || '').split('|').map((k) => norm(k)).filter(Boolean);
+  const given = norm(answer);
+  let correct = keyAlt.includes(given);
+  if (q.type === 'true_false') {
+    const isTrue = ['true', 't', 'yes', 'y'].includes(given);
+    const isFalse = ['false', 'f', 'no', 'n'].includes(given);
+    correct = keyAlt.includes(isTrue ? 'true' : isFalse ? 'false' : given);
+  }
+
+  return { correct, key: q.answer, questionIndex };
+}
+
+module.exports = { create, get, checkAnswer, shapeQuestion, questionsForStudent, questionsWithKeys, take, listByCourse, listAll, attempts };

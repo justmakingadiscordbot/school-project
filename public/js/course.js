@@ -251,12 +251,17 @@
     const hwBtn = p.hw && !p.hwDone ? `<button class="btn btn-primary big-btn" id="start-hw">Start homework — ${p.hwTotal} questions</button>` : '';
     const exBtn = p.ex && !p.exDone ? `<button class="btn btn-blue big-btn" id="start-ex" style="margin-top:.6rem">Start exam — ${p.exTotal} questions · ${EXAM_MINUTES} min</button>` : '';
     const doneMsg = bothDone ? '<div class="badge-pass" style="margin-top:1rem;display:inline-block">Lesson completed</div>' : '';
+    const practiceExamBtn = bothDone ? `<div class="practice-create-exam">
+      <p>Want to test yourself again? Create a practice run — it won’t affect your gradebook or points.</p>
+      <button class="btn btn-blue" id="create-practice-exam">Create a practice exam</button>
+    </div>` : '';
 
     return `<div class="panel-card practice-card">
       <div class="practice-start">
         <h2>Practice this lesson</h2>
         <div style="margin-top:1rem;text-align:left">${rows.join('')}</div>
         ${doneMsg}
+        ${practiceExamBtn || ''}
         ${hwBtn}
         ${exBtn}
         ${bothDone ? '<p class="muted" style="margin-top:1rem">You\u2019ve completed everything for this lesson.</p>' : ''}
@@ -381,19 +386,21 @@
         given = inp ? inp.value.trim() : '';
       }
       p.answers[n] = given;
-
-      const norm = (t) => String(t ?? '').toLowerCase().trim().replace(/[.,;:!?"'`()[\]{}]/g, '').replace(/\s+/g, ' ');
-      const keyAlt = String(q.answer || '').split('|').map((k) => norm(k)).filter(Boolean);
-      let correct = keyAlt.includes(norm(given));
-      if (q.type === 'true_false') {
-        const tv = norm(given);
-        const isTrue = ['true', 't', 'yes', 'y'].includes(tv);
-        const isFalse = ['false', 'f', 'no', 'n'].includes(tv);
-        correct = keyAlt.includes(isTrue ? 'true' : isFalse ? 'false' : tv);
-      }
-      p.feedback = { correct, key: q.answer, given };
-
       check.style.display = 'none';
+
+      // server-side check: one answer at a time, key never leaves the server
+      API.post(`/quizzes/${quiz.id}/check-answer`, { questionIndex: p.index, answer: given })
+        .then((result) => {
+          p.feedback = { correct: result.correct, key: result.key, given };
+          render();
+        })
+        .catch((err) => {
+          API.toast(err.message, 'err');
+          check.style.display = '';
+        });
+      // hide the input so the feedback is the focus
+      const inpEl = panel.querySelector('.practice-answer-input');
+      if (inpEl) { inpEl.style.display = 'none'; }
       render();
     });
 
@@ -411,6 +418,33 @@
       cont.disabled = true;
       const answers = {};
       quiz.questions.forEach((q, i) => { answers[i + 1] = p.answers[i + 1] ?? ''; });
+
+      if (p.practiceMode) {
+        // practice mode: score locally, no server submission
+        const norm = (t) => String(t ?? '').toLowerCase().trim();
+        let score = 0;
+        quiz.questions.forEach((q, i) => {
+          const keyAlt = String(q.answer || '').split('|').map((k) => norm(k));
+          const given = norm(answers[i + 1] ?? '');
+          let hit = keyAlt.includes(given);
+          if (q.type === 'true_false') {
+            const isT = ['true', 't', 'yes'].includes(given);
+            const isF = ['false', 'f', 'no'].includes(given);
+            hit = keyAlt.includes(isT ? 'true' : isF ? 'false' : given);
+          }
+          if (hit) score += Number(q.points) || 1;
+        });
+        const maxScore = quiz.questions.reduce((sum, q) => sum + (Number(q.points) || 1), 0);
+        const pct = maxScore ? Math.round((score / maxScore) * 100) : 0;
+        const result = { score, maxScore, percent: pct, earnedPoints: 0, fullMarks: score === maxScore, passed: pct >= 80 };
+        if (p.current === 'hw') { p.hwResult = result; p.hwDone = true; }
+        else { p.exResult = result; p.exDone = true; }
+        p.phase = 'quiz-result';
+        render();
+        cont.disabled = false;
+        return;
+      }
+
       try {
         const result = await API.post(`/quizzes/${quiz.id}/attempts`, { answers });
         if (p.current === 'hw') { p.hwResult = result; p.hwDone = true; }
@@ -423,6 +457,23 @@
         render();
       }
       cont.disabled = false;
+    });
+
+    const createExam = document.getElementById('create-practice-exam');
+    if (createExam) createExam.addEventListener('click', () => {
+      // reset the practice state for a fresh run — no server submission
+      p.hwDone = false;
+      p.exDone = false;
+      p.hwResult = null;
+      p.exResult = null;
+      p.current = 'hw';
+      p.index = 0;
+      p.answers = {};
+      p.feedback = null;
+      p.phase = 'question';
+      p.practiceMode = true;
+      API.toast('Practice exam started — your real results won’t change', 'info');
+      render();
     });
 
     const startHw = document.getElementById('start-hw');

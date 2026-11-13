@@ -33,4 +33,11 @@ router.post('/points-adjust', ...adminOnly, (req, res) => {
   res.status(201).json(service.adjustPoints(req.user, req.body));
 });
 
+
+// parent dashboard: the child's full stats and progression
+router.get('/parent/child', authRequired, (req, res, next) => {
+  if (req.user.role !== 'parent') return res.status(403).json({ error: 'Parents only' });
+  service.parentChildStats(req.user).then((r) => res.json(r)).catch(next);
+});
+
 module.exports = router;

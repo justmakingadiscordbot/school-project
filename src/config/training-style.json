@@ -1,0 +1,23 @@
+{
+  "source": "AL Anwaar Schools training material (Egyptian Secondary 1 curriculum)",
+  "questionFormat": {
+    "mcq": "Choose the correct answer from those given. Numbered ( 1 ), ( 2 )... each with four options (a), (b), (c), (d)",
+    "math": "Numbered questions with sub-parts (a), (b), (c), (d). Show-your-work format with equations",
+    "evaluation": "Weekly evaluation format: header with grade + week number, then MCQ questions"
+  },
+  "contentStructure": {
+    "header": "Grade level + subject + week/term identifier",
+    "questions": "Numbered sequentially, clear and concise prompts",
+    "options": "Four choices labeled (a) through (d)",
+    "answerKey": "Separate answer key or inline marking"
+  },
+  "languageStyle": "Formal educational English. Math uses standard notation. Science uses clear definitions with diagrams.",
+  "subjects": [
+    "Mathematics",
+    "Integrated Science",
+    "ICT",
+    "Programming & AI",
+    "Arabic Language",
+    "German"
+  ]
+}

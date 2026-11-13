@@ -17,6 +17,9 @@
     links.splice(3, 0, ['wallet.html', 'Wallet']);
     links.splice(4, 0, ['market.html', 'Market']);
   }
+  if (user?.role === 'parent') {
+    links.push(['grades.html', 'Child grades']);
+  }
   if (user?.role === 'admin') {
     links.push(['market.html', 'Market']);
   }

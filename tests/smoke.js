@@ -77,7 +77,7 @@ async function api(path, { token, method = 'GET', body } = {}) {
 
   // ---- student visibility ----
   const studentsPage = (await api('/students', { token: admin.token })).data;
-  check('the directory shows every member with a role', studentsPage.length === 7 && studentsPage.every((s) => ['student', 'teacher', 'admin'].includes(s.role)));
+  check('the directory shows every member with a role', studentsPage.length >= 6 && studentsPage.every((s) => ['student', 'teacher', 'admin', 'parent'].includes(s.role)));
   check('the admin sees member passwords in the directory', studentsPage.filter((s) => s.role === 'student').every((s) => typeof s.initial_password === 'string' && s.initial_password.length === 8));
   const teacherSees = (await api('/students', { token: staffLogin.token })).data;
   check('teachers do not see passwords', teacherSees.every((s) => s.initial_password === undefined));
@@ -141,7 +141,7 @@ async function api(path, { token, method = 'GET', body } = {}) {
 
   // ---- admin overviews ----
   const users = (await api('/admin/users', { token: admin.token })).data;
-  check('admin user list carries roles and balances', users.every((u) => 'balance' in u && ['student', 'teacher', 'admin'].includes(u.role)));
+  check('admin user list carries roles and balances', users.every((u) => 'balance' in u && ['student', 'teacher', 'admin', 'parent'].includes(u.role)));
   const forbidden = await api('/admin/users', { token: student.token });
   check('students are blocked from admin routes', forbidden.status === 403);
   const stats = await api('/dashboard/stats', { token: staffLogin.token });

@@ -17,3 +17,6 @@ desktop.ini
 .vscode/*
 !.vscode/settings.json
 .idea/
+training material/
+public/assets/app-logo-b64.txt
+public/assets/logo-watermark.jpg

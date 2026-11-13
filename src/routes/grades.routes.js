@@ -1,6 +1,7 @@
 // students see their own grades; staff record grades.
 const express = require('express');
 const service = require('../services/grades.service');
+const db = require('../db');
 const { authRequired, requireRole } = require('../middleware/auth');
 const ApiError = require('../utils/ApiError');
 
@@ -23,6 +24,12 @@ router.delete('/:id', authRequired, requireRole('admin', 'teacher'), (req, res) 
 router.get('/student/:studentId', authRequired, (req, res) => {
   if (req.user.role === 'teacher') {
     throw new ApiError(403, 'Privacy rule: teachers see class averages only, not individual grades');
+  }
+  if (req.user.role === 'parent') {
+    // parents can see their own child's grades
+    const child = db.prepare('SELECT id FROM users WHERE id = ? AND child_id = ?').get(Number(req.params.studentId), req.user.id);
+    if (!child) throw new ApiError(403, 'That student is not your child');
+    return res.json(service.listForStudent(req.params.studentId));
   }
   if (req.user.role === 'student' && req.user.id !== Number(req.params.studentId)) {
     throw new ApiError(403, 'You can only view your own grades');

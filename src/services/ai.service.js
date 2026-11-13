@@ -35,10 +35,20 @@ function assertOwn(user, material) {
   }
 }
 
+const EGYPTIAN_STYLE = `Format all questions in the Egyptian Secondary school style:
+- Numbered sequentially: ( 1 ), ( 2 ), ( 3 )...
+- Multiple choice has exactly four options labeled (a), (b), (c), (d)
+- Questions are clear, concise, and test understanding
+- Include a mix of difficulty levels
+- True/false questions start with a clear statement to evaluate
+- Short-answer questions ask for specific facts or calculations`;
+
 const ANALYZE_SYSTEM =
-  'You are an expert curriculum analyst for a school portal. You read photos of curriculum ' +
+  'You are an expert curriculum analyst for AL Anwaar Schools. You read photos of curriculum ' +
   'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
-  'You also author fair quiz questions whose answer keys are unambiguous and factual.';
+  'You also author fair quiz questions whose answer keys are unambiguous and factual. ' +
+  'Format all questions in the Egyptian Secondary school style: numbered sequentially with ' +
+  'four options labeled (a), (b), (c), (d) for multiple choice. Mix difficulty levels.';
 
 // 1. Analyze curriculum photos for a subject (the lesson's teaching material)
 async function analyzeCurriculum(teacher, subjectId, images = []) {
@@ -71,7 +81,9 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     '5 of type "multiple_choice" (options: an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence), ' +
     '5 of type "complete" (a sentence with a ______ blank; "answer" is the missing word or phrase), ' +
     'and 5 of type "short" (short factual answer key; use | for accepted alternatives). ' +
-    'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set.';
+    'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
+    'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
+    'Make questions clear and concise, testing real understanding of the material.';
 
   const out = await gemini.generateJson(
     [{ text: prompt }, ...parsed.map((p) => ({ inline_data: { mime_type: p.mime, data: p.data } }))],
@@ -350,6 +362,7 @@ async function generateExplainerPdf(user, materialId) {
           `Material title: "${material.title || 'Lesson material'}" (for ${subject ? `subject ${subject.name}` : 'the school'}). \n` +
           'Here is the analyzed curriculum material:\n' +
           (material.extracted || '') + '\n\n' +
+          'Format all questions in the Egyptian Secondary school style: numbered sequentially, multiple choice has exactly four options labeled (a), (b), (c), (d). Include a mix of difficulty levels.\n\n' +
           'Write a complete, student-friendly STUDY HANDOUT that teaches EVERY part of this material. ' +
           'It will be printed as an A4 worksheet that students study from, missing nothing. Return STRICT JSON:\n' +
           '{"title": "short document title",\n' +

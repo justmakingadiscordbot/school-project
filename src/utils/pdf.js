@@ -14,6 +14,7 @@ const RULE = '#b9b29c'; // hairline
 const WASH = '#f6f3ea'; // example box wash
 
 const PAGE_MARGIN = 58;
+const WATERMARK_PATH = path.resolve(__dirname, '../..', 'new app icon.jpeg');
 
 function buildPdf({ title, sections, meta = {} }, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
@@ -32,12 +33,21 @@ function buildPdf({ title, sections, meta = {} }, outDir) {
     // the content area never trigger PDFKit's auto page-break.
     const drawFooters = () => {
       const range = doc.bufferedPageRange();
+      const wmPath = fs.existsSync(WATERMARK_PATH) ? WATERMARK_PATH : null;
       for (let i = range.start; i < range.start + range.count; i++) {
         doc.switchToPage(i);
         // margins are per page — release the bottom margin on THIS page so the
         // footer labels below the content area never trigger an auto page-break
         doc.page.margins.bottom = 0;
         const allowedBottom = doc.page.maxY();
+        // semi-transparent AL Anwaar Schools logo watermark, centered on the page
+        if (wmPath) {
+          const wmSize = doc.page.width * 0.55;
+          doc.save();
+          doc.opacity(0.07);
+          doc.image(wmPath, (doc.page.width - wmSize) / 2, (doc.page.height - wmSize) / 2, { width: wmSize, height: wmSize });
+          doc.restore();
+        }
         const fy = doc.page.height - 36;
         doc.moveTo(PAGE_MARGIN, fy - 10).lineTo(doc.page.width - PAGE_MARGIN, fy - 10)
           .lineWidth(0.75).strokeColor(RULE).stroke();

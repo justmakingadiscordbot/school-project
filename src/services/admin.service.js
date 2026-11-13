@@ -28,7 +28,19 @@ function createUser({ name, role, group_id = null, class_id = null }) {
     .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id) VALUES (?, ?, ?, ?, ?, ?, 1)")
     .run(name, bcrypt.hashSync(password, 10), role, memberNo, memberNo.toLowerCase(), password);
   if (group_id) db.prepare('UPDATE users SET group_id = ?, class_id = ? WHERE id = ?').run(group_id, class_id, info.lastInsertRowid);
-  return { id: info.lastInsertRowid, name, role, memberNo, loginId: memberNo.toLowerCase(), password };
+  const result = { id: info.lastInsertRowid, name, role, memberNo, loginId: memberNo.toLowerCase(), password };
+
+  // auto-create a parent account for students
+  if (role === 'student') {
+    const parentPassword = randomPassword();
+    const parentLoginId = memberNo.toLowerCase() + '-p';
+    const parentInfo = db
+      .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id, child_id) VALUES (?, ?, 'parent', ?, ?, ?, 1, ?)")
+      .run('Parent of ' + name, bcrypt.hashSync(parentPassword, 10), db.nextMemberNo(), parentLoginId, parentPassword, result.id);
+    result.parent = { id: parentInfo.lastInsertRowid, loginId: parentLoginId, password: parentPassword };
+  }
+
+  return result;
 }
 
 // the admin uploads photo(s) of a class name sheet; AI reads every full name and
@@ -72,8 +84,11 @@ async function createRoster(admin, { group_id, class_id, images, class_name }) {
   );
   for (const name of names) {
     if (existing.has(name.toLowerCase())) continue; // same-name students are skipped, not duplicated
-    created.push(createUser({ name, role: 'student', group_id: group.id, class_id: klass ? klass.id : null }));
+    const created0 = createUser({ name, role: 'student', group_id: group.id, class_id: klass ? klass.id : null });
     existing.add(name.toLowerCase());
+    // include both student and parent credentials
+    created.push({ name: created0.name, loginId: created0.loginId, password: created0.password });
+    if (created0.parent) created.push({ name: created0.name + ' (parent)', loginId: created0.parent.loginId, password: created0.parent.password });
   }
   if (!created.length) throw new ApiError(409, 'Every name on the sheet already has an account');
 
@@ -88,7 +103,7 @@ async function createRoster(admin, { group_id, class_id, images, class_name }) {
     className,
     groupName: group.name,
     skippedDuplicates: names.length - created.length,
-    accounts: created.map((c) => ({ name: c.name, userId: c.loginId, password: c.password })),
+    accounts: created.filter((c) => !c.name.includes('(parent)')).map((c) => ({ name: c.name, userId: c.loginId, password: c.password, parent: true })),
     pdf: 'data:application/pdf;base64,' + pdfBase64,
   };
 }
@@ -166,4 +181,31 @@ function adjustPoints(admin, { user_id, amount, reason }) {
   return { userId: user_id, adjustment: amount };
 }
 
-module.exports = { listUsers, lookup, setRole, kick, adjustPoints, createRoster, createStaff };
+// parent dashboard: the child's full progression — grades, attempts, points, lessons
+function parentChildStats(parent) {
+  if (parent.role !== 'parent' || !parent.child_id) throw new ApiError(403, 'Parents only');
+  const child = db.prepare('SELECT id, name, member_no, login_id, group_id, class_id FROM users WHERE id = ?').get(parent.child_id);
+  if (!child) throw new ApiError(404, 'Child not found');
+
+  const grades = db
+    .prepare("SELECT g.score, g.max_score, g.term, c.code, c.title FROM grades g JOIN courses c ON c.id = g.course_id WHERE g.student_id = ? ORDER BY g.created_at DESC")
+    .all(child.id);
+  const attempts = db
+    .prepare("SELECT a.score, a.max_score, a.full_marks, a.created_at, q.title AS quiz_title, q.kind FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id WHERE a.student_id = ? ORDER BY a.created_at DESC LIMIT 20")
+    .all(child.id);
+  const wallet = db.prepare("SELECT COALESCE(SUM(amount), 0) AS balance FROM point_transactions WHERE user_id = ?").get(child.id);
+  const lessons = db
+    .prepare("SELECT m.id, m.title FROM ai_materials m JOIN courses c ON c.id = m.course_id WHERE m.is_course = 1 AND c.group_id = ? ORDER BY m.id DESC")
+    .all(child.group_id);
+  const className = child.class_id ? db.prepare('SELECT name FROM classes WHERE id = ?').get(child.class_id)?.name : null;
+
+  return {
+    child: { name: child.name, userId: child.member_no, loginId: child.login_id, className },
+    grades: grades.map((g) => ({ ...g, percent: Math.round((g.score / g.max_score) * 100) })),
+    attempts: attempts.map((a) => ({ ...a, percent: a.max_score ? Math.round((a.score / a.max_score) * 100) : 0 })),
+    points: wallet.balance,
+    lessons: lessons.map((l) => ({ id: l.id, title: l.title })),
+  };
+}
+
+module.exports = { listUsers, lookup, setRole, kick, adjustPoints, createRoster, createStaff, parentChildStats };

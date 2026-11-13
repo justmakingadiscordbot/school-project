@@ -1,40 +1,40 @@
 /* main.css */
-/* Palette straight from the school's own design sheet:
-   vivid blue #0A7FEB, mint #C4EA9A, navy ink, white paper. */
+/* Palette straight from the AL Anwaar Schools identity:
+   green #2e7d32, gold #f9a825, warm ink, white paper. */
 :root {
   --bg: #ffffff;             /* clean paper */
   --surface: #ffffff;
-  --surface-2: #eef2f8;      /* hover fill */
+  --surface-2: #f0f4f0;      /* hover fill — warm green-grey */
   --surface-solid: #ffffff;
-  --border: #e6e9f2;         /* hairline rule */
-  --border-strong: #c6cde0;
-  --ink: #17255c;            /* navy edge: borders + text pop */
-  --text: #1b2745;
-  --heading: #0e1a3b;
-  --muted: #64708c;
-  --accent: #0a7feb;         /* design-sheet blue */
-  --accent-hover: #0667c4;
-  --accent-soft: #e5f2fe;
-  --mint: #c4ea9a;           /* design-sheet CTA mint */
-  --mint-hover: #b6e27e;
-  --mint-ink: #1c3213;       /* readable text on mint */
-  --amber: #4e841d;          /* points, in the mint family */
-  --amber-soft: #f0f7e0;
-  --info: #4b7fb5;
-  --info-soft: #e9f2fb;
-  --ok: #4c8b2b;
-  --ok-soft: #eef7e2;
-  --bad: #b3261e;
+  --border: #e0e5e0;         /* hairline rule — green-tinted */
+  --border-strong: #c5cdc5;
+  --ink: #1a3a1a;            /* dark green edge: borders + text pop */
+  --text: #2d3b2d;
+  --heading: #1a2e1a;
+  --muted: #5f6b5f;
+  --accent: #2e7d32;         /* AL Anwaar green */
+  --accent-hover: #1b5e20;
+  --accent-soft: #e8f5e9;
+  --mint: #f9a825;           /* gold CTA */
+  --mint-hover: #f57f17;
+  --mint-ink: #3e2c00;       /* readable text on gold */
+  --amber: #e8a020;          /* points, in the gold family */
+  --amber-soft: #fff8e1;
+  --info: #2e7d32;
+  --info-soft: #e8f5e9;
+  --ok: #2e7d32;
+  --ok-soft: #e8f5e9;
+  --bad: #c62828;
   --bad-soft: #fdecea;
-  --grad: var(--accent); /* legacy token */
+  --grad: var(--accent);
   --radius: 16px;
   --radius-sm: 10px;
-  --shadow: 2px 2px 0 rgba(23, 37, 92, 0.08);
-  --shadow-md: 4px 4px 0 rgba(23, 37, 92, 0.12);
-  --shadow-lg: 6px 6px 0 rgba(23, 37, 92, 0.14);
+  --shadow: 2px 2px 0 rgba(26, 58, 26, 0.08);
+  --shadow-md: 4px 4px 0 rgba(26, 58, 26, 0.12);
+  --shadow-lg: 6px 6px 0 rgba(26, 58, 26, 0.14);
   --rail-w: 13.4rem;
   --speed: 0.15s;
-  --serif: "Segoe UI", system-ui, -apple-system, sans-serif; /* display face: bold sans like the sheet */
+  --serif: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 * { margin: 0; box-sizing: border-box; }
@@ -54,7 +54,7 @@ body {
 
 .aurora { display: none; }
 
-::selection { background: rgba(10, 127, 235, 0.22); }
+::selection { background: rgba(46, 125, 50, 0.22); }
 
 
 h1, h2, h3 { text-wrap: balance; }
@@ -69,7 +69,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 /* highlight marker: mint underline */
 .grad-text {
   color: inherit;
-  background: linear-gradient(var(--mint, #c4ea9a), var(--mint, #c4ea9a))
+  background: linear-gradient(var(--mint, #f9a825), var(--mint, #f9a825))
     left 82% / 100% 20% no-repeat;
 }
 
@@ -198,10 +198,10 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .btn .ripple { display: none; }
 /* primary action = the sheet's mint pill */
 .btn-primary { background: var(--mint); color: var(--mint-ink); }
-.btn-primary:hover { background: var(--mint-hover); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(10, 127, 235, 0.25); }
+.btn-primary:hover { background: var(--mint-hover); transform: translateY(-2px); box-shadow: 0 6px 14px rgba(46, 125, 50, 0.25); }
 /* strong blue action (logout, send) */
 .btn-success, .btn-blue { background: var(--accent); color: #fff; }
-.btn-success:hover, .btn-blue:hover { background: var(--accent-hover); color: #fff; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(10, 127, 235, 0.3); }
+.btn-success:hover, .btn-blue:hover { background: var(--accent-hover); color: #fff; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(46, 125, 50, 0.3); }
 /* outline pill */
 .btn-ghost { background: transparent; color: var(--heading); border-color: var(--ink); }
 .btn-ghost:hover { background: var(--accent-soft); color: var(--accent); transform: translateY(-1px); }
@@ -307,7 +307,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .hero-badge {
   display: inline-block; padding: 0.34rem 0.7rem; margin-bottom: 1.7rem;
   border: 1.5px solid var(--ink); border-radius: 2px; background: var(--surface);
-  box-shadow: 3px 3px 0 rgba(23, 37, 92, 0.22);
+  box-shadow: 3px 3px 0 rgba(26, 58, 26, 0.22);
   font-size: 0.66rem; font-weight: 700; letter-spacing: 0.17em; text-transform: uppercase;
   color: var(--heading);
 }
@@ -332,7 +332,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
   background: transparent; box-shadow: none; border-radius: 0;
   transition: background var(--speed);
 }
-.features .feature-card:hover { background: #f8fafc; }
+.features .feature-card:hover { background: #f6f9f6; }
 .features .feature-card:nth-child(2n) { border-right: 0; }
 .features .feature-card:nth-last-child(-n + 2) { border-bottom: 0; }
 .feature-card::before {
@@ -381,7 +381,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
   display: flex; flex-direction: column; gap: 0.12rem;
   transition: transform var(--speed), box-shadow var(--speed);
 }
-.stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(10, 127, 235, 0.14); }
+.stat-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(46, 125, 50, 0.14); }
 .stat-num { display: block; font-family: var(--serif); font-size: 2.2rem; font-weight: 700; letter-spacing: -0.02em; color: var(--heading); font-variant-numeric: tabular-nums; }
 .stat-label { color: var(--muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; }
 
@@ -391,8 +391,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 .data-table th { background: var(--ink); color: var(--bg); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.13em; font-weight: 700; }
 .data-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
 .data-table tbody tr { transition: background var(--speed); }
-.data-table tbody tr:nth-child(even) { background: #f6f9ff; }
-.data-table tbody tr:hover { background: #fbfdff; }
+.data-table tbody tr:nth-child(even) { background: #f6faf6; }
+.data-table tbody tr:hover { background: #fafcfb; }
 
 .tag {
   background: transparent; color: var(--amber); border: 1.5px solid var(--amber);
@@ -412,7 +412,7 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
   padding: 0.95rem 1rem 0.85rem; cursor: pointer; position: relative;
   transition: transform var(--speed), box-shadow var(--speed);
 }
-.pack-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(10, 127, 235, 0.14); }
+.pack-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(46, 125, 50, 0.14); }
 .pack-card .num { position: absolute; top: 0.5rem; right: 0.8rem; font-family: var(--serif); font-size: 1rem; font-weight: 700; color: var(--border-strong); }
 .pack-card h3 { font-family: var(--serif); font-size: 1.05rem; color: var(--heading); padding-right: 2rem; }
 .pack-card .meta { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
@@ -447,7 +447,7 @@ input, textarea, select {
   transition: border-color var(--speed), box-shadow var(--speed);
 }
 input::placeholder, textarea::placeholder { color: #9aa0aa; }
-input:focus, textarea:focus, select:focus { outline: none; border-color: var(--ink); box-shadow: 2.5px 2.5px 0 rgba(23, 37, 92, 0.13); }
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--ink); box-shadow: 2.5px 2.5px 0 rgba(26, 58, 26, 0.13); }
 label { color: var(--heading); font-size: 0.84rem; display: block; margin-bottom: 0.9rem; font-weight: 650; }
 select { cursor: pointer; }
 select option { color: var(--text); }
@@ -469,7 +469,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .school-code-chip {
   display: inline-flex; align-items: center; gap: 0.55rem;
   background: var(--accent-soft);
-  border: 2px dashed rgba(10, 127, 235, 0.45);
+  border: 2px dashed rgba(46, 125, 50, 0.45);
   border-radius: 999px;
   padding: 0.3rem 0.45rem 0.3rem 0.9rem;
   font-size: 0.78rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
@@ -491,7 +491,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 /* ---------- wallet ledger ---------- */
 .ledger-row { display: flex; justify-content: space-between; align-items: center; gap: 0.9rem; padding: 0.62rem 0.55rem; border-bottom: 1px solid var(--border); border-radius: var(--radius); transition: background var(--speed); }
 .ledger-row:last-child { border-bottom: 0; }
-.ledger-row:hover { background: #fbfdff; }
+.ledger-row:hover { background: #fafcfb; }
 .ledger-row .amt { font-family: var(--serif); font-weight: 700; font-size: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ledger-row .amt.pos { color: var(--ok); }
 .ledger-row .amt.neg { color: var(--bad); }
@@ -504,7 +504,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
   background: var(--surface); border: 1.5px solid var(--ink); border-radius: var(--radius); box-shadow: none;
   transition: transform var(--speed), box-shadow var(--speed);
 }
-.item-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(10, 127, 235, 0.14); }
+.item-card:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(46, 125, 50, 0.14); }
 .item-card .item-cat { color: var(--amber); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.13em; font-weight: 700; }
 .item-card strong { font-family: var(--serif); font-size: 1.04rem; color: var(--heading); }
 .item-card .item-cost { font-family: var(--serif); font-weight: 700; color: var(--amber); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
@@ -537,7 +537,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 }
 .q-choices label input { position: absolute; opacity: 0; pointer-events: none; }
 .q-choices label span::before { content: '\25A1\00a0'; }
-.q-choices label:has(input:checked) { background: var(--accent); color: #fff; box-shadow: 2px 2px 0 rgba(23, 37, 92, 0.3); }
+.q-choices label:has(input:checked) { background: var(--accent); color: #fff; box-shadow: 2px 2px 0 rgba(26, 58, 26, 0.3); }
 .q-choices label:has(input:checked) span::before { content: '\25A0\00a0'; }
 
 .back-row { margin-bottom: 1rem; }

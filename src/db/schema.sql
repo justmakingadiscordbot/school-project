@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS users (
   name          TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'student'
-                CHECK (role IN ('admin', 'teacher', 'student')),
+                CHECK (role IN ('admin', 'teacher', 'student', 'parent')),
   -- single-school portal: every account belongs to the one school
   school_id     INTEGER REFERENCES schools(id) ON DELETE SET NULL,
   -- the handle the member types to log in ("admin", "SP-0004"…)

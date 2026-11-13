@@ -30,6 +30,11 @@ router.get('/:id', authRequired, (req, res) => {
   res.json({ ...quiz, questions: service.questionsForStudent(quiz.id) });
 });
 
+// Practice mode: check one answer at a time (server-side evaluation)
+router.post('/:id/check-answer', authRequired, requireRole('student'), (req, res) => {
+  res.json(service.checkAnswer(req.user, req.params.id, req.body.questionIndex, req.body.answer));
+});
+
 // Students sit the quiz → strict grading + an AI meaning pass for typed answers
 router.post('/:id/attempts', authRequired, requireRole('student'), async (req, res, next) => {
   try {

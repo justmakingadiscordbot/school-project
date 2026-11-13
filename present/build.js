@@ -6,7 +6,7 @@ p.author = "School Portal";
 p.title = "School Portal — full feature tour";
 
 // palette straight from the portal's design sheet
-const NAVY = "17255C", BLUE = "0A7FEB", MINT = "C4EA9A", INK = "1B2745", MUTED = "64708C", PAPER = "FFFFFF", SOFT = "E5F2FE";
+const NAVY = "1a3a1a", BLUE = "2e7d32", MINT = "f9a825", INK = "1B2745", MUTED = "64708C", PAPER = "FFFFFF", SOFT = "E5F2FE";
 const W = 13.33, H = 7.5, M = 0.5;
 const F = "Segoe UI";
 const SHOTS = "present/shots/";
@@ -42,8 +42,8 @@ function addCover() {
     { text: "School ", options: { color: "FFFFFF" } },
     { text: "Portal", options: { color: MINT } },
   ], { x: 1, y: 2.9, w: W - 2, h: 1.1, fontSize: 60, bold: true, align: "center", fontFace: F, margin: 0 });
-  s.addText("progress today, points tomorrow", { x: 1, y: 4.05, w: W - 2, h: 0.6, fontSize: 22, color: "9FB4E8", align: "center", fontFace: F, margin: 0 });
-  s.addText("A full tour of every feature — school, subjects, lessons, AI, exams, economy", { x: 1, y: 5.5, w: W - 2, h: 0.5, fontSize: 15, color: "C9D6F5", align: "center", fontFace: F, margin: 0 });
+  s.addText("progress today, points tomorrow", { x: 1, y: 4.05, w: W - 2, h: 0.6, fontSize: 22, color: "a8c8a8", align: "center", fontFace: F, margin: 0 });
+  s.addText("A full tour of every feature — school, subjects, lessons, AI, exams, economy", { x: 1, y: 5.5, w: W - 2, h: 0.5, fontSize: 15, color: "c8d8c8", align: "center", fontFace: F, margin: 0 });
 }
 addCover();
 
