@@ -44,7 +44,8 @@ function buildPdf({ title, sections, meta = {} }, outDir) {
         if (wmPath) {
           const wmSize = doc.page.width * 0.55;
           doc.save();
-          doc.opacity(0.07);
+          doc.opacity(0.15);
+          doc.blendMode('Multiply');
           doc.image(wmPath, (doc.page.width - wmSize) / 2, (doc.page.height - wmSize) / 2, { width: wmSize, height: wmSize });
           doc.restore();
         }
