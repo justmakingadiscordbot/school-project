@@ -10,11 +10,13 @@ function list(schoolId) {
       `SELECT u.id, u.member_no, u.login_id, u.name, u.role, u.initial_password, u.created_at,
               g.name  AS group_name,
               cl.name AS class_name,
-              (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count
+              (SELECT COUNT(*) FROM grades g2 WHERE g2.student_id = u.id) AS grades_count,
+              (SELECT p.login_id FROM users p WHERE p.child_id = u.id AND p.role = 'parent' LIMIT 1) AS parent_login_id,
+              (SELECT p.initial_password FROM users p WHERE p.child_id = u.id AND p.role = 'parent' LIMIT 1) AS parent_password
          FROM users u
          LEFT JOIN groups  g  ON g.id  = u.group_id
          LEFT JOIN classes cl ON cl.id = u.class_id
-        WHERE u.school_id = ?
+        WHERE u.school_id = ? AND u.role != 'parent'
         ORDER BY CASE u.role WHEN 'admin' THEN 0 WHEN 'teacher' THEN 1 ELSE 2 END, u.name`
     )
     .all(schoolId);
