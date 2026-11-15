@@ -686,7 +686,7 @@ label:focus-within { color: var(--accent); }
   background-image: url('/assets/icon-192.png');
   background-size: contain;
   background-repeat: no-repeat;
-  opacity: 0.035;
+  opacity: 0.06;
   pointer-events: none;
   z-index: 0;
 }
