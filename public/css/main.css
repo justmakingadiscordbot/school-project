@@ -568,3 +568,119 @@ input[type="checkbox"], input[type="radio"] { width: auto; accent-color: var(--a
 .toast.gold { border-left-color: var(--amber); }
 .toast.gold i { color: var(--amber); }
 @keyframes toastIn { from { opacity: 0; transform: translateY(-10px); } }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   HOVER ANIMATIONS & UI POLISH — AL Anwaar green/gold theme
+   ═══════════════════════════════════════════════════════════════ */
+
+/* smooth global transitions on interactive elements */
+a, button, input, select, textarea { transition-timing-function: cubic-bezier(.2,.9,.3,1); }
+
+/* rail links: glow + slide on hover */
+.rail-links a { position: relative; overflow: hidden; }
+.rail-links a::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+  background: var(--mint); transition: width .3s cubic-bezier(.2,.9,.3,1);
+}
+.rail-links a:hover::after { width: 100%; }
+.rail-links a:hover { padding-left: .8rem; }
+.rail-links a.active::after { width: 100%; background: #fff; }
+
+/* rail user block hover */
+.rail-user { transition: background .2s; border-radius: 10px; }
+.rail-user:hover { background: rgba(255,255,255,0.08); }
+
+/* stat cards: lift + glow */
+.stat-card {
+  transition: transform .25s cubic-bezier(.2,.9,.3,1), box-shadow .25s, border-color .25s;
+}
+.stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(46,125,50,0.15);
+  border-color: var(--accent);
+}
+
+/* cards: lift + shadow */
+.review-card, .panel-card, .item-card {
+  transition: transform .2s cubic-bezier(.2,.9,.3,1), box-shadow .2s, border-color .2s;
+}
+.review-card:hover, .panel-card:hover, .item-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(46,125,50,0.10);
+  border-color: var(--border-strong);
+}
+
+/* pack cards: bigger lift */
+.pack-card {
+  transition: transform .25s cubic-bezier(.2,.9,.3,1), box-shadow .25s;
+}
+.pack-card:hover {
+  transform: translateY(-5px) scale(1.01);
+  box-shadow: 0 12px 28px rgba(46,125,50,0.14);
+}
+.pack-card .num { transition: color .2s; }
+.pack-card:hover .num { color: var(--accent); }
+
+/* tables: row highlight */
+.data-table tbody tr { transition: background .15s, transform .15s; }
+.data-table tbody tr:hover { background: #f0f7f0; }
+
+/* inputs: smooth focus ring animation */
+input, textarea, select {
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+input:focus, textarea:focus, select:focus {
+  animation: inputGlow .3s ease-out;
+}
+@keyframes inputGlow {
+  0% { box-shadow: 0 0 0 0 rgba(46,125,50,0.3); }
+  50% { box-shadow: 0 0 0 5px rgba(46,125,50,0.12); }
+  100% { box-shadow: 0 0 0 3px rgba(46,125,50,0.10); }
+}
+
+/* toast: slide in from the right */
+.toast {
+  animation: toastSlide .35s cubic-bezier(.2,.9,.3,1);
+}
+@keyframes toastSlide {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* tag/badge hover */
+.tag { transition: transform .15s, background .15s; }
+.tag:hover { transform: scale(1.05); }
+
+/* chat bubbles: slide in */
+.chat-bubble { opacity: 1; animation: none; }
+.chat-row:last-child .chat-bubble { animation: bubbleIn .3s cubic-bezier(.2,.9,.3,1); }
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ledger rows: hover slide */
+.ledger-row { transition: background .15s, padding-left .15s; }
+.ledger-row:hover { background: #f6faf6; padding-left: .7rem; }
+
+/* page load staggered entrance */
+.page > * {
+  animation: pageFadeUp .5s cubic-bezier(.2,.9,.3,1) backwards;
+}
+.page > *:nth-child(1) { animation-delay: .05s; }
+.page > *:nth-child(2) { animation-delay: .12s; }
+.page > *:nth-child(3) { animation-delay: .19s; }
+.page > *:nth-child(4) { animation-delay: .26s; }
+.page > *:nth-child(5) { animation-delay: .33s; }
+.page > *:nth-child(6) { animation-delay: .40s; }
+@keyframes pageFadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* buttons: subtle scale on hover for pill buttons */
+.btn:not(:disabled):hover { letter-spacing: 0.02em; }
+
+/* form labels: color shift on focus */
+label:focus-within { color: var(--accent); }
