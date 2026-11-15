@@ -122,7 +122,12 @@ router.post('/admin-assistant', ...staffOnly, (req, res, next) => {
 
 router.post('/admin-assistant/execute', ...staffOnly, (req, res, next) => {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
-  service.executeAdminAction(req.user, req.body.action, req.body.params || {}).then((r) => res.json(r)).catch(next);
+  try {
+    const r = service.executeAdminAction(req.user, req.body.action, req.body.params || {});
+    res.json(r);
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;
