@@ -740,6 +740,7 @@ Available actions:
 - create_class { group_name, name } — group_name must EXACTLY match a group from the school state
 - create_subject { name, group_name } — group_name must EXACTLY match a group from the school state
 - create_staff { name, role } — role is "teacher" or "admin", creates account with credentials
+- create_student_account { name, group_name?, login_id?, password? } — create a student account (auto-generates user ID and password if not specified)
 - set_role { member_name_or_id, role } — find the member by name or login_id from the state
 - remove_member { member_name_or_id } — delete the member
 - adjust_points { member_name_or_id, amount, reason } — give or take points
@@ -841,6 +842,26 @@ function executeAdminAction(admin, action, params) {
     }
     case 'create_staff': {
       return createStaff(admin, { name: params.name, role: params.role });
+    }
+    case 'create_student_account': {
+      const bcrypt = require('bcryptjs');
+      const password = params.password || (() => {
+        const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+        const bytes = require('node:crypto').randomBytes(8);
+        let pw = '';
+        for (let i = 0; i < 8; i++) pw += chars[bytes[i] % chars.length];
+        return pw;
+      })();
+      const memberNo = db.nextMemberNo();
+      const loginId = params.login_id || memberNo.toLowerCase();
+      const info = db
+        .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id) VALUES (?, ?, 'student', ?, ?, ?, 1)")
+        .run(params.name, bcrypt.hashSync(password, 10), memberNo, loginId, password);
+      if (params.group_name) {
+        const grp = resolveGroup(admin, params.group_name);
+        db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(grp.id, info.lastInsertRowid);
+      }
+      return { reply: 'Student account created — ID: ' + loginId + ', password: ' + password, data: { id: info.lastInsertRowid, name: params.name, loginId, password } };
     }
     case 'set_role': {
       const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
