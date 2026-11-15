@@ -1,39 +1,39 @@
 /* main.css */
-/* Palette straight from the AL Anwaar Schools identity:
-   green #2e7d32, gold #f9a825, warm ink, white paper. */
+/* Palette from the AL Anwaar Schools identity: warm, eye-friendly, green-gold accents.
+   Deep forest rail, warm cream paper, gold highlights. Designed for readability. */
 :root {
-  --bg: #ffffff;             /* clean paper */
+  --bg: #fafcfa;             /* barely warm white — easier on eyes than pure white */
   --surface: #ffffff;
-  --surface-2: #f0f4f0;      /* hover fill — warm green-grey */
+  --surface-2: #f2f6f2;      /* hover fill — warm sage tint */
   --surface-solid: #ffffff;
-  --border: #e0e5e0;         /* hairline rule — green-tinted */
-  --border-strong: #c5cdc5;
-  --ink: #1a3a1a;            /* dark green edge: borders + text pop */
-  --text: #2d3b2d;
-  --heading: #1a2e1a;
-  --muted: #5f6b5f;
-  --accent: #2e7d32;         /* AL Anwaar green */
-  --accent-hover: #1b5e20;
-  --accent-soft: #e8f5e9;
-  --mint: #f9a825;           /* gold CTA */
-  --mint-hover: #f57f17;
-  --mint-ink: #3e2c00;       /* readable text on gold */
-  --amber: #e8a020;          /* points, in the gold family */
+  --border: #dde5dd;         /* soft sage hairline */
+  --border-strong: #c8d2c8;
+  --ink: #2d3f2d;            /* warm forest edge — softer than pure green */
+  --text: #384438;
+  --heading: #1c2e1c;
+  --muted: #6b7d6b;
+  --accent: #3d8b40;         /* friendly AL Anwaar green — warm, not harsh */
+  --accent-hover: #2e7d32;
+  --accent-soft: #edf7ed;
+  --mint: #f9a825;           /* warm gold CTA */
+  --mint-hover: #e89517;
+  --mint-ink: #3e2c00;
+  --amber: #d4a017;          /* points, warm gold */
   --amber-soft: #fff8e1;
-  --info: #2e7d32;
-  --info-soft: #e8f5e9;
-  --ok: #2e7d32;
-  --ok-soft: #e8f5e9;
+  --info: #3d8b40;
+  --info-soft: #edf7ed;
+  --ok: #3d8b40;
+  --ok-soft: #edf7ed;
   --bad: #c62828;
   --bad-soft: #fdecea;
   --grad: var(--accent);
   --radius: 16px;
   --radius-sm: 10px;
-  --shadow: 2px 2px 0 rgba(26, 58, 26, 0.08);
-  --shadow-md: 4px 4px 0 rgba(26, 58, 26, 0.12);
-  --shadow-lg: 6px 6px 0 rgba(26, 58, 26, 0.14);
+  --shadow: 2px 2px 0 rgba(45, 63, 45, 0.07);
+  --shadow-md: 4px 6px 0 rgba(45, 63, 45, 0.10);
+  --shadow-lg: 6px 8px 0 rgba(45, 63, 45, 0.12);
   --rail-w: 13.4rem;
-  --speed: 0.15s;
+  --speed: 0.18s;
   --serif: "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
@@ -670,3 +670,132 @@ input:focus, textarea:focus, select:focus {
 
 /* form labels: color shift on focus */
 label:focus-within { color: var(--accent); }
+
+
+/* ═══════ AL Anwaar Schools watermark on panels ═══════ */
+.card, .panel-card {
+  position: relative;
+  overflow: hidden;
+}
+.card::after, .panel-card::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 140px; height: 140px;
+  background-image: url('/assets/icon-192.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  opacity: 0.035;
+  pointer-events: none;
+  z-index: 0;
+}
+.card > *, .panel-card > * { position: relative; z-index: 1; }
+
+/* ═══════ rail: deep forest green ═══════ */
+.rail { background: #1a3a2a; }
+.rail-links a { position: relative; overflow: hidden; }
+.rail-links a::after {
+  content: ''; position: absolute; left: 0; bottom: 0; height: 2px; width: 0;
+  background: #f9a825; transition: width .3s cubic-bezier(.2,.9,.3,1);
+}
+.rail-links a:hover::after { width: 100%; }
+.rail-links a:hover { padding-left: .8rem; }
+.rail-links a.active::after { width: 100%; background: #fff; }
+.rail-user { transition: background .2s; border-radius: 10px; padding: .3rem; }
+.rail-user:hover { background: rgba(255,255,255,0.06); }
+.rail-brand { transition: opacity .2s; }
+.rail-brand:hover { opacity: 0.85; }
+
+/* ═══════ hover animations ═══════ */
+.stat-card, .review-card, .panel-card, .item-card, .pack-card {
+  transition: transform .22s cubic-bezier(.2,.9,.3,1), box-shadow .22s, border-color .2s;
+}
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(45, 63, 45, 0.12);
+  border-color: var(--accent);
+}
+.review-card:hover, .panel-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(45, 63, 45, 0.10);
+}
+.pack-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 24px rgba(45, 63, 45, 0.12);
+  border-color: var(--accent);
+}
+.item-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(45, 63, 45, 0.10);
+}
+
+/* table rows */
+.data-table tbody tr { transition: background .15s; }
+.data-table tbody tr:hover { background: #f0f7f0; }
+
+/* ledger rows */
+.ledger-row { transition: background .15s, padding-left .15s; }
+.ledger-row:hover { background: #f6faf6; padding-left: .7rem; }
+
+/* chat bubbles: subtle entrance */
+.chat-bubble { opacity: 1; }
+.chat-row:last-child .chat-bubble { animation: bubbleIn .3s cubic-bezier(.2,.9,.3,1); }
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(8px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* buttons: smooth micro-animations */
+.btn {
+  transition: background .18s, color .18s, box-shadow .18s, transform .18s, letter-spacing .18s;
+}
+.btn:not(:disabled):hover { letter-spacing: 0.02em; }
+.btn:not(:disabled):active { transform: scale(0.97); }
+
+/* toast: slide in */
+.toast { animation: toastSlide .35s cubic-bezier(.2,.9,.3,1); }
+@keyframes toastSlide {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* practice choices: lift on hover */
+.practice-choices label {
+  transition: border-color .2s, background .2s, transform .2s, box-shadow .2s;
+}
+.practice-choices label:hover {
+  transform: translateX(4px);
+  border-color: var(--accent);
+  box-shadow: 3px 3px 0 rgba(46,125,50,0.10);
+}
+
+/* inputs: smooth focus */
+input, textarea, select {
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+input:focus, textarea:focus, select:focus {
+  animation: inputGlow .3s ease-out;
+}
+@keyframes inputGlow {
+  0% { box-shadow: 0 0 0 0 rgba(46,125,50,0.3); }
+  50% { box-shadow: 0 0 0 5px rgba(46,125,50,0.12); }
+  100% { box-shadow: 0 0 0 3px rgba(46,125,50,0.10); }
+}
+
+/* tags: subtle scale */
+.tag { transition: transform .15s; }
+.tag:hover { transform: scale(1.05); }
+
+/* page load: staggered entrance for sections */
+.page > .reveal, .page > section {
+  animation: pageIn .4s cubic-bezier(.2,.9,.3,1) backwards;
+}
+.page > .reveal:nth-child(2) { animation-delay: .08s; }
+.page > .reveal:nth-child(3) { animation-delay: .16s; }
+.page > section:nth-child(3) { animation-delay: .08s; }
+.page > section:nth-child(4) { animation-delay: .16s; }
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
