@@ -861,7 +861,18 @@ function executeAdminAction(admin, action, params) {
         const grp = resolveGroup(admin, params.group_name);
         db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(grp.id, info.lastInsertRowid);
       }
-      return { reply: 'Student account created — ID: ' + loginId + ', password: ' + password, data: { id: info.lastInsertRowid, name: params.name, loginId, password } };
+      // auto-create the parent account
+      const parentPassword = (() => {
+        const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+        const bytes = require('node:crypto').randomBytes(8);
+        let pw = '';
+        for (let i = 0; i < 8; i++) pw += chars[bytes[i] % chars.length];
+        return pw;
+      })();
+      const parentLoginId = memberNo.toLowerCase() + '-p';
+      db.prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id, child_id) VALUES (?, ?, 'parent', ?, ?, ?, 1, ?)")
+        .run('Parent of ' + params.name, bcrypt.hashSync(parentPassword, 10), db.nextMemberNo(), parentLoginId, parentPassword, info.lastInsertRowid);
+      return { reply: 'Student account created — ID: ' + loginId + ', password: ' + password + '. Parent login: ' + parentLoginId + ', password: ' + parentPassword, data: { id: info.lastInsertRowid, name: params.name, loginId, password } };
     }
     case 'set_role': {
       const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
