@@ -664,20 +664,6 @@ input:focus, textarea:focus, select:focus {
 .ledger-row { transition: background .15s, padding-left .15s; }
 .ledger-row:hover { background: #f6faf6; padding-left: .7rem; }
 
-/* page load staggered entrance */
-.page > * {
-  animation: pageFadeUp .5s cubic-bezier(.2,.9,.3,1) backwards;
-}
-.page > *:nth-child(1) { animation-delay: .05s; }
-.page > *:nth-child(2) { animation-delay: .12s; }
-.page > *:nth-child(3) { animation-delay: .19s; }
-.page > *:nth-child(4) { animation-delay: .26s; }
-.page > *:nth-child(5) { animation-delay: .33s; }
-.page > *:nth-child(6) { animation-delay: .40s; }
-@keyframes pageFadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
-}
 
 /* buttons: subtle scale on hover for pill buttons */
 .btn:not(:disabled):hover { letter-spacing: 0.02em; }
