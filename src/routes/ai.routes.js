@@ -113,4 +113,16 @@ router.get('/docs/:id/download', authRequired, (req, res, next) => {
   }
 });
 
+
+// admin AI assistant — natural language school management
+router.post('/admin-assistant', ...staffOnly, (req, res, next) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  service.adminAssistant(req.user, req.body).then((r) => res.json(r)).catch(next);
+});
+
+router.post('/admin-assistant/execute', ...staffOnly, (req, res, next) => {
+  if (req.user.role !== 'admin') return res.status(403).json({ error: 'Admins only' });
+  service.executeAdminAction(req.user, req.body.action, req.body.params || {}).then((r) => res.json(r)).catch(next);
+});
+
 module.exports = router;

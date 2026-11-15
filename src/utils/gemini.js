@@ -1,10 +1,17 @@
 // thin client for the Google Generative Language API.
-// NOTE: gemini-1.5-* is retired on new Google accounts; the model comes from .env
-// (default gemini-3.5-flash — vision-capable, current generation).
+// Rotates across all available API keys and fallback models to distribute load.
+// If one key is rate-limited (429) or a model is overloaded (503), automatically
+// switches to the next key/model combination.
 const config = require('../config');
 const ApiError = require('./ApiError');
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+// all available API keys — load is spread across them
+const ALL_KEYS = config.ai.geminiKeys && config.ai.geminiKeys.length
+  ? config.ai.geminiKeys
+  : [config.ai.geminiKey].filter(Boolean);
+let keyIndex = 0;
 
 // Fallback chain: if the primary model is overloaded (503), these run instead.
 const FALLBACKS = (process.env.GEMINI_FALLBACKS || 'gemini-3.1-flash-lite,gemini-3.8-flash')
@@ -13,7 +20,7 @@ const FALLBACKS = (process.env.GEMINI_FALLBACKS || 'gemini-3.1-flash-lite,gemini
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function raw(parts, { json = false, system } = {}) {
-  if (!config.ai.geminiKey) {
+  if (!ALL_KEYS.length) {
     throw new ApiError(503, 'AI is not configured yet — GEMINI_API_KEY missing from .env');
   }
 
@@ -28,27 +35,39 @@ async function raw(parts, { json = false, system } = {}) {
     body.systemInstruction = { parts: [{ text: system }] };
   }
 
+  // fallback models: primary first, then alternatives
   const models = [config.ai.geminiModel, ...FALLBACKS.filter((m) => m !== config.ai.geminiModel)];
-  let lastErr;
 
-  for (let attempt = 0; attempt < models.length; attempt++) {
+  // build attempts: rotate keys across models — spreading load evenly
+  const attempts = [];
+  for (let k = 0; k < models.length; k++) {
+    const keyIdx = (keyIndex + k) % ALL_KEYS.length;
+    attempts.push({ key: ALL_KEYS[keyIdx], model: models[k], attemptNum: attempt_count(attempts) });
+  }
+
+  function attempt_count(a) { return a.length; }
+
+  keyIndex++;
+
+  let lastErr;
+  for (let attempt = 0; attempt < attempts.length; attempt++) {
+    const { key, model } = attempts[attempt];
     let res;
     try {
-      // never let a stalled connection hang the request forever
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 90_000);
-      res = await fetch(`${API_BASE}/${models[attempt]}:generateContent`, {
+      res = await fetch(`${API_BASE}/${model}:generateContent`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.ai.geminiKey },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify(body),
         signal: controller.signal,
       });
       clearTimeout(timer);
     } catch (err) {
       const aborted = err.name === 'AbortError';
-      if (aborted && attempt < models.length - 1) {
+      if (aborted && attempt < attempts.length - 1) {
         await sleep(1200);
-        continue; // model stalled — try the next one in the chain
+        continue;
       }
       throw new ApiError(502, aborted ? 'Gemini took too long to answer — try again' : `Gemini API unreachable: ${err.message}`);
     }
@@ -56,11 +75,11 @@ async function raw(parts, { json = false, system } = {}) {
     const data = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      lastErr = new ApiError(res.status === 503 ? 503 : 502, `Gemini error: ${data?.error?.message || res.statusText}`);
+      lastErr = new ApiError(res.status === 503 || res.status === 429 ? 503 : 502, `Gemini error: ${data?.error?.message || res.statusText}`);
       const busy = res.status === 503 || res.status === 429;
-      if (busy && attempt < models.length - 1) {
+      if (busy && attempt < attempts.length - 1) {
         await sleep(1200);
-        continue; // try the next model in the chain
+        continue;
       }
       throw lastErr;
     }

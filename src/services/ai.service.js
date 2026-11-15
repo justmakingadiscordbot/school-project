@@ -720,4 +720,112 @@ module.exports = {
   coachAsk,
   coachHistory,
   coachReset,
+  adminAssistant,
+  executeAdminAction,
 };
+
+// ===== Admin AI assistant — natural language → school management actions =====
+
+const ADMIN_SYSTEM = 'You are the AI admin assistant for AL Anwaar Schools. You help the school admin manage everything by executing actions. \
+The school has groups (each with classes), subjects (assigned to teachers), members (students, teachers, admins, parents), chat rooms, and a point economy. \
+When the admin asks you to DO something, analyze their intent and return STRICT JSON with the action and parameters. \
+When they ask a QUESTION, return action=null and answer using the school data. \
+Always reply in the same language the admin wrote in.';
+
+function adminAssistant(admin, { message, history = [] }) {
+  if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
+
+  const groups = db.prepare('SELECT id, name FROM groups ORDER BY name').all();
+  const classes = db.prepare('SELECT c.id, c.name, g.name AS group_name FROM classes c JOIN groups g ON g.id = c.group_id ORDER BY c.name').all();
+  const subjects = db.prepare('SELECT s.id, s.name, u.name AS teacher_name FROM subjects s LEFT JOIN users u ON u.id = s.teacher_id ORDER BY s.name').all();
+  const members = db.prepare("SELECT id, member_no, login_id, name, role FROM users WHERE school_id = ? ORDER BY role, name").all(admin.school_id);
+  const rooms = db.prepare('SELECT id, name FROM chat_groups ORDER BY name').all();
+
+  const historyText = history.slice(-6).map((h) => (h.role === 'admin' ? 'Admin' : 'You') + ': ' + (h.message || h.reply || '')).join('\n') || '(new conversation)';
+
+  const context = 'CURRENT SCHOOL STATE:\n'
+    + 'Groups: ' + JSON.stringify(groups.map((g) => ({ id: g.id, name: g.name }))) + '\n'
+    + 'Classes: ' + JSON.stringify(classes.map((c) => ({ id: c.id, name: c.name, group_name: c.group_name }))) + '\n'
+    + 'Subjects: ' + JSON.stringify(subjects.map((s) => ({ id: s.id, name: s.name, group_name: s.group_name, teacher_name: s.teacher_name }))) + '\n'
+    + 'Members: ' + JSON.stringify(members.map((m) => ({ id: m.id, login_id: m.login_id, name: m.name, role: m.role }))) + '\n'
+    + 'Chat rooms: ' + JSON.stringify(rooms.map((r) => ({ id: r.id, name: r.name }))) + '\n\n'
+    + 'ADMIN MESSAGE: ' + message + '\n\n'
+    + 'Recent history:\n' + historyText;
+
+  return gemini.generateJson(
+    [{ text: context }],
+    { system: ADMIN_SYSTEM + '\n\nAlways reply in the same language the admin wrote in.', json: true }
+  );
+}
+
+function resolveMember(admin, nameOrId) {
+  const clean = String(nameOrId ?? '').trim().toLowerCase();
+  const member = db
+    .prepare('SELECT id, name FROM users WHERE school_id = ? AND (LOWER(login_id) = ? OR LOWER(member_no) = ? OR LOWER(name) = ?)')
+    .get(admin.school_id, clean, clean, clean);
+  if (!member) throw new ApiError(404, 'No member found matching "' + nameOrId + '"');
+  return member;
+}
+
+function executeAdminAction(admin, action, params) {
+  if (!action) return { reply: params.reply || 'Done.' };
+  const groupsSvc = require('./groups.service');
+
+  switch (action) {
+    case 'create_group': {
+      const r = groupsSvc.create(admin, { name: params.name });
+      return { reply: 'Group "' + r.group.name + '" created.', data: r };
+    }
+    case 'create_class': {
+      const grp = groupsSvc.assertGroupExists(params.group_id || params.groupId);
+      const r = groupsSvc.addClass(admin, grp.id, { name: params.name });
+      return { reply: 'Class "' + r.name + '" created in group ' + grp.name + '.', data: r };
+    }
+    case 'create_subject': {
+      const subjectSvc = require('./subjects.service');
+      const r = subjectSvc.create(admin, { name: params.name, group_id: params.group_id || params.groupId, teacher_id: params.teacher_id });
+      return { reply: 'Subject "' + r.subject.name + '" created.', data: r };
+    }
+    case 'create_staff': {
+      return createStaff(admin, { name: params.name, role: params.role });
+    }
+    case 'set_role': {
+      const member = resolveMember(admin, params.member_name_or_id);
+      return setRole(admin, member.id, params.role);
+    }
+    case 'remove_member': {
+      const member = resolveMember(admin, params.member_name_or_id);
+      return kick(admin, member.id);
+    }
+    case 'adjust_points': {
+      const member = resolveMember(admin, params.member_name_or_id);
+      return adjustPoints(admin, { user_id: member.id, amount: params.amount, reason: params.reason || 'AI assistant adjustment' });
+    }
+    case 'rename_room': {
+      const messagesSvc = require('./messages.service');
+      return messagesSvc.renameRoom(admin, params.room_id, { name: params.new_name });
+    }
+    case 'create_room': {
+      const messagesSvc = require('./messages.service');
+      return messagesSvc.createRoom(admin, { name: params.name, audience: params.audience || 'group', group_id: params.group_id, class_id: params.class_id });
+    }
+    default:
+      return { reply: params.reply || 'Unknown action: ' + action };
+  }
+}
+
+// kick is defined in admin.service — alias it here
+function kick(admin, userId) {
+  const adminSvc = require('./admin.service');
+  return adminSvc.kick(admin, userId);
+}
+
+function setRole(admin, userId, role) {
+  const adminSvc = require('./admin.service');
+  return adminSvc.setRole(admin, userId, role);
+}
+
+function adjustPoints(admin, opts) {
+  const adminSvc = require('./admin.service');
+  return adminSvc.adjustPoints(admin, opts);
+}

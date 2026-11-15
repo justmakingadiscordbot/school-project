@@ -430,7 +430,67 @@
       const r = await API.post('/messages/groups', body);
       API.toast(`Room "${r.name}" created!`, 'gold');
       e.target.reset();
-      syncRoomForm();
+    
+  // ---------- AI admin assistant ----------
+  const aiList = document.getElementById('admin-ai-list');
+  const aiInput = document.getElementById('admin-ai-input');
+  const aiSend = document.getElementById('admin-ai-send');
+  const aiHistory = [];
+  let aiBusy = false;
+
+  function aiRender(msgs) {
+    aiList.innerHTML = msgs.map((m) => {
+      const mine = m.role === 'admin';
+      return `<div class="chat-row ${mine ? 'me' : ''}">
+        <div class="chat-bubble ${mine ? 'mine' : ''}">
+          <span class="chat-who">${mine ? 'You' : 'AI Assistant'}</span>
+          ${esc(m.text)}
+        </div>
+      </div>`;
+    }).join('') || '<p class="muted">Type what you want to do — the AI handles it.</p>';
+    aiList.scrollTop = aiList.scrollHeight;
+  }
+
+  aiSend.addEventListener('click', async () => {
+    if (aiBusy) return;
+    const msg = aiInput.value.trim();
+    if (!msg) return;
+    aiInput.value = '';
+    aiBusy = true;
+    aiSend.disabled = true;
+    aiHistory.push({ role: 'admin', message: msg });
+    aiRender([{ role: 'admin', text: msg }]);
+
+    try {
+      const r = await API.post('/ai/admin-assistant', { message: msg, history: aiHistory.slice(-8) });
+      const reply = r.reply || r.message || 'Done.';
+      aiHistory.push({ role: 'ai', reply });
+      if (r.action) {
+        const exec = await API.post('/ai/admin-assistant/execute', { action: r.action, params: r.parameters || r.params || {} });
+        const finalReply = exec.reply || exec.message || reply;
+        aiHistory.push({ role: 'ai', reply: finalReply });
+        aiRender([{ role: 'ai', text: finalReply }]);
+        await refreshTree();
+        await loadRoster();
+      } else {
+        aiRender([{ role: 'ai', text: reply }]);
+      }
+    } catch (err) {
+      aiHistory.push({ role: 'ai', reply: err.message });
+      aiRender([{ role: 'ai', text: err.message }]);
+    }
+    aiBusy = false;
+    aiSend.disabled = false;
+    aiList.scrollTop = aiList.scrollHeight;
+  });
+
+  aiInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); aiSend.click(); }
+  });
+
+  aiRender([]);
+
+  syncRoomForm();
       await loadRooms();
     } catch (err) { API.toast(err.message, 'err'); }
   });
@@ -553,6 +613,66 @@
       API.toast(err.message, 'err');
     }
   });
+
+
+  // ---------- AI admin assistant ----------
+  const aiList = document.getElementById('admin-ai-list');
+  const aiInput = document.getElementById('admin-ai-input');
+  const aiSend = document.getElementById('admin-ai-send');
+  const aiHistory = [];
+  let aiBusy = false;
+
+  function aiRender(msgs) {
+    aiList.innerHTML = msgs.map((m) => {
+      const mine = m.role === 'admin';
+      return `<div class="chat-row ${mine ? 'me' : ''}">
+        <div class="chat-bubble ${mine ? 'mine' : ''}">
+          <span class="chat-who">${mine ? 'You' : 'AI Assistant'}</span>
+          ${esc(m.text)}
+        </div>
+      </div>`;
+    }).join('') || '<p class="muted">Type what you want to do — the AI handles it.</p>';
+    aiList.scrollTop = aiList.scrollHeight;
+  }
+
+  aiSend.addEventListener('click', async () => {
+    if (aiBusy) return;
+    const msg = aiInput.value.trim();
+    if (!msg) return;
+    aiInput.value = '';
+    aiBusy = true;
+    aiSend.disabled = true;
+    aiHistory.push({ role: 'admin', message: msg });
+    aiRender([{ role: 'admin', text: msg }]);
+
+    try {
+      const r = await API.post('/ai/admin-assistant', { message: msg, history: aiHistory.slice(-8) });
+      const reply = r.reply || r.message || 'Done.';
+      aiHistory.push({ role: 'ai', reply });
+      if (r.action) {
+        const exec = await API.post('/ai/admin-assistant/execute', { action: r.action, params: r.parameters || r.params || {} });
+        const finalReply = exec.reply || exec.message || reply;
+        aiHistory.push({ role: 'ai', reply: finalReply });
+        aiRender([{ role: 'ai', text: finalReply }]);
+        await refreshTree();
+        await loadRoster();
+      } else {
+        aiRender([{ role: 'ai', text: reply }]);
+      }
+    } catch (err) {
+      aiHistory.push({ role: 'ai', reply: err.message });
+      aiRender([{ role: 'ai', text: err.message }]);
+    }
+    aiBusy = false;
+    aiSend.disabled = false;
+    aiList.scrollTop = aiList.scrollHeight;
+  });
+
+  aiInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); aiSend.click(); }
+  });
+
+  aiRender([]);
 
   syncRoomForm();
   try {

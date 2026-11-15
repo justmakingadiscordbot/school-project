@@ -141,7 +141,17 @@
       </form>
       <div id="room-list" style="margin-top:1rem"></div>
     </section>
-  </main>
+  
+    <section class="card reveal" style="--d:.48s">
+      <h2>AI Admin Assistant</h2>
+      <p class="muted" style="font-size:.84rem;margin:-.4rem 0 .8rem">Type what you want to do — the AI creates groups, classes, subjects, manages members, adjusts points and more.</p>
+      <div class="msg-list chat-flow" id="admin-ai-list" style="min-height:8rem;max-height:16rem;border:1.5px solid var(--border);border-radius:14px;padding:.8rem"></div>
+      <div class="chat-composer" style="border:0;padding:0;margin-top:.6rem">
+        <input type="text" id="admin-ai-input" placeholder="e.g. create a group called Secondary 2…" autocomplete="off" />
+        <button class="btn btn-primary" id="admin-ai-send">Send</button>
+      </div>
+    </section>
+</main>
 
   <script src="js/api.js"></script>
   <script src="js/nav.js"></script>
