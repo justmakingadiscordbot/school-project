@@ -14,7 +14,7 @@ const RULE = '#b9b29c'; // hairline
 const WASH = '#f6f3ea'; // example box wash
 
 const PAGE_MARGIN = 58;
-const WATERMARK_PATH = path.resolve(__dirname, '../..', 'new app icon.jpeg');
+const WATERMARK_PATH = path.resolve(__dirname, '../..', 'public/assets/logo-watermark.png');
 
 function buildPdf({ title, sections, meta = {} }, outDir) {
   fs.mkdirSync(outDir, { recursive: true });
@@ -42,11 +42,8 @@ function buildPdf({ title, sections, meta = {} }, outDir) {
         const allowedBottom = doc.page.maxY();
         // semi-transparent AL Anwaar Schools logo watermark, centered on the page
         if (wmPath) {
-          const wmSize = doc.page.width * 0.55;
-          doc.save();
-          doc.opacity(0.08);
+          const wmSize = doc.page.width * 0.5;
           doc.image(wmPath, (doc.page.width - wmSize) / 2, (doc.page.height - wmSize) / 2, { width: wmSize, height: wmSize });
-          doc.restore();
         }
         const fy = doc.page.height - 36;
         doc.moveTo(PAGE_MARGIN, fy - 10).lineTo(doc.page.width - PAGE_MARGIN, fy - 10)

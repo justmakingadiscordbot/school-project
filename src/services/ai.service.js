@@ -760,16 +760,41 @@ function adminAssistant(admin, { message, history = [] }) {
 
 function resolveMember(admin, nameOrId) {
   const clean = String(nameOrId ?? '').trim().toLowerCase();
-  const member = db
+  // exact match first
+  let member = db
     .prepare('SELECT id, name FROM users WHERE school_id = ? AND (LOWER(login_id) = ? OR LOWER(member_no) = ? OR LOWER(name) = ?)')
     .get(admin.school_id, clean, clean, clean);
+  if (member) return member;
+  // fuzzy match — handles typos
+  member = db
+    .prepare("SELECT id, name FROM users WHERE school_id = ? AND (LOWER(name) LIKE ? OR LOWER(login_id) LIKE ?) LIMIT 1")
+    .get(admin.school_id, '%' + clean + '%', '%' + clean + '%');
   if (!member) throw new ApiError(404, 'No member found matching "' + nameOrId + '"');
   return member;
+}
+
+function resolveGroup(admin, nameOrId) {
+  const clean = String(nameOrId ?? '').trim().toLowerCase();
+  let group = db.prepare('SELECT id, name FROM groups WHERE school_id = ? AND LOWER(name) = ?').get(admin.school_id, clean);
+  if (group) return group;
+  group = db.prepare('SELECT id, name FROM groups WHERE school_id = ? AND LOWER(name) LIKE ? LIMIT 1').get(admin.school_id, '%' + clean + '%');
+  if (!group) throw new ApiError(404, 'No group found matching "' + nameOrId + '"');
+  return group;
+}
+
+function resolveSubject(admin, nameOrId) {
+  const clean = String(nameOrId ?? '').trim().toLowerCase();
+  let subject = db.prepare('SELECT id, name FROM subjects WHERE school_id = 1 AND LOWER(name) = ?').get(clean);
+  if (subject) return subject;
+  subject = db.prepare('SELECT id, name FROM subjects WHERE school_id = 1 AND LOWER(name) LIKE ? LIMIT 1').get('%' + clean + '%');
+  if (!subject) throw new ApiError(404, 'No subject found matching "' + nameOrId + '"');
+  return subject;
 }
 
 function executeAdminAction(admin, action, params) {
   if (!action) return { reply: params.reply || 'Done.' };
   const groupsSvc = require('./groups.service');
+  params = params || {};
 
   switch (action) {
     case 'create_group': {
@@ -777,28 +802,29 @@ function executeAdminAction(admin, action, params) {
       return { reply: 'Group "' + r.group.name + '" created.', data: r };
     }
     case 'create_class': {
-      const grp = groupsSvc.assertGroupExists(params.group_id || params.groupId);
+      const grp = params.group_name ? resolveGroup(admin, params.group_name) : groupsSvc.assertGroupExists(params.group_id);
       const r = groupsSvc.addClass(admin, grp.id, { name: params.name });
-      return { reply: 'Class "' + r.name + '" created in group ' + grp.name + '.', data: r };
+      return { reply: 'Class "' + r.name + '" created in ' + grp.name + '.', data: r };
     }
     case 'create_subject': {
       const subjectSvc = require('./subjects.service');
-      const r = subjectSvc.create(admin, { name: params.name, group_id: params.group_id || params.groupId, teacher_id: params.teacher_id });
-      return { reply: 'Subject "' + r.subject.name + '" created.', data: r };
+      const grp = params.group_name ? resolveGroup(admin, params.group_name) : resolveGroup(admin, params.group_id);
+      const r = subjectSvc.create(admin, { name: params.name, group_id: grp.id, teacher_id: params.teacher_id });
+      return { reply: 'Subject "' + r.subject.name + '" created in ' + grp.name + '.', data: r };
     }
     case 'create_staff': {
       return createStaff(admin, { name: params.name, role: params.role });
     }
     case 'set_role': {
-      const member = resolveMember(admin, params.member_name_or_id);
+      const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
       return setRole(admin, member.id, params.role);
     }
     case 'remove_member': {
-      const member = resolveMember(admin, params.member_name_or_id);
+      const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
       return kick(admin, member.id);
     }
     case 'adjust_points': {
-      const member = resolveMember(admin, params.member_name_or_id);
+      const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
       return adjustPoints(admin, { user_id: member.id, amount: params.amount, reason: params.reason || 'AI assistant adjustment' });
     }
     case 'rename_room': {
@@ -807,14 +833,15 @@ function executeAdminAction(admin, action, params) {
     }
     case 'create_room': {
       const messagesSvc = require('./messages.service');
-      return messagesSvc.createRoom(admin, { name: params.name, audience: params.audience || 'group', group_id: params.group_id, class_id: params.class_id });
+      const grp = params.group_name ? resolveGroup(admin, params.group_name) : null;
+      return messagesSvc.createRoom(admin, { name: params.name, audience: params.audience || 'group', group_id: grp ? grp.id : null, class_id: params.class_id });
     }
     default:
       return { reply: params.reply || 'Unknown action: ' + action };
   }
 }
 
-// kick is defined in admin.service — alias it here
+// kick and setRole and adjustPoints are defined in admin.service — alias them here
 function kick(admin, userId) {
   const adminSvc = require('./admin.service');
   return adminSvc.kick(admin, userId);
