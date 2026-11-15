@@ -787,15 +787,3 @@ input:focus, textarea:focus, select:focus {
 .tag { transition: transform .15s; }
 .tag:hover { transform: scale(1.05); }
 
-/* page load: staggered entrance for sections */
-.page > .reveal, .page > section {
-  animation: pageIn .4s cubic-bezier(.2,.9,.3,1) backwards;
-}
-.page > .reveal:nth-child(2) { animation-delay: .08s; }
-.page > .reveal:nth-child(3) { animation-delay: .16s; }
-.page > section:nth-child(3) { animation-delay: .08s; }
-.page > section:nth-child(4) { animation-delay: .16s; }
-@keyframes pageIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
