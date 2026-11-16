@@ -216,27 +216,36 @@
       const r = num(spec.radius) || 5;
       const O = [0, 0];
       const els = [{ t: 'circle', c: O, r, fill: true }, { t: 'point', at: O, label: spec.centerLabel || 'O', dy: -12 }];
-      const a = 25; // radius drawn at a slight angle so labels read clearly
+      const hasChord = spec.chord != null;
+      // radius drawn on the side away from the chord so the two never collide
+      const a = hasChord ? -25 : 25;
       const edge = polar(a, r);
       els.push({ t: 'line', from: O, to: edge, color: '#17255c' });
       if (spec.labels?.radius) {
-        // label above the radius line, perpendicular to it, in screen px
         const mid = mul(edge, 0.55);
         const n = [-Math.sin(a * DEG), Math.cos(a * DEG)];
         els.push({ t: 'label', x: mid[0], y: mid[1], ldx: n[0] * 14, ldy: n[1] * 14, text: spec.labels.radius, color: String(spec.labels.radius).includes('?') ? '#b8860b' : null });
+      }
+      if (hasChord) {
+        // chord length c → half-angle β at the center; the chord sits left of O at
+        // distance r·cos(β) — the classic "distance from center to chord" figure
+        const cLen = num(spec.chord) || 1.6 * r;
+        const beta = Math.asin(Math.min(1, cLen / (2 * r)));
+        const c1 = polar(180 - beta / DEG, r), c2 = polar(180 + beta / DEG, r);
+        els.push({ t: 'line', from: c1, to: c2, dash: true });
+        if (spec.labels?.chord) {
+          els.push({ t: 'label', x: mul(add(c1, c2), 0.5)[0], y: mul(add(c1, c2), 0.5)[1], ldx: -34, ldy: 0, text: spec.labels.chord, color: String(spec.labels.chord).includes('?') ? '#b8860b' : null });
+        }
+        if (spec.distanceMark) {
+          const mid = mul(add(c1, c2), 0.5);
+          els.push({ t: 'line', from: O, to: mid, dash: true, color: '#b8860b' });
+          els.push({ t: 'label', x: mid[0], y: mid[1], ldx: 26, ldy: 10, text: spec.labels?.distance || '?', color: '#b8860b' });
+        }
       }
       if (spec.diameter) {
         const d1 = polar(25, -r), d2 = polar(25, r);
         els.push({ t: 'line', from: d1, to: d2, dash: true });
         if (spec.labels?.diameter) els.push({ t: 'label', x: 0, y: 0, ldx: 0, ldy: 22, text: spec.labels.diameter });
-      }
-      if (spec.chord) {
-        const c1 = polar(160, r), c2 = polar(320, r);
-        els.push({ t: 'line', from: c1, to: c2, dash: true });
-        if (spec.labels?.chord) {
-          const mid = mul(add(c1, c2), 0.5);
-          els.push({ t: 'label', x: mid[0], y: mid[1], ldx: 0, ldy: -18, text: spec.labels.chord });
-        }
       }
       return { pts: [[-r, -r], [r, r]], els };
     },
