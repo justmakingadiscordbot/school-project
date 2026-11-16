@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diagram Gallery — geometry engine figures</title>
+  <style>
+    * { margin: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #fafcfa; color: #384438; padding: 2rem; }
+    h1 { text-align: center; font-size: 1.5rem; margin-bottom: .3rem; }
+    p.sub { text-align: center; color: #6b7d6b; margin-bottom: 1.8rem; font-size: .9rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.2rem; max-width: 1240px; margin: 0 auto; }
+    .card { background: #fff; border: 2px solid #dde5dd; border-radius: 16px; padding: 1.1rem; box-shadow: 0 4px 14px rgba(45,63,45,.07); }
+    .card h3 { font-size: .95rem; margin-bottom: .6rem; }
+    .card .diagram { background: #f8faf8; border: 1.5px solid #e4ece4; border-radius: 12px; padding: .5rem; }
+    .card svg { width: 100%; display: block; }
+    .spec { font-family: monospace; font-size: .68rem; color: #6b7d6b; margin-top: .55rem; word-break: break-all; line-height: 1.35; }
+  </style>
+</head>
+<body>
+  <h1>Diagram Gallery — every figure the engine draws</h1>
+  <p class="sub">Each figure is computed from its measurements — true angles, sides to scale. Not a single coordinate is hand-placed.</p>
+  <div class="grid" id="grid"></div>
+
+  <script src="js/geometry.js"></script>
+  <script>
+    // compact copy of the course-page element renderer (same drawing rules)
+    function draw(spec, W = 260, H = 200) {
+      const els = Geometry.build(spec, W, H);
+      if (!els) return '<p style="color:#c62828">failed to build</p>';
+      const uid = 'g' + Math.random().toString(36).slice(2, 8);
+      const num = (v) => (Array.isArray(v) ? v.map(Number) : [Number(v?.x) || 0, Number(v?.y) || 0]);
+      const SHAPE = 'stroke="#3d8b40" fill="#edf7ed" stroke-width="2.5" stroke-linejoin="round"';
+      const LINE = 'stroke="#17255c" stroke-width="2"';
+      const sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
+      const unit = (p) => { const l = Math.hypot(p[0], p[1]) || 1; return [p[0] / l, p[1] / l]; };
+      const angleArc = (v, a, b, r) => {
+        const a1 = Math.atan2(a[1] - v[1], a[0] - v[0]), a2 = Math.atan2(b[1] - v[1], b[0] - v[0]);
+        let diff = a2 - a1;
+        while (diff <= -Math.PI) diff += 2 * Math.PI;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        const s = [v[0] + r * Math.cos(a1), v[1] + r * Math.sin(a1)];
+        const e = [v[0] + r * Math.cos(a2), v[1] + r * Math.sin(a2)];
+        return `M ${s.map((n) => n.toFixed(1))} A ${r} ${r} 0 0 ${diff > 0 ? 1 : 0} ${e.map((n) => n.toFixed(1))}`;
+      };
+      const rightSquare = (v, a, b, s = 9) => {
+        const u1 = unit(sub(a, v)), u2 = unit(sub(b, v));
+        const p1 = [v[0] + u1[0] * s, v[1] + u1[1] * s];
+        const p2 = [v[0] + (u1[0] + u2[0]) * s, v[1] + (u1[1] + u2[1]) * s];
+        const p3 = [v[0] + u2[0] * s, v[1] + u2[1] * s];
+        return `M ${p1.map((n) => n.toFixed(1))} L ${p2.map((n) => n.toFixed(1))} L ${p3.map((n) => n.toFixed(1))}`;
+      };
+      let inner = '';
+      for (const el of els) {
+        const color = el.color || null;
+        const dash = el.dash ? 'stroke-dasharray="6 4"' : '';
+        if (el.t === 'polygon') {
+          inner += `<polygon points="${el.pts.map((p) => num(p).join(',')).join(' ')}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+        } else if (el.t === 'line' || el.t === 'ray') {
+          const f = num(el.from), t = num(el.to);
+          const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
+          inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${dash} ${arrow}/>`;
+        } else if (el.t === 'circle') {
+          const c = num(el.c);
+          inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${el.r}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+        } else if (el.t === 'rect') {
+          const f = num(el.from), t = num(el.to);
+          inner += `<rect x="${Math.min(f[0], t[0])}" y="${Math.min(f[1], t[1])}" width="${Math.abs(t[0] - f[0])}" height="${Math.abs(t[1] - f[1])}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+        } else if (el.t === 'angle') {
+          const v = num(el.at), b1 = num(el.b1), b2 = num(el.b2);
+          const u1 = unit(sub(b1, v)), u2 = unit(sub(b2, v));
+          const bis = unit([u1[0] + u2[0], u1[1] + u2[1]]);
+          const lp = [v[0] + bis[0] * 27, v[1] + bis[1] * 27];
+          inner += el.square
+            ? `<path d="${rightSquare(v, b1, b2)}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`
+            : `<path d="${angleArc(v, b1, b2, 14)}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+          if (el.text) inner += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-size="11" fill="${color || '#e8a020'}" font-weight="700" text-anchor="middle">${el.text}</text>`;
+        } else if (el.t === 'label') {
+          inner += `<text x="${el.x}" y="${el.y}" font-size="11.5" fill="${color || '#17255c'}" font-weight="700" text-anchor="middle">${el.text}</text>`;
+        } else if (el.t === 'point') {
+          const p = num(el.at);
+          inner += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color || '#17255c'}"/>`;
+          if (el.label) inner += `<text x="${p[0] + (el.dx || 0)}" y="${p[1] + (el.dy ?? -10)}" font-size="12" fill="${color || '#1c2e1c'}" font-weight="700" text-anchor="middle">${el.label}</text>`;
+        }
+      }
+      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <defs><marker id="${uid}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="#17255c"/></marker></defs>
+        <pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="0.9" fill="#3d8b40" opacity="0.14"/></pattern>
+        <rect width="${W}" height="${H}" fill="url(#${uid}-grid)"/>${inner}</svg>`;
+    }
+
+    const FIGURES = [
+      ['Right triangle — legs 8 & 6', { figure: 'triangle', sides: { AB: 8, AC: 6 }, rightAngle: 'A', labels: { AB: '8 cm', AC: '6 cm', BC: '? cm' } }],
+      ['SSS triangle — 13, 14, 15', { figure: 'triangle', sides: { AB: 14, BC: 13, CA: 15 }, labels: { AB: '14 cm', BC: '13 cm', CA: '15 cm' }, angleLabels: { B: '?' } }],
+      ['SAS triangle — 7, 5, 48°', { figure: 'triangle', sides: { AB: 7, BC: 5 }, angles: { B: 48 }, labels: { AB: '7 cm', BC: '5 cm', CA: '? cm' } }],
+      ['Rectangle — 9 × 4', { figure: 'rectangle', width: 9, height: 4, labels: { width: '9 cm', height: '4 cm' } }],
+      ['Circle — radius 10', { figure: 'circle', radius: 10, labels: { radius: 'r = 10 cm' } }],
+      ['Circle + chord + distance', { figure: 'circle', radius: 10, chord: 16, distanceMark: true, labels: { radius: 'r = 10 cm', chord: '16 cm', distance: '?' } }],
+      ['Four-force diagram', { figure: 'forces', block: [2.4, 1.6], forces: [ { angle: 0, size: 30, label: 'P = 30 N' }, { angle: 180, size: 12, label: 'f = 12 N', color: '#c62828' }, { angle: 90, size: 20, label: 'N = 20 N', color: '#1565c0' }, { angle: 270, size: 20, label: 'W = 20 N', color: '#6b7d6b' } ] }],
+      ['Angle — 65°', { figure: 'angle', angle: 65, label: '65°', vertexLabel: 'B' }],
+      ['Right angle — 90°', { figure: 'angle', angle: 90, label: '90°', vertexLabel: 'C' }],
+      ['Axes — y = 2x + 1', { figure: 'axes', xRange: [-1, 5], yRange: [-1, 11], line: { slope: 2, intercept: 1 }, points: [[2, 5, 'P(2, 5)']] }],
+      ['Regular pentagon — side 4', { figure: 'polygon', sides: 5, side: 4, labels: { side: '4 cm' } }],
+      ['Regular hexagon — side 3', { figure: 'polygon', sides: 6, side: 3, labels: { side: '3 cm' } }],
+      ['Measured segment — 8 cm', { figure: 'segment', length: 8, label: '8 cm', from: 'A', to: 'B' }],
+    ];
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = FIGURES.map(([title, spec]) => `
+      <div class="card">
+        <h3>${title}</h3>
+        <div class="diagram">${draw(spec)}</div>
+        <div class="spec">${JSON.stringify(spec)}</div>
+      </div>`).join('');
+  </script>
+</body>
+</html>

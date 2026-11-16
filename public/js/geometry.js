@@ -335,9 +335,9 @@
         { t: 'line', from: [0, 0], to: [L, 0], color: '#17255c' },
         { t: 'point', at: [0, 0] }, { t: 'point', at: [L, 0] },
       ];
-      if (spec.label) els.push({ t: 'label', x: L / 2, y: -0.22, text: spec.label, color: String(spec.label).includes('?') ? '#b8860b' : null });
-      if (spec.from) els.push({ t: 'label', x: 0, y: 0.16, text: spec.from });
-      if (spec.to) els.push({ t: 'label', x: L, y: 0.16, text: spec.to });
+      if (spec.label) els.push({ t: 'label', x: L / 2, y: 0, ldx: 0, ldy: 18, text: spec.label, color: String(spec.label).includes('?') ? '#b8860b' : null });
+      if (spec.from) els.push({ t: 'label', x: 0, y: 0, ldx: -14, ldy: -12, text: spec.from });
+      if (spec.to) els.push({ t: 'label', x: L, y: 0, ldx: 14, ldy: -12, text: spec.to });
       return { pts: [[-0.3, -0.4], [L + 0.3, 0.4]], els };
     },
   };
