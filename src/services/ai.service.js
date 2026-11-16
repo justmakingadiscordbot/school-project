@@ -100,6 +100,16 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     '  {"figure":"angle","angle":65,"label":"65°"}\n' +
     '  {"figure":"axes","xRange":[-2,6],"yRange":[-2,10],"line":{"slope":2,"intercept":0},"points":[[2,4]]}\n' +
     '  {"figure":"polygon","sides":5,"side":4,"labels":{"side":"4 cm"}}\n' +
+    '  {"figure":"trapezium","bottom":8,"top":4,"height":3,"heightLine":true,"labels":{"bottom":"8 cm","top":"4 cm","height":"h"}}\n' +
+    '  {"figure":"parallelogram","base":6,"side":3,"angle":60,"diagonal":true,"labels":{"base":"6 cm","side":"3 cm","diagonal":"? cm"}} (rhombus: base == side)\n' +
+    '  {"figure":"kite","width":3,"top":3.5,"bottom":4.5,"labels":{"top":"3.5 cm","bottom":"4.5 cm","width":"? cm"}}\n' +
+    '  {"figure":"lshape","width":8,"height":6,"notchWidth":4,"notchHeight":3,"labels":{"bottom":"8 cm","left":"6 cm","notchBottom":"4 cm","notchLeft":"3 cm"}}\n' +
+    '  {"figure":"elevation","angle":32,"distance":8,"labels":{"angle":"32°","distance":"50 m","height":"? m","sight":"line of sight"}}\n' +
+    '  {"figure":"incline","angle":30,"labels":{"weight":"W","normal":"N","friction":"f","base":"5 m"}}\n' +
+    '  {"figure":"bearing","rays":[{"bearing":40,"label":"N 40° E"},{"bearing":130,"label":"130°","color":"#1565c0"}]}\n' +
+    '  {"figure":"sector","radius":5,"angle":72,"labels":{"radius":"5 cm","arc":"? cm","angle":"72°"}}\n' +
+    '  Triangles also accept "cevian":{"from":"A","type":"altitude"|"median"|"bisector","label":"H"} to draw a construction line inside the triangle. ' +
+    'For a custom shape none of these cover, fall back to {"elements":[…]} blocks (polygon/line/ray/circle/rect/angle/label/point) — the portal draws them as declared.\n' +
     '  Triangle keys: sides may be given as any two of AB/BC/CA (order-insensitive) plus an included angle or rightAngle: "A"|"B"|"C". ' +
     'Label every given side with its value and unit ("8 cm"); mark unknown sides/angles with "?" in the label text. ' +
     'For physics use "forces" with angles in degrees (0 = right). ' +

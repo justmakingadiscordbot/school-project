@@ -25,7 +25,8 @@
   <script src="js/geometry.js"></script>
   <script>
     // compact copy of the course-page element renderer (same drawing rules)
-    function draw(spec, W = 260, H = 200) {
+    function draw(spec) {
+      const W = spec.w || 260, H = spec.h || 200;
       const els = Geometry.build(spec, W, H);
       if (!els) return '<p style="color:#c62828">failed to build</p>';
       const uid = 'g' + Math.random().toString(36).slice(2, 8);
@@ -93,12 +94,23 @@
       ['Right triangle — legs 8 & 6', { figure: 'triangle', sides: { AB: 8, AC: 6 }, rightAngle: 'A', labels: { AB: '8 cm', AC: '6 cm', BC: '? cm' } }],
       ['SSS triangle — 13, 14, 15', { figure: 'triangle', sides: { AB: 14, BC: 13, CA: 15 }, labels: { AB: '14 cm', BC: '13 cm', CA: '15 cm' }, angleLabels: { B: '?' } }],
       ['SAS triangle — 7, 5, 48°', { figure: 'triangle', sides: { AB: 7, BC: 5 }, angles: { B: 48 }, labels: { AB: '7 cm', BC: '5 cm', CA: '? cm' } }],
+      ['Triangle + altitude from A', { figure: 'triangle', sides: { AB: 8, AC: 6 }, rightAngle: 'A', cevian: { from: 'C', type: 'altitude', label: 'H' }, labels: { AB: '8 cm', AC: '6 cm', BC: '10 cm' } }],
+      ['Triangle + median + bisector', { figure: 'triangle', sides: { AB: 7, BC: 5, CA: 6 }, cevian: { from: 'A', type: 'median', label: 'M' }, labels: { AB: '7 cm', BC: '5 cm', CA: '6 cm' } }],
       ['Rectangle — 9 × 4', { figure: 'rectangle', width: 9, height: 4, labels: { width: '9 cm', height: '4 cm' } }],
+      ['Trapezium — 8 / 4, h 3', { figure: 'trapezium', bottom: 8, top: 4, height: 3, heightLine: true, labels: { bottom: '8 cm', top: '4 cm', height: 'h' } }],
+      ['Parallelogram — 6, 3, 60°', { figure: 'parallelogram', base: 6, side: 3, angle: 60, diagonal: true, labels: { base: '6 cm', side: '3 cm', diagonal: '? cm' } }],
+      ['Rhombus — 4, 65°', { figure: 'parallelogram', base: 4, side: 4, angle: 65, labels: { base: '4 cm', side: '4 cm' } }],
+      ['Kite', { figure: 'kite', width: 3, top: 3.5, bottom: 4.5, labels: { top: '3.5 cm', bottom: '4.5 cm', width: '? cm' } }],
+      ['L-shape — composite area', { figure: 'lshape', width: 8, height: 6, notchWidth: 4, notchHeight: 3, labels: { bottom: '8 cm', left: '6 cm', notchBottom: '4 cm', notchLeft: '3 cm', top: '4 cm', right: '3 cm' } }],
       ['Circle — radius 10', { figure: 'circle', radius: 10, labels: { radius: 'r = 10 cm' } }],
       ['Circle + chord + distance', { figure: 'circle', radius: 10, chord: 16, distanceMark: true, labels: { radius: 'r = 10 cm', chord: '16 cm', distance: '?' } }],
+      ['Sector — r 5, 72°', { figure: 'sector', radius: 5, angle: 72, labels: { radius: '5 cm', arc: '? cm', angle: '72°' } }],
       ['Four-force diagram', { figure: 'forces', block: [2.4, 1.6], forces: [ { angle: 0, size: 30, label: 'P = 30 N' }, { angle: 180, size: 12, label: 'f = 12 N', color: '#c62828' }, { angle: 90, size: 20, label: 'N = 20 N', color: '#1565c0' }, { angle: 270, size: 20, label: 'W = 20 N', color: '#6b7d6b' } ] }],
+      ['Inclined plane — 30°', { figure: 'incline', angle: 30, w: 330, h: 240, labels: { weight: 'W', normal: 'N', friction: 'f', base: '5 m' } }],
       ['Angle — 65°', { figure: 'angle', angle: 65, label: '65°', vertexLabel: 'B' }],
       ['Right angle — 90°', { figure: 'angle', angle: 90, label: '90°', vertexLabel: 'C' }],
+      ['Angle of elevation — 32°', { figure: 'elevation', angle: 32, distance: 8, labels: { angle: '32°', distance: '50 m', height: '? m', sight: 'line of sight' } }],
+      ['Compass bearings', { figure: 'bearing', rays: [ { bearing: 40, label: 'N 40° E' }, { bearing: 130, label: '130°', color: '#1565c0' } ] }],
       ['Axes — y = 2x + 1', { figure: 'axes', xRange: [-1, 5], yRange: [-1, 11], line: { slope: 2, intercept: 1 }, points: [[2, 5, 'P(2, 5)']] }],
       ['Regular pentagon — side 4', { figure: 'polygon', sides: 5, side: 4, labels: { side: '4 cm' } }],
       ['Regular hexagon — side 3', { figure: 'polygon', sides: 6, side: 3, labels: { side: '3 cm' } }],
