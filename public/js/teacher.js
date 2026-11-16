@@ -18,6 +18,8 @@
     true_false: 'True or false',
     multiple_choice: 'Multiple choice',
     complete: 'Complete it',
+    diagram: 'Diagram / geometry',
+    equation: 'Math equation',
   };
   const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
@@ -172,6 +174,11 @@
 
   function questionEditor(q) {
     const isMc = q.type === 'multiple_choice';
+    const isDiag = q.type === 'diagram';
+    let diagramText = '';
+    if (q.diagram) {
+      try { diagramText = JSON.stringify(typeof q.diagram === 'string' ? JSON.parse(q.diagram) : q.diagram, null, 1); } catch { diagramText = String(q.diagram); }
+    }
     return `<div class="review-card" data-editing="${q.id}">
       <div class="review-actions">
         <label style="flex:0 0 10rem">Type
@@ -191,6 +198,9 @@
       </label>
       <label id="ed-options-wrap" style="margin-top:.5rem;${isMc ? '' : 'display:none'}">Options <span class="muted">(comma separated — the key must be one of them)</span>
         <input type="text" id="ed-options" value="${esc((q.options || []).join(', '))}" />
+      </label>
+      <label id="ed-diagram-wrap" style="margin-top:.5rem;${isDiag ? '' : 'display:none'}">Diagram JSON <span class="muted">(advanced — elements: polygon / line / ray / circle / rect / angle / label / point)</span>
+        <textarea id="ed-diagram" rows="5" style="font-family:monospace;font-size:.8rem">${esc(diagramText)}</textarea>
       </label>
       <div class="review-actions" style="margin-top:.6rem">
         <button class="btn btn-primary btn-sm" id="ed-save">Save question</button>
@@ -215,10 +225,10 @@
   }
 
   function wireQuestionRows() {
-    // slot pickers (defaults: first 5 → exam, next 15 → homework)
+    // slot pickers (defaults: first 10 → exam, next 15 → homework)
     document.querySelectorAll('#tz-questions select[data-qid]').forEach((sel, i) => {
       const key = Number(sel.dataset.qid);
-      if (!slots.has(key)) slots.set(key, i < 5 ? 'test' : 'homework');
+      if (!slots.has(key)) slots.set(key, i < 10 ? 'test' : 'homework');
       sel.value = slots.get(key);
       sel.addEventListener('change', () => {
         slots.set(key, sel.value);
@@ -239,6 +249,7 @@
     if (!wrap) return;
     wrap.addEventListener('change', () => {
       document.getElementById('ed-options-wrap').style.display = wrap.value === 'multiple_choice' ? '' : 'none';
+      document.getElementById('ed-diagram-wrap').style.display = wrap.value === 'diagram' ? '' : 'none';
     });
     document.getElementById('ed-cancel').addEventListener('click', () => {
       editingId = null;
@@ -254,6 +265,14 @@
       if (body.type === 'multiple_choice') {
         body.options = document.getElementById('ed-options').value.split(',').map((o) => o.trim()).filter(Boolean);
       }
+      if (body.type === 'diagram') {
+        const raw = document.getElementById('ed-diagram').value.trim();
+        if (raw) {
+          try { body.diagram = JSON.stringify(JSON.parse(raw)); } catch {
+            return API.toast('The diagram JSON is not valid', 'err');
+          }
+        }
+      }
       try {
         await API.patch(`/ai/questions/${editingId}`, body);
         API.toast('Question updated', 'ok');
@@ -267,7 +286,9 @@
 
   // add-your-own question form
   document.getElementById('aq-type').addEventListener('change', () => {
-    document.getElementById('aq-options-wrap').style.display = document.getElementById('aq-type').value === 'multiple_choice' ? '' : 'none';
+    const t = document.getElementById('aq-type').value;
+    document.getElementById('aq-options-wrap').style.display = t === 'multiple_choice' ? '' : 'none';
+    document.getElementById('aq-diagram-wrap').style.display = t === 'diagram' ? '' : 'none';
   });
   document.getElementById('aq-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -279,6 +300,14 @@
     };
     if (body.type === 'multiple_choice') {
       body.options = document.getElementById('aq-options').value.split(',').map((o) => o.trim()).filter(Boolean);
+    }
+    if (body.type === 'diagram') {
+      const raw = document.getElementById('aq-diagram').value.trim();
+      if (raw) {
+        try { body.diagram = JSON.stringify(JSON.parse(raw)); } catch {
+          return API.toast('The diagram JSON is not valid', 'err');
+        }
+      }
     }
     try {
       await API.post(`/ai/materials/${material}/questions`, body);
@@ -312,12 +341,12 @@
     const subjectName = subjectSel.selectedOptions[0]?.textContent || 'this subject';
     if (!title.value) title.value = `${subjectName} — new lesson`;
     const hwOk = hw.length === 15;
-    const exOk = test.length === 5;
+    const exOk = test.length === 10;
     goBtn.disabled = !(hwOk && exOk);
     goBtn.textContent =
       !(hwOk && exOk)
-        ? `Publish course — homework ${hw.length}/15 · exam ${test.length}/5`
-        : `Publish course — 15 homework · 5 exam questions`;
+        ? `Publish course — homework ${hw.length}/15 · exam ${test.length}/10`
+        : `Publish course — 15 homework · 10 exam questions`;
   }
 
   // 4. publish the whole course in one shot

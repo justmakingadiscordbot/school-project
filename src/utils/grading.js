@@ -1,10 +1,13 @@
 // strict answer-key grading engine.
 //
-// Design goal: eliminate miscorrections. A response is accepted ONLY when it
-// matches the teacher's answer key after normalization. No fuzzy matching,
-// no partial credit for wrong answers. This is deterministic, so grading is
-// 100% accurate relative to the key the teacher provided. A real LLM grader
-// could replace this file later without touching any service code.
+// Layer 1 (deterministic): a response is accepted when it matches the teacher's
+// answer key after normalization — including math-equivalent forms ("5 cm" vs
+// "5", "√25" vs "5", "1/2" vs "0.5") via src/utils/mathcheck. No fuzzy matching
+// beyond that; anything the key can't prove falls through to the AI meaning pass
+// in quizzes.service.take(), which understands multiple valid solution forms.
+// This layer is deterministic, so it is 100% accurate relative to the key.
+
+const { mathEquivalent } = require('./mathcheck');
 
 function normalize(text) {
   return String(text ?? '')
@@ -22,7 +25,9 @@ function matches(key, response) {
     .filter(Boolean);
   const responseNorm = normalize(response);
   if (!responseNorm) return false;
-  return accepted.some((k) => k === responseNorm);
+  if (accepted.some((k) => k === responseNorm)) return true;
+  // math equivalence: "5 cm" ≡ "5", "√25" ≡ "5", "0.5" ≡ "1/2" …
+  return accepted.some((k) => mathEquivalent(k, responseNorm));
 }
 
 // True/false accepts the common spellings as well as the exact key words.

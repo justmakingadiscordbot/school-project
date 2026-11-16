@@ -47,6 +47,9 @@ const ANALYZE_SYSTEM =
   'You are an expert curriculum analyst for AL Anwaar Schools. You read photos of curriculum ' +
   'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
   'You also author fair quiz questions whose answer keys are unambiguous and factual. ' +
+  'You are exceptionally strong at mathematics and physics: you write real multi-step calculation ' +
+  'questions (algebra, geometry, trigonometry, forces, motion, energy) with clean numeric keys, and you ' +
+  'draw precise, well-labeled diagrams from the diagram JSON building blocks. ' +
   'Format all questions in the Egyptian Secondary school style: numbered sequentially with ' +
   'four options labeled (a), (b), (c), (d) for multiple choice. Mix difficulty levels.';
 
@@ -77,10 +80,33 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
     ' "keyTopics": ["topic"],\n' +
     ' "questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n' +
-    'Return exactly 20 questions: 5 of type "true_false" (answer is the word true or the word false, options null), ' +
-    '5 of type "multiple_choice" (options: an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence), ' +
-    '5 of type "complete" (a sentence with a ______ blank; "answer" is the missing word or phrase), ' +
-    'and 5 of type "short" (short factual answer key; use | for accepted alternatives). ' +
+    'Return exactly 30 questions — 5 of EACH type:\n' +
+    '- "true_false": answer is the word true or the word false, options null.\n' +
+    '- "multiple_choice": options is an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence.\n' +
+    '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+    '- "short": short factual answer key; use | for accepted alternatives.\n' +
+    '- "equation": a real calculation question the student must WORK OUT (algebra, arithmetic, geometry measurement, ' +
+    'trigonometry, physics forces/motion/energy/electricity, chemistry quantities, percentages, ratios…). ' +
+    'Put all needed numbers and formulas in the prompt (define any non-standard symbol). ' +
+    'The answer is a number/value with its unit, using | for equivalent forms (e.g. "5 cm|5|x = 5"). ' +
+    'Make the calculation multi-step where the material allows (2-4 steps), not one-step trivia.\n' +
+    '- "diagram": a geometry/physics figure question. Include a "diagram" field as JSON drawn from these building blocks ' +
+    '(ANY shape is possible — triangles, quadrilaterals, circles, coordinate axes, force arrows, ray diagrams):\n' +
+    '  {"elements": [\n' +
+    '    {"t":"polygon","pts":[[35,155],[205,155],[120,25]],"fill":true},\n' +
+    '    {"t":"line","from":[10,160],"to":[230,160]},\n' +
+    '    {"t":"ray","from":[120,90],"to":[220,40],"arrow":"end"},\n' +
+    '    {"t":"circle","c":[120,90],"r":40,"fill":true},\n' +
+    '    {"t":"rect","from":[40,40],"to":[200,140],"fill":true},\n' +
+    '    {"t":"angle","at":[35,155],"b1":[205,155],"b2":[120,25],"text":"65°"},\n' +
+    '    {"t":"label","x":120,"y":175,"text":"4 cm"},\n' +
+    '    {"t":"point","at":[120,90],"label":"O"}\n' +
+    '  ]}\n' +
+    '  Canvas is 240 wide × 180 tall; keep coordinates inside x:15-225, y:12-172. ' +
+    'Mark unknown sides/angles with "?" in a label. Mark right angles with an "angle" element whose text is "90°". ' +
+    'For physics arrows use "ray" with "arrow":"end" and label them (e.g. "F = 10 N"). ' +
+    'Give every polygon/circle/rect "fill":true so it stands out. ' +
+    'If the material has no figures at all, replace the 5 diagram questions with 5 extra "short" questions.\n' +
     'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
     'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
     'Make questions clear and concise, testing real understanding of the material.';
@@ -96,12 +122,21 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     .filter((q) => q?.prompt && q?.answer)
     .map((q) => {
       const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
-      let type = ['short', 'true_false', 'multiple_choice', 'complete'].includes(q.type) ? q.type : 'short';
+      let type = ['short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation'].includes(q.type) ? q.type : 'short';
       const answer = String(q.answer).trim();
       // a draft is only usable if its key is checkable for its claimed type
       if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
       if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
-      return { type, prompt: String(q.prompt).trim(), answer, options: type === 'multiple_choice' ? opts : [], points: q.points || 1 };
+      if (type === 'diagram' && !validDiagram(q.diagram)) type = 'short'; // broken drawing → plain short
+      if (type === 'equation' && !/\d/.test(answer)) type = 'short'; // an equation key must be numeric
+      return {
+        type,
+        prompt: String(q.prompt).trim(),
+        answer,
+        options: type === 'multiple_choice' ? opts : [],
+        points: q.points || 1,
+        diagram: type === 'diagram' ? JSON.stringify(q.diagram) : null,
+      };
     });
 
   const info = db
@@ -115,25 +150,36 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     );
 
   const qIns = db.prepare(
-    "INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, status, created_by) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)"
+    "INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, diagram, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)"
   );
   const qIds = questions.map((q) =>
-    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options.length ? JSON.stringify(q.options) : '', q.type, q.points, teacher.id).lastInsertRowid
+    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options.length ? JSON.stringify(q.options) : '', q.type, q.points, q.diagram, teacher.id).lastInsertRowid
   );
 
   return {
     materialId: info.lastInsertRowid,
     summary,
     keyTopics,
-    questions: questions.map((q, i) => ({ id: qIds[i], type: q.type, prompt: q.prompt, answer: q.answer, options: q.options, points: q.points, status: 'pending' })),
+    questions: questions.map((q, i) => ({ id: qIds[i], type: q.type, prompt: q.prompt, answer: q.answer, options: q.options, points: q.points, diagram: q.diagram, status: 'pending' })),
   };
+}
+
+// a diagram draft is usable when it parses and carries at least one drawable element
+// (the generic "elements" model — legacy {shape,vertices} triangles stay valid)
+function validDiagram(d) {
+  if (!d) return false;
+  if (typeof d === 'string') {
+    try { d = JSON.parse(d); } catch { return false; }
+  }
+  if (Array.isArray(d?.elements) && d.elements.length) return true;
+  return Array.isArray(d?.vertices) && d.vertices.length >= 3; // legacy triangle form
 }
 
 function materialForTeacher(materialId) {
   const m = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!m) throw new ApiError(404, 'Material not found');
   m.questions = db
-    .prepare('SELECT id, type, prompt, answer, options, points, status FROM ai_questions WHERE material_id = ? ORDER BY id')
+    .prepare('SELECT id, type, prompt, answer, options, points, diagram, status FROM ai_questions WHERE material_id = ? ORDER BY id')
     .all(materialId)
     .map((q) => {
       if (q.options) {
@@ -147,17 +193,17 @@ function materialForTeacher(materialId) {
 }
 
 // 2. Review & edit proposed questions — and add the teacher's own by hand
-function addQuestion(user, materialId, { prompt, answer, type = 'short', options = [], points = 1 }) {
+function addQuestion(user, materialId, { prompt, answer, type = 'short', options = [], points = 1, diagram = null }) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
   if (material.is_course) throw new ApiError(409, 'This material is already a published course');
 
-  // same validation as the quiz engine (types, true/false keys, MC options)
-  const shaped = quizzes.shapeQuestion({ prompt, answer, type, options, points });
+  // same validation as the quiz engine (types, true/false keys, MC options, diagram JSON)
+  const shaped = quizzes.shapeQuestion({ prompt, answer, type, options, points, diagram });
   const info = db
-    .prepare("INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, status, created_by) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)")
-    .run(materialId, shaped.prompt, shaped.answer, shaped.options, shaped.type, shaped.points, user.id);
+    .prepare("INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, diagram, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)")
+    .run(materialId, shaped.prompt, shaped.answer, shaped.options, shaped.type, shaped.points, shaped.diagram, user.id);
   return {
     id: info.lastInsertRowid,
     type: shaped.type,
@@ -165,6 +211,7 @@ function addQuestion(user, materialId, { prompt, answer, type = 'short', options
     answer: shaped.answer,
     options: shaped.options ? JSON.parse(shaped.options) : [],
     points: shaped.points,
+    diagram: shaped.diagram,
     status: 'pending',
   };
 }
@@ -196,7 +243,7 @@ function approveQuestion(user, questionId) {
   return { id: questionId, status: 'approved' };
 }
 
-function editQuestion(user, questionId, { prompt, answer, options, points, type }) {
+function editQuestion(user, questionId, { prompt, answer, options, points, type, diagram }) {
   const q = db.prepare("SELECT * FROM ai_questions WHERE id = ? AND status != 'published'").get(questionId);
   if (!q) throw new ApiError(404, 'Editable question not found');
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(q.material_id);
@@ -214,9 +261,10 @@ function editQuestion(user, questionId, { prompt, answer, options, points, type 
     type: nextType,
     options: nextOptions ? JSON.parse(nextOptions) : [],
     points: points || q.points,
+    diagram: diagram !== undefined ? diagram : q.diagram,
   });
-  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, options = ?, points = ?, type = ? WHERE id = ?')
-    .run(shaped.prompt, shaped.answer, shaped.options, shaped.points, shaped.type, questionId);
+  db.prepare('UPDATE ai_questions SET prompt = ?, answer = ?, options = ?, points = ?, type = ?, diagram = ? WHERE id = ?')
+    .run(shaped.prompt, shaped.answer, shaped.options, shaped.points, shaped.type, shaped.diagram, questionId);
   return { id: questionId, updated: true, type: shaped.type };
 }
 
@@ -248,11 +296,11 @@ async function publishCourse(user, materialId, {
     if (Array.isArray(ids) && ids.length) {
       const uniq = [...new Set(ids.map(Number).filter(Number.isInteger))];
       list = uniq
-        .map((qe) => db.prepare('SELECT id, status, type, prompt, answer, options, points FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
+        .map((qe) => db.prepare('SELECT id, status, type, prompt, answer, options, points, diagram FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
         .filter(Boolean);
     } else {
       list = db
-        .prepare("SELECT id, status, type, prompt, answer, options, points FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
+        .prepare("SELECT id, status, type, prompt, answer, options, points, diagram FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
         .all(materialId);
     }
     if (!list.length) throw new ApiError(400, `Assign at least one question to the ${label}`);
@@ -310,6 +358,7 @@ async function publishCourse(user, materialId, {
     ...q,
     points: q.points,
     options: Array.isArray(q.options) && q.options.length > 1 ? shuffle(q.options) : q.options,
+    diagram: q.diagram, // the figure travels with the question into every variant
   });
   const exQuizzes = ['A', 'B', 'C'].map((label) =>
     quizzes.create(user, {
@@ -481,7 +530,7 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
     if (!q) return null;
     const questions = keys
       ? questionsWithKeysLike(q.id)
-      : db.prepare('SELECT id, prompt, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
+      : db.prepare('SELECT id, prompt, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
     questions.forEach((one) => {
       if (one.options) {
         try { one.options = JSON.parse(one.options); } catch { one.options = []; }
@@ -512,7 +561,7 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
 }
 
 function questionsWithKeysLike(quizId) {
-  const rows = db.prepare('SELECT id, prompt, answer, type, options, points FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+  const rows = db.prepare('SELECT id, prompt, answer, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
   return rows.map((row) => {
     if (row.options) {
       try { row.options = JSON.parse(row.options); } catch { row.options = []; }

@@ -54,6 +54,8 @@ ensureColumn('users', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON 
 ensureColumn('users', 'login_id', 'login_id TEXT');
 ensureColumn('users', 'initial_password', 'initial_password TEXT');
 ensureColumn('users', 'child_id', 'child_id INTEGER REFERENCES users(id) ON DELETE CASCADE');
+ensureColumn('quiz_questions', 'diagram', 'diagram TEXT');
+ensureColumn('ai_questions', 'diagram', 'diagram TEXT');
 ensureColumn('groups', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
 ensureColumn('subjects', 'teacher_id', 'teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
 ensureColumn('subjects', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
@@ -74,6 +76,41 @@ ensureColumn('quiz_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK
 ensureColumn('quiz_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
 ensureColumn('ai_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete'))");
 ensureColumn('ai_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
+
+// The 'equation' and 'diagram' question types need their CHECK constraints widened.
+// SQLite can't ALTER a CHECK — rebuild the tables when the old constraint remains.
+function ensureTypeCheck(table) {
+  const sql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) || {}).sql || '';
+  if (!/CHECK\s*\(type IN/.test(sql)) return; // no type constraint to widen
+  if (sql.includes("'equation'") && sql.includes("'diagram'")) return; // already current
+  // the fresh definition lives in schema.sql — lift it out under a rebuild name
+  const match = schema.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\([\\s\\S]*?\\);`));
+  if (!match) return;
+  const fresh = match[0].replace(`CREATE TABLE IF NOT EXISTS ${table}`, `CREATE TABLE ${table}_rebuild`).replace(/;\s*$/, '');
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(`DROP TABLE IF EXISTS ${table}_rebuild`);
+      db.exec(fresh);
+      // carry over columns the fresh definition doesn't know (added by older ensureColumn runs)
+      const oldCols = db.pragma(`table_info(${table})`);
+      const newCols = new Set(db.pragma(`table_info(${table}_rebuild)`).map((c) => c.name));
+      for (const c of oldCols) {
+        if (!newCols.has(c.name)) db.exec(`ALTER TABLE ${table}_rebuild ADD COLUMN ${c.name} ${c.type || 'TEXT'}`);
+      }
+      const cols = oldCols.map((c) => c.name).join(', ');
+      db.exec(`INSERT INTO ${table}_rebuild (${cols}) SELECT ${cols} FROM ${table}`);
+      db.exec(`DROP TABLE ${table}`);
+      db.exec(`ALTER TABLE ${table}_rebuild RENAME TO ${table}`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+}
+ensureTypeCheck('quiz_questions');
+ensureTypeCheck('ai_questions');
+ensureColumn('quiz_attempts', 'analysis', 'analysis TEXT');
+ensureColumn('quiz_attempts', 'rethought', 'rethought TEXT');
 
 // ---- member numbers ("SP-0004"): one unique signed ID per user -----------------
 // The counter starts above every already-issued number, so values are stable and never reused.

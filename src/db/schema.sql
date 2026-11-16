@@ -122,7 +122,8 @@ CREATE TABLE IF NOT EXISTS quizzes (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- question types: short (short answer), true_false, multiple_choice, complete (fill the blank)
+-- question types: short (short answer), true_false, multiple_choice, complete (fill the
+-- blank), diagram (drawn from diagram JSON — any shape/lines/labels), equation (math value)
 CREATE TABLE IF NOT EXISTS quiz_questions (
   id       INTEGER PRIMARY KEY AUTOINCREMENT,
   quiz_id  INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
@@ -131,8 +132,11 @@ CREATE TABLE IF NOT EXISTS quiz_questions (
   answer   TEXT NOT NULL,
   -- for multiple choice: the option list as a JSON array (option text as the key)
   options  TEXT NOT NULL DEFAULT '',
-  type     TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete')),
-  points   INTEGER NOT NULL DEFAULT 1
+  type     TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation')),
+  points   INTEGER NOT NULL DEFAULT 1,
+  -- diagram data as JSON: { elements: [polygon/line/circle/rect/ray/angle/label/point…] }
+  -- (legacy triangles keep the old { shape, vertices[], angleLabels[], sideLabels[] } form)
+  diagram  TEXT
 );
 
 CREATE TABLE IF NOT EXISTS quiz_attempts (
@@ -144,6 +148,10 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   full_marks INTEGER NOT NULL DEFAULT 0,
   earned_points INTEGER NOT NULL DEFAULT 0,
   detail     TEXT NOT NULL DEFAULT '[]', -- JSON: per-question results
+  -- cached AI review: why each wrong answer was wrong + the correct step-by-step solution
+  analysis   TEXT,
+  -- JSON array of question indexes the student already "rethought" (one regrade each)
+  rethought  TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -239,8 +247,9 @@ CREATE TABLE IF NOT EXISTS ai_questions (
   prompt     TEXT NOT NULL,
   answer     TEXT NOT NULL,
   options    TEXT NOT NULL DEFAULT '',       -- multiple-choice options as a JSON array
-  type       TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete')),
+  type       TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation')),
   points     INTEGER NOT NULL DEFAULT 1,
+  diagram    TEXT,                           -- diagram JSON for diagram questions
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'published')),
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );

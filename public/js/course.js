@@ -210,6 +210,17 @@
     };
   }
 
+  const TYPE_TAG = {
+    diagram: 'Geometry / diagram',
+    equation: 'Math equation',
+    short: 'Short answer',
+    true_false: 'True or false',
+    multiple_choice: 'Multiple choice',
+    complete: 'Complete the sentence',
+  };
+  // typed questions can be answered from pen and paper — a photo is read by the AI
+  const PHOTO_TYPES = ['short', 'complete', 'diagram', 'equation'];
+
   function inputHTML(q, idx) {
     const n = idx + 1;
     if (q.type === 'true_false') {
@@ -224,7 +235,15 @@
         ${opts.map((o) => `<label class="pc-choice"><input type="radio" name="p${n}" value="${esc(o)}" /><span>${esc(o)}</span></label>`).join('')}
       </div>`;
     }
-    return `<input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : 'Type your answer…'}" autocomplete="off" />`;
+    const photo = PHOTO_TYPES.includes(q.type)
+      ? `<div class="practice-photo-row">
+          <input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : q.type === 'equation' ? 'Your answer (a number or value)…' : 'Type your answer…'}" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="practice-photo-btn" title="Answer on paper">Photo answer</button>
+          <input type="file" id="practice-photo-file" accept="image/*" hidden />
+        </div>
+        <p class="practice-hint">Wrote it on paper? Press Photo answer and the AI reads your handwriting.</p>`
+      : `<input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : 'Type your answer…'}" autocomplete="off" />`;
+    return photo;
   }
 
   function practiceTab() {
@@ -278,14 +297,24 @@
     const label = p.current === 'hw' ? 'Homework' : `Exam paper ${quiz.variant || 'A'}`;
 
     const fb = p.feedback;
-    const fbHtml = fb ? `<div class="practice-feedback show ${fb.correct ? 'correct' : 'wrong'}">
+    // the AI meaning pass can take a little while — show it, never a frozen screen
+    const fbHtml = p.checking
+      ? `<div class="practice-feedback show pending"><div class="fb-head">Checking your answer…</div><div class="fb-body muted">Reading your answer fairly — this can take a few seconds.</div></div>`
+      : fb ? `<div class="practice-feedback show ${fb.correct ? 'correct' : 'wrong'}">
       <div class="fb-head">${fb.correct ? '✓ Correct!' : '✗ Not quite'}</div>
-      ${!fb.correct ? `<div class="fb-body">Correct answer: <strong>${esc(fb.key)}</strong></div>` : ''}
+      ${fb.read ? `<div class="fb-body">We read from your paper: <strong>${esc(fb.read)}</strong></div>` : ''}
+      ${!fb.correct ? `<div class="fb-body">Correct answer: <strong>${esc(String(fb.key || '').split('|').join('  or  '))}</strong></div>` : ''}
+      ${fb.explanation ? `<div class="fb-explanation">${esc(fb.explanation)}</div>` : ''}
     </div>` : '';
 
-    const bottomBtn = fb
+    const bottomBtn = p.checking
+      ? `<button class="btn btn-primary" disabled>Checking…</button>`
+      : fb
       ? `<button class="btn btn-primary" id="practice-continue">Continue</button>`
       : `<button class="btn btn-primary" id="practice-check" disabled>Check</button>`;
+
+    // render the diagram if the question has one
+    const diagramHtml = q.diagram ? `<div class="diagram-container">${renderDiagramSVG(q.diagram)}</div>` : '';
 
     return `<div class="panel-card practice-card">
       <div class="practice-topbar">
@@ -293,13 +322,128 @@
         <div class="practice-progress"><div class="fill" style="width:${pct}%"></div></div>
         <span style="font-size:.82rem;color:var(--muted);font-weight:600;white-space:nowrap">${p.index + 1} / ${total}</span>
       </div>
-      <div class="practice-type-tag">${label} · ${q.type === 'short' ? 'Short answer' : q.type === 'true_false' ? 'True or false' : q.type === 'multiple_choice' ? 'Multiple choice' : 'Complete the sentence'}</div>
+      <div class="practice-type-tag">${label} · ${TYPE_TAG[q.type] || 'Question'}</div>
       <div class="practice-question">${esc(q.prompt)}</div>
+      ${diagramHtml}
       ${inputHTML(q, p.index)}
       ${fbHtml}
       <div class="practice-bottombar">${bottomBtn}</div>
       <p class="practice-hint">${fb ? 'Press Continue to go to the next question.' : 'Answer the question, then press Check.'}</p>
     </div>`;
+  }
+
+  // ---- SVG diagram renderer — draws ANY figure from diagram JSON data ----
+  // Generic model: { elements: [ {t:'polygon'|'line'|'ray'|'circle'|'rect'|'angle'|'label'|'point', …} ] }
+  // Legacy triangle data ({shape:'triangle', vertices, angleLabels, sideLabels}) still renders.
+  function renderDiagramSVG(diagram) {
+    let d;
+    try { d = typeof diagram === 'string' ? JSON.parse(diagram) : diagram; } catch { return '<p class="muted">Diagram unavailable</p>'; }
+    if (!d) return '';
+    if (Array.isArray(d.elements)) return renderElementsSVG(d);
+    if (Array.isArray(d.vertices)) return renderLegacyTriangle(d);
+    return '';
+  }
+
+  function renderElementsSVG(d) {
+    const uid = 'a' + Math.random().toString(36).slice(2, 8);
+    const W = d.w || 240, H = d.h || 180;
+    const num = (v, f) => (Array.isArray(v) ? v.map((n) => Number(n) || 0) : [Number(v?.x) || 0, Number(v?.y) || 0]).map((n) => (f ? Math.round(n * 10) / 10 : n));
+    const SHAPE = 'stroke="#3d8b40" fill="#edf7ed" stroke-width="2.5" stroke-linejoin="round"';
+    const LINE = 'stroke="#17255c" stroke-width="2"';
+
+    // angle arc between two arms at a vertex — the interior (smaller) angle
+    function angleArc(v, a, b, r) {
+      const a1 = Math.atan2(a[1] - v[1], a[0] - v[0]);
+      const a2 = Math.atan2(b[1] - v[1], b[0] - v[0]);
+      let diff = a2 - a1;
+      while (diff <= -Math.PI) diff += 2 * Math.PI;
+      while (diff > Math.PI) diff -= 2 * Math.PI;
+      const sweep = diff > 0 ? 1 : 0;
+      const s = [v[0] + r * Math.cos(a1), v[1] + r * Math.sin(a1)];
+      const e = [v[0] + r * Math.cos(a2), v[1] + r * Math.sin(a2)];
+      const mid = a1 + diff / 2;
+      const lp = [v[0] + (r + 13) * Math.cos(mid), v[1] + (r + 13) * Math.sin(mid)];
+      return { path: `M ${s.map((n) => n.toFixed(1))} A ${r} ${r} 0 0 ${sweep} ${e.map((n) => n.toFixed(1))}`, label: lp };
+    }
+
+    let inner = '';
+    for (const el of d.elements) {
+      if (!el || !el.t) continue;
+      const color = el.color || null;
+      if (el.t === 'polygon' && Array.isArray(el.pts) && el.pts.length >= 3) {
+        const pts = el.pts.map((p) => num(p, true).join(',')).join(' ');
+        inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
+      } else if ((el.t === 'line' || el.t === 'ray') && el.from && el.to) {
+        const f = num(el.from, true), t = num(el.to, true);
+        const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
+        inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${arrow}/>`;
+        if (el.arrow === 'both') inner = inner.replace(markerOnce(uid), markerBoth(uid));
+      } else if (el.t === 'circle' && el.c && el.r) {
+        const c = num(el.c, true);
+        inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+      } else if (el.t === 'rect' && el.from && el.to) {
+        const f = num(el.from, true), t = num(el.to, true);
+        const x = Math.min(f[0], t[0]), y = Math.min(f[1], t[1]);
+        const w = Math.abs(t[0] - f[0]), h = Math.abs(t[1] - f[1]);
+        inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+      } else if (el.t === 'angle' && el.at && el.b1 && el.b2) {
+        const { path, label } = angleArc(num(el.at, true), num(el.b1, true), num(el.b2, true), 15);
+        inner += `<path d="${path}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+        if (el.text) inner += `<text x="${label[0].toFixed(1)}" y="${label[1].toFixed(1)}" font-family="Segoe UI" font-size="11" fill="${color || '#e8a020'}" font-weight="700" text-anchor="middle">${esc(el.text)}</text>`;
+      } else if (el.t === 'label') {
+        inner += `<text x="${num([el.x, el.y], true)[0]}" y="${num([el.x, el.y], true)[1]}" font-family="Segoe UI" font-size="11.5" fill="${color || '#17255c'}" font-weight="700" text-anchor="middle">${esc(String(el.text ?? ''))}</text>`;
+      } else if (el.t === 'point' && el.at) {
+        const p = num(el.at, true);
+        inner += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color || '#17255c'}"/>`;
+        if (el.label) {
+          const lx = p[0] + (el.dx || 0), ly = p[1] + (el.dy ?? -10);
+          inner += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="12" fill="${color || '#1c2e1c'}" font-weight="700" text-anchor="middle">${esc(el.label)}</text>`;
+        }
+      }
+    }
+
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="${uid}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+          <path d="M0,0 L7,3 L0,6 Z" fill="#17255c"/>
+        </marker>
+      </defs>
+      ${inner}
+    </svg>`;
+  }
+
+  function markerOnce(uid) { return `marker-end="url(#${uid})"`; }
+  function markerBoth(uid) { return `marker-start="url(#${uid})" marker-end="url(#${uid})"`; }
+
+  // old triangle-only diagram data (pre-upgrade questions keep their figures)
+  function renderLegacyTriangle(d) {
+    const { vertices, angleLabels, sideLabels } = d;
+    if (!vertices || vertices.length < 3) return '';
+    const points = vertices.map((v) => `${v.x},${v.y}`).join(' ');
+    let svg = `<svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg">`;
+    svg += `<polygon points="${points}" fill="#edf7ed" stroke="#3d8b40" stroke-width="2.5" stroke-linejoin="round"/>`;
+    const cx = vertices.reduce((s, v) => s + v.x, 0) / vertices.length;
+    const cy = vertices.reduce((s, v) => s + v.y, 0) / vertices.length;
+    vertices.forEach((v) => {
+      const dx = v.x - cx, dy = v.y - cy;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const lx = v.x + (dx / dist) * 16, ly = v.y + (dy / dist) * 16;
+      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="13" fill="#1c2e1c" font-weight="700" text-anchor="middle">${esc(v.label)}</text>`;
+    });
+    (angleLabels || []).forEach((al) => {
+      const v = vertices[al.vertex];
+      if (!v) return;
+      const dx = cx - v.x, dy = cy - v.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const lx = v.x + (dx / dist) * 22, ly = v.y + (dy / dist) * 22;
+      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="11" fill="#e8a020" font-weight="700" text-anchor="middle">${esc(al.text)}</text>`;
+      svg += `<circle cx="${v.x}" cy="${v.y}" r="4" fill="none" stroke="#e8a020" stroke-width="1.2"/>`;
+    });
+    (sideLabels || []).forEach((sl) => {
+      svg += `<text x="${sl.x}" y="${sl.y}" font-family="Segoe UI" font-size="11" fill="#1565c0" font-weight="700" text-anchor="middle">${esc(sl.text)}</text>`;
+    });
+    svg += '</svg>';
+    return svg;
   }
 
   function practiceQuizResult(p) {
@@ -308,19 +452,148 @@
     const result = p.current === 'hw' ? p.hwResult : p.exResult;
     const pct = result.percent;
     const passed = p.current === 'hw' ? result.fullMarks : result.passed;
+    const wrongCount = (result.results || []).filter((r) => !r.correct).length;
 
     return `<div class="panel-card practice-card">
       <div class="practice-done">
         <h2>${label} — ${passed ? 'Passed!' : 'Result'}</h2>
-        <div class="score">${result.score}/${result.maxScore} (${pct}%)</div>
-        <p class="sub">${result.earnedPoints > 0 ? `+${result.earnedPoints} points earned` : 'No points this time'}</p>
+        <div class="score" id="practice-score">${result.score}/${result.maxScore} (${pct}%)</div>
+        <p class="sub" id="practice-points">${result.earnedPoints > 0 ? `+${result.earnedPoints} points earned` : 'No points this time'}</p>
         ${p.current === 'ex' ? '<p class="muted">The grade is recorded in your gradebook.</p>' : ''}
         ${result.learningTip ? `<p class="muted" style="margin-top:.5rem">Teacher tip: ${result.learningTip}</p>` : ''}
+      </div>
+      <div class="practice-analysis" id="practice-analysis">
+        ${wrongCount
+          ? `<h3>Why your answers were wrong</h3>
+             <p class="muted">The AI tutor looked at every miss — here is what likely went wrong and the correct way to solve it.</p>
+             <div id="analysis-list"><p class="muted">Analyzing your mistakes…</p></div>`
+          : '<p class="muted">Perfect paper — nothing to review!</p>'}
       </div>
       <div class="practice-bottombar" style="justify-content:center">
         ${nextActionButton(p)}
       </div>
     </div>`;
+  }
+
+  // fills the "why wrong" list after the result screen renders — one AI call,
+  // cached server-side; each item gets a "Rethink my answer" regrade button
+  async function loadAnalysis(p) {
+    const result = p.current === 'hw' ? p.hwResult : p.exResult;
+    const list = document.getElementById('analysis-list');
+    if (!list || !result?.attemptId) return;
+    const wrongIdx = (result.results || []).map((r, i) => (r.correct ? null : i)).filter((v) => v !== null);
+    try {
+      const { items } = await API.post(`/quizzes/attempts/${result.attemptId}/analyze`, {});
+      if (!items.length) {
+        list.innerHTML = '<p class="muted">The tutor could not analyze right now — the correct answers are shown above.</p>';
+        return;
+      }
+      p.rethought = p.rethought || {};
+      list.innerHTML = items.map((it) => {
+        const r = result.results[it.index] || {};
+        const done = p.rethought[result.attemptId]?.includes(it.index);
+        return `<div class="analysis-item ${done ? 'rethought' : ''}" data-idx="${it.index}">
+          <div class="ai-q"><strong>Q${it.index + 1}.</strong> ${esc((r.prompt || '').slice(0, 140))}</div>
+          <div class="ai-line"><span class="ai-badge">Your answer</span> ${esc(r.given || '(blank)')}</div>
+          <div class="ai-line"><span class="ai-badge ok">Correct</span> ${esc(r.key || '')}</div>
+          ${it.why ? `<div class="ai-why"><strong>What went wrong:</strong> ${esc(it.why)}</div>` : ''}
+          ${it.steps ? `<div class="ai-steps">${esc(it.steps)}</div>` : ''}
+          <div class="rethink-box">
+            ${done
+              ? '<span class="muted">Rechecked — the decision stands.</span>'
+              : `<button class="btn btn-ghost btn-sm rethink-btn" data-idx="${it.index}">Rethink my answer</button>
+                 <form class="rethink-form" hidden data-idx="${it.index}">
+                   <textarea rows="2" placeholder="Explain how YOU solved it (optional)…"></textarea>
+                   <div class="rethink-actions">
+                     <label class="btn btn-ghost btn-sm rethink-photo-label">Attach work photo<input type="file" class="rethink-photo" accept="image/*" hidden /></label>
+                     <button type="submit" class="btn btn-blue btn-sm">Ask for a recheck</button>
+                   </div>
+                   <span class="rethink-file muted"></span>
+                 </form>`}
+          </div>
+        </div>`;
+      }).join('');
+      wireRethink(p);
+    } catch (err) {
+      list.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
+    }
+  }
+
+  function wireRethink(p) {
+    const result = p.current === 'hw' ? p.hwResult : p.exResult;
+    document.querySelectorAll('.rethink-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        btn.hidden = true;
+        document.querySelector(`.rethink-form[data-idx="${btn.dataset.idx}"]`).hidden = false;
+      });
+    });
+    document.querySelectorAll('.rethink-photo').forEach((inp) => {
+      inp.addEventListener('change', () => {
+        const label = inp.closest('.rethink-form').querySelector('.rethink-file');
+        label.textContent = inp.files[0] ? `Attached: ${inp.files[0].name}` : '';
+      });
+    });
+    document.querySelectorAll('.rethink-form').forEach((form) => {
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const idx = Number(form.dataset.idx);
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        submit.textContent = 'Rechecking…';
+        try {
+          const photo = form.querySelector('.rethink-photo').files[0];
+          const payload = { index: idx, note: form.querySelector('textarea').value.trim() };
+          if (photo) payload.image = await imageToDataUrl(photo);
+          const out = await API.post(`/quizzes/attempts/${result.attemptId}/rethink`, payload);
+          p.rethought[result.attemptId] = [...(p.rethought[result.attemptId] || []), idx];
+          if (out.overturned) {
+            // the mark changed — refresh the score header and this attempt's result
+            result.score = out.score;
+            result.maxScore = out.maxScore;
+            result.percent = out.percent;
+            result.passed = out.passed;
+            if (result.results?.[idx]) {
+              result.results[idx].correct = true;
+              result.results[idx].earned = result.results[idx].value;
+              result.results[idx].aiGraded = true;
+            }
+            API.toast(out.explanation || 'You were right — the mark is updated.', 'gold');
+            render(); // re-render the result screen with the new score
+          } else {
+            API.toast(out.explanation || 'We re-checked it — the original mark stands.', 'info');
+            const box = form.closest('.rethink-box');
+            box.innerHTML = '<span class="muted">Rechecked — the decision stands.</span>';
+          }
+        } catch (err) {
+          API.toast(err.message, 'err');
+          submit.disabled = false;
+          submit.textContent = 'Ask for a recheck';
+        }
+      });
+    });
+  }
+
+  // shrink a photo before upload (fast uploads, small AI payloads)
+  function imageToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const max = 1024;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function nextActionButton(p) {
@@ -372,6 +645,33 @@
       textInput.focus();
     }
 
+    // photo answer: the student photographs their handwritten work — the AI reads
+    // the writing and grades it (used instead of typing, never alongside it)
+    const photoBtn = document.getElementById('practice-photo-btn');
+    const photoFile = document.getElementById('practice-photo-file');
+    if (photoBtn && photoFile) {
+      photoBtn.addEventListener('click', () => photoFile.click());
+      photoFile.addEventListener('change', async () => {
+        const f = photoFile.files[0];
+        if (!f) return;
+        p.checking = true;
+        render(); // shows the "Checking…" state while the photo uploads
+        const quiz = p.current === 'hw' ? p.hw : p.ex;
+        try {
+          const image = await imageToDataUrl(f);
+          const result = await API.post(`/quizzes/${quiz.id}/check-answer-photo`, { questionIndex: p.index, image });
+          p.checking = false;
+          p.answers[p.index + 1] = result.read || ''; // the transcription is the recorded answer
+          p.feedback = { correct: result.correct, key: result.key, read: result.read, explanation: result.explanation, given: result.read };
+          render();
+        } catch (err) {
+          p.checking = false;
+          API.toast(err.message, 'err');
+          render();
+        }
+      });
+    }
+
     const check = document.getElementById('practice-check');
     if (check) check.addEventListener('click', () => {
       const quiz = p.current === 'hw' ? p.hw : p.ex;
@@ -389,19 +689,24 @@
       check.style.display = 'none';
 
       // server-side check: one answer at a time, key never leaves the server
+      p.checking = true;
+      render();
       API.post(`/quizzes/${quiz.id}/check-answer`, { questionIndex: p.index, answer: given })
         .then((result) => {
-          p.feedback = { correct: result.correct, key: result.key, given };
+          p.checking = false;
+          p.feedback = {
+            correct: result.correct,
+            key: result.key, // keys use | for alternatives — show them readably
+            given,
+            explanation: result.explanation,
+          };
           render();
         })
         .catch((err) => {
+          p.checking = false;
           API.toast(err.message, 'err');
-          check.style.display = '';
+          render();
         });
-      // hide the input so the feedback is the focus
-      const inpEl = panel.querySelector('.practice-answer-input');
-      if (inpEl) { inpEl.style.display = 'none'; }
-      render();
     });
 
     const cont = document.getElementById('practice-continue');
@@ -525,6 +830,8 @@
     } else if (active === 'practice') {
       panel.innerHTML = practiceTab();
       wirePractice();
+      // the result screen loads its "why wrong" analysis asynchronously
+      if (practice && practice.phase === 'quiz-result' && !practice.practiceMode) loadAnalysis(practice);
     }
     window.scrollTo({ top: tabsNav.offsetTop - 80, behavior: 'smooth' });
   }

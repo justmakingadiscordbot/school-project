@@ -200,3 +200,41 @@ details > summary { cursor: pointer; }
 }
 .practice-create-exam p { font-size: .88rem; color: var(--muted); margin-bottom: .6rem; }
 .practice-create-exam .btn { margin-top: .4rem; }
+
+/* ---- photo answers, mistake analysis, rethink (practice upgrades) ---- */
+.practice-photo-row { display: flex; gap: .5rem; align-items: center; }
+.practice-photo-row .practice-answer-input { flex: 1; min-width: 0; }
+.practice-photo-row .btn { white-space: nowrap; }
+
+.practice-analysis { margin-top: 1.2rem; text-align: left; }
+.practice-analysis h3 { margin: 0 0 .25rem; font-size: 1.02rem; }
+.analysis-item {
+  border: 2px solid var(--border); border-radius: 14px; background: #fff;
+  padding: .8rem .9rem; margin-top: .7rem;
+}
+.analysis-item.rethought { opacity: .75; }
+.analysis-item .ai-q { font-size: .92rem; margin-bottom: .4rem; }
+.analysis-item .ai-line { font-size: .86rem; margin-top: .25rem; display: flex; gap: .45rem; align-items: baseline; flex-wrap: wrap; }
+.ai-badge {
+  font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700;
+  padding: .12rem .45rem; border-radius: 999px; background: var(--accent-soft, #eef4ee); color: var(--text);
+  flex: 0 0 auto;
+}
+.ai-badge.ok { background: #e8f5e9; color: #2e7d32; }
+.ai-why { font-size: .88rem; margin-top: .5rem; color: #a2503d; }
+.ai-steps {
+  margin-top: .5rem; font-size: .87rem; white-space: pre-wrap;
+  background: var(--accent-soft, #f4f8f4); border: 1.5px dashed var(--border);
+  border-radius: 10px; padding: .6rem .7rem;
+}
+.rethink-box { margin-top: .6rem; }
+.rethink-form { margin-top: .5rem; display: grid; gap: .5rem; }
+.rethink-form textarea {
+  width: 100%; border: 2px solid var(--border); border-radius: 10px;
+  padding: .5rem .6rem; font: inherit; font-size: .88rem; resize: vertical;
+}
+.rethink-actions { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.rethink-photo-label { cursor: pointer; }
+.rethink-file { font-size: .8rem; }
+.practice-feedback.pending { background: #f4f8f4; border: 2px dashed var(--border, #c8d2c8); }
+.practice-feedback.pending .fb-head { color: var(--text); }
