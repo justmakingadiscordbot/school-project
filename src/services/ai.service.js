@@ -90,22 +90,19 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     'Put all needed numbers and formulas in the prompt (define any non-standard symbol). ' +
     'The answer is a number/value with its unit, using | for equivalent forms (e.g. "5 cm|5|x = 5"). ' +
     'Make the calculation multi-step where the material allows (2-4 steps), not one-step trivia.\n' +
-    '- "diagram": a geometry/physics figure question. Include a "diagram" field as JSON drawn from these building blocks ' +
-    '(ANY shape is possible — triangles, quadrilaterals, circles, coordinate axes, force arrows, ray diagrams):\n' +
-    '  {"elements": [\n' +
-    '    {"t":"polygon","pts":[[35,155],[205,155],[120,25]],"fill":true},\n' +
-    '    {"t":"line","from":[10,160],"to":[230,160]},\n' +
-    '    {"t":"ray","from":[120,90],"to":[220,40],"arrow":"end"},\n' +
-    '    {"t":"circle","c":[120,90],"r":40,"fill":true},\n' +
-    '    {"t":"rect","from":[40,40],"to":[200,140],"fill":true},\n' +
-    '    {"t":"angle","at":[35,155],"b1":[205,155],"b2":[120,25],"text":"65°"},\n' +
-    '    {"t":"label","x":120,"y":175,"text":"4 cm"},\n' +
-    '    {"t":"point","at":[120,90],"label":"O"}\n' +
-    '  ]}\n' +
-    '  Canvas is 240 wide × 180 tall; keep coordinates inside x:15-225, y:12-172. ' +
-    'Mark unknown sides/angles with "?" in a label. Mark right angles with an "angle" element whose text is "90°". ' +
-    'For physics arrows use "ray" with "arrow":"end" and label them (e.g. "F = 10 N"). ' +
-    'Give every polygon/circle/rect "fill":true so it stands out. ' +
+    '- "diagram": a geometry/physics figure question. Include a "diagram" field that DECLARES the figure semantically — ' +
+    'never pixel coordinates. The portal\'s geometry engine draws it exactly (true angles, sides to scale, right-angle marks). ' +
+    'Pick one "figure" type and give the real measurements as numbers; put "?" in labels for unknowns:\n' +
+    '  {"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"},"angleLabels":{"C":"?"}}\n' +
+    '  {"figure":"rectangle","width":9,"height":4,"labels":{"width":"9 cm","height":"4 cm"}}\n' +
+    '  {"figure":"circle","radius":7,"labels":{"radius":"r = 7 cm"},"diameter":true}\n' +
+    '  {"figure":"forces","block":[2.4,1.4],"forces":[{"angle":0,"size":12,"label":"F = 12 N"},{"angle":180,"size":4,"label":"f = 4 N","color":"#c62828"}]}\n' +
+    '  {"figure":"angle","angle":65,"label":"65°"}\n' +
+    '  {"figure":"axes","xRange":[-2,6],"yRange":[-2,10],"line":{"slope":2,"intercept":0},"points":[[2,4]]}\n' +
+    '  {"figure":"polygon","sides":5,"side":4,"labels":{"side":"4 cm"}}\n' +
+    '  Triangle keys: sides may be given as any two of AB/BC/CA (order-insensitive) plus an included angle or rightAngle: "A"|"B"|"C". ' +
+    'Label every given side with its value and unit ("8 cm"); mark unknown sides/angles with "?" in the label text. ' +
+    'For physics use "forces" with angles in degrees (0 = right). ' +
     'If the material has no figures at all, replace the 5 diagram questions with 5 extra "short" questions.\n' +
     'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
     'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
@@ -164,13 +161,14 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
   };
 }
 
-// a diagram draft is usable when it parses and carries at least one drawable element
-// (the generic "elements" model — legacy {shape,vertices} triangles stay valid)
+// a diagram draft is usable when it parses and is a real figure spec, element
+// list, or legacy triangle data
 function validDiagram(d) {
   if (!d) return false;
   if (typeof d === 'string') {
     try { d = JSON.parse(d); } catch { return false; }
   }
+  if (d?.figure) return true; // semantic spec for the geometry engine
   if (Array.isArray(d?.elements) && d.elements.length) return true;
   return Array.isArray(d?.vertices) && d.vertices.length >= 3; // legacy triangle form
 }

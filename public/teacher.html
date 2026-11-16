@@ -83,8 +83,8 @@
           <label id="aq-options-wrap" style="margin-top:.5rem;display:none">Options <span class="muted">(comma separated — the key must be one of them)</span>
             <input type="text" id="aq-options" placeholder="Option A, Option B, Option C, Option D" />
           </label>
-          <label id="aq-diagram-wrap" style="margin-top:.5rem;display:none">Diagram JSON <span class="muted">(advanced — elements: polygon / line / ray / circle / rect / angle / label / point)</span>
-            <textarea id="aq-diagram" rows="5" style="font-family:monospace;font-size:.8rem" placeholder='{"elements":[{"t":"polygon","pts":[[35,155],[205,155],[120,25]],"fill":true},{"t":"label","x":120,"y":175,"text":"4 cm"}]}'></textarea>
+          <label id="aq-diagram-wrap" style="margin-top:.5rem;display:none">Diagram spec <span class="muted">(the engine draws it exactly — declare measurements, e.g. {"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"}})</span>
+            <textarea id="aq-diagram" rows="5" style="font-family:monospace;font-size:.8rem" placeholder='{"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"},"angleLabels":{"C":"?"}}'></textarea>
           </label>
           <button class="btn btn-primary" type="submit" style="margin-top:.6rem">Add question</button>
         </form>

@@ -333,21 +333,26 @@
   }
 
   // ---- SVG diagram renderer — draws ANY figure from diagram JSON data ----
-  // Generic model: { elements: [ {t:'polygon'|'line'|'ray'|'circle'|'rect'|'angle'|'label'|'point', …} ] }
-  // Legacy triangle data ({shape:'triangle', vertices, angleLabels, sideLabels}) still renders.
+  // Priority 1: semantic figure specs {"figure":"triangle","sides":{…}} — built by the
+  // geometry.js constraint engine so every angle/length is drawn EXACTLY to scale.
+  // Priority 2: raw element lists; legacy triangle data still renders.
   function renderDiagramSVG(diagram) {
     let d;
     try { d = typeof diagram === 'string' ? JSON.parse(diagram) : diagram; } catch { return '<p class="muted">Diagram unavailable</p>'; }
     if (!d) return '';
-    if (Array.isArray(d.elements)) return renderElementsSVG(d);
+    if (d.figure && window.Geometry) {
+      const W = d.w || 260, H = d.h || 200;
+      const els = window.Geometry.build(d, W, H);
+      if (els) return renderElementsSVG(d, els, W, H);
+    }
+    if (Array.isArray(d.elements)) return renderElementsSVG(d, d.elements, d.w || 240, d.h || 180);
     if (Array.isArray(d.vertices)) return renderLegacyTriangle(d);
     return '';
   }
 
-  function renderElementsSVG(d) {
+  function renderElementsSVG(spec, elements, W, H) {
     const uid = 'a' + Math.random().toString(36).slice(2, 8);
-    const W = d.w || 240, H = d.h || 180;
-    const num = (v, f) => (Array.isArray(v) ? v.map((n) => Number(n) || 0) : [Number(v?.x) || 0, Number(v?.y) || 0]).map((n) => (f ? Math.round(n * 10) / 10 : n));
+    const num = (v) => (Array.isArray(v) ? v.map((n) => Number(n) || 0) : [Number(v?.x) || 0, Number(v?.y) || 0]);
     const SHAPE = 'stroke="#3d8b40" fill="#edf7ed" stroke-width="2.5" stroke-linejoin="round"';
     const LINE = 'stroke="#17255c" stroke-width="2"';
 
@@ -363,20 +368,32 @@
       const e = [v[0] + r * Math.cos(a2), v[1] + r * Math.sin(a2)];
       const mid = a1 + diff / 2;
       const lp = [v[0] + (r + 13) * Math.cos(mid), v[1] + (r + 13) * Math.sin(mid)];
-      return { path: `M ${s.map((n) => n.toFixed(1))} A ${r} ${r} 0 0 ${sweep} ${e.map((n) => n.toFixed(1))}`, label: lp };
+      return { path: `M ${s.map((n) => n.toFixed(1))} A ${r} ${r} 0 0 ${sweep} ${e.map((n) => n.toFixed(1))}`, label: lp, a1, diff };
     }
 
+    // true right-angle square marker at a vertex between two arms
+    function rightSquare(v, a, b, s = 9) {
+      const u1 = unit(sub(a, v)), u2 = unit(sub(b, v));
+      const p1 = [v[0] + u1[0] * s, v[1] + u1[1] * s];
+      const p2 = [v[0] + (u1[0] + u2[0]) * s, v[1] + (u1[1] + u2[1]) * s];
+      const p3 = [v[0] + u2[0] * s, v[1] + u2[1] * s];
+      return `M ${p1.map((n) => n.toFixed(1))} L ${p2.map((n) => n.toFixed(1))} L ${p3.map((n) => n.toFixed(1))}`;
+    }
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
+    const unit = (p) => { const l = Math.hypot(p[0], p[1]) || 1; return [p[0] / l, p[1] / l]; };
+
     let inner = '';
-    for (const el of d.elements) {
+    for (const el of elements) {
       if (!el || !el.t) continue;
       const color = el.color || null;
+      const dash = el.dash ? 'stroke-dasharray="6 4"' : '';
       if (el.t === 'polygon' && Array.isArray(el.pts) && el.pts.length >= 3) {
         const pts = el.pts.map((p) => num(p, true).join(',')).join(' ');
         inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
       } else if ((el.t === 'line' || el.t === 'ray') && el.from && el.to) {
         const f = num(el.from, true), t = num(el.to, true);
         const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
-        inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${arrow}/>`;
+        inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${dash} ${arrow}/>`;
         if (el.arrow === 'both') inner = inner.replace(markerOnce(uid), markerBoth(uid));
       } else if (el.t === 'circle' && el.c && el.r) {
         const c = num(el.c, true);
@@ -387,9 +404,19 @@
         const w = Math.abs(t[0] - f[0]), h = Math.abs(t[1] - f[1]);
         inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
       } else if (el.t === 'angle' && el.at && el.b1 && el.b2) {
-        const { path, label } = angleArc(num(el.at, true), num(el.b1, true), num(el.b2, true), 15);
-        inner += `<path d="${path}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
-        if (el.text) inner += `<text x="${label[0].toFixed(1)}" y="${label[1].toFixed(1)}" font-family="Segoe UI" font-size="11" fill="${color || '#e8a020'}" font-weight="700" text-anchor="middle">${esc(el.text)}</text>`;
+        const v = num(el.at, true), b1 = num(el.b1, true), b2 = num(el.b2, true);
+        const { path } = angleArc(v, b1, b2, 14);
+        // label on the interior bisector — always inside the figure
+        const u1 = unit(sub(b1, v)), u2 = unit(sub(b2, v));
+        const bis = unit([u1[0] + u2[0], u1[1] + u2[1]]);
+        const lp = [v[0] + bis[0] * 27, v[1] + bis[1] * 27];
+        if (el.square) {
+          // a real right angle gets the classic square marker — honest 90°
+          inner += `<path d="${rightSquare(v, b1, b2)}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+        } else {
+          inner += `<path d="${path}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+        }
+        if (el.text) inner += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-family="Segoe UI" font-size="11" fill="${color || '#e8a020'}" font-weight="700" text-anchor="middle">${esc(el.text)}</text>`;
       } else if (el.t === 'label') {
         inner += `<text x="${num([el.x, el.y], true)[0]}" y="${num([el.x, el.y], true)[1]}" font-family="Segoe UI" font-size="11.5" fill="${color || '#17255c'}" font-weight="700" text-anchor="middle">${esc(String(el.text ?? ''))}</text>`;
       } else if (el.t === 'point' && el.at) {
@@ -402,12 +429,18 @@
       }
     }
 
+    // faint blueprint dot grid behind the figure — technical-drawing feel
+    const grid = spec.grid === false ? '' : `<pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="0.9" fill="#3d8b40" opacity="0.14"/>
+    </pattern><rect width="${W}" height="${H}" fill="url(#${uid}-grid)"/>`;
+
     return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <marker id="${uid}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
           <path d="M0,0 L7,3 L0,6 Z" fill="#17255c"/>
         </marker>
       </defs>
+      ${grid}
       ${inner}
     </svg>`;
   }

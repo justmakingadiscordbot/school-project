@@ -199,7 +199,7 @@
       <label id="ed-options-wrap" style="margin-top:.5rem;${isMc ? '' : 'display:none'}">Options <span class="muted">(comma separated — the key must be one of them)</span>
         <input type="text" id="ed-options" value="${esc((q.options || []).join(', '))}" />
       </label>
-      <label id="ed-diagram-wrap" style="margin-top:.5rem;${isDiag ? '' : 'display:none'}">Diagram JSON <span class="muted">(advanced — elements: polygon / line / ray / circle / rect / angle / label / point)</span>
+      <label id="ed-diagram-wrap" style="margin-top:.5rem;${isDiag ? '' : 'display:none'}">Diagram spec <span class="muted">(declare measurements — the engine draws the shape exactly: true angles, sides to scale)</span>
         <textarea id="ed-diagram" rows="5" style="font-family:monospace;font-size:.8rem">${esc(diagramText)}</textarea>
       </label>
       <div class="review-actions" style="margin-top:.6rem">
