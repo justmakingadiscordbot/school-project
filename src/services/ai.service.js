@@ -486,12 +486,50 @@ const TUTOR_SYSTEM =
 
 // the AI mirrors the student's language: Arabic question in, Arabic answer out
 const LANG_LINE = 'If the student writes in Arabic, reply in Modern Standard Arabic (clear, simple school Arabic). If they write in English, reply in English.';
-async function tutorAsk(student, materialId, question, lang = 'en') {
-  if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
+
+// validate + decode an optional chat photo (same rules as the material analyzer)
+function parseChatImage(image) {
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/.exec(image || '');
+  if (!match) return null;
+  return { mime: match[1], data: match[2] };
+}
+
+// weak areas for personalization: wrong questions grouped by quiz + recent scores
+function weakSpotsProfile(studentId, schoolId) {
+  const rows = db
+    .prepare(
+      `SELECT a.detail, a.score, a.max_score, q.title AS quiz_title, q.kind
+         FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id
+         JOIN courses c ON c.id = q.course_id
+        WHERE a.student_id = ? AND c.school_id = ? ORDER BY a.id DESC LIMIT 20`
+    )
+    .all(studentId, schoolId);
+  const wrong = {};
+  const scores = [];
+  for (const row of rows) {
+    let detail = [];
+    try { detail = JSON.parse(row.detail || '[]'); } catch { detail = []; }
+    let missed = 0;
+    for (const r of detail) {
+      if (!r.correct && r.prompt) {
+        missed += 1;
+        const key = r.prompt.slice(0, 90);
+        wrong[key] = wrong[key] || { count: 0, quiz: row.quiz_title };
+        wrong[key].count += 1;
+      }
+    }
+    scores.push(`${row.quiz_title} (${row.kind}): ${row.score}/${row.max_score}${missed ? ` — missed ${missed}` : ''}`);
+  }
+  return { wrong, scores };
+}
+
+async function tutorAsk(student, materialId, question, lang = 'en', image = null) {
+  if ((!question || !String(question).trim()) && !image) throw new ApiError(400, 'Ask something first!');
 
   const pack = packDetail(student, materialId); // group/visibility guards run here
 
   const note = db.prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1').get(student.id);
+  const { wrong } = weakSpotsProfile(student.id, student.school_id);
   const history = db
     .prepare('SELECT role, text FROM ai_tutor WHERE material_id = ? AND student_id = ? ORDER BY id')
     .all(materialId, student.id);
@@ -502,16 +540,32 @@ async function tutorAsk(student, materialId, question, lang = 'en') {
     pack.pack.summary ? `Course explainer:\n${pack.pack.summary}` : '',
     pack.pack.keyTopics?.length ? `Key topics: ${pack.pack.keyTopics.join(', ')}` : '',
     note ? `IMPORTANT personalization for THIS student from their teacher: ${note.note}` : '',
+    Object.keys(wrong).length
+      ? `This student got these wrong recently (connect your explanation to them when relevant): ${Object.entries(wrong).map(([q, w]) => `${q} (×${w.count})`).join(' | ')}`
+      : '',
   ].filter(Boolean).join('\n\n');
 
-  const parts = [
-    { text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}` },
-  ];
+  const img = parseChatImage(image);
+  const parts = [];
+  if (img) {
+    parts.push({
+      text:
+        'The student photographed a page (their lesson book, worksheet, or handwritten work — it may be messy ' +
+        'handwriting, Arabic or English). Read it carefully, then explain it clearly for this student, ' +
+        'connected to the lesson material. ' + (question ? `The student asks: ${question}` : 'Explain the whole page.'),
+    });
+    parts.push({ inline_data: { mime_type: img.mime, data: img.data } });
+    parts.push({ text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}` });
+  } else {
+    parts.push({
+      text: `COURSE MATERIAL:\n${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${roleLabel[m.role]}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT QUESTION: ${question}`,
+    });
+  }
 
   const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + LANG_LINE });
 
   const ins = db.prepare('INSERT INTO ai_tutor (material_id, student_id, role, text) VALUES (?, ?, ?, ?)');
-  ins.run(materialId, student.id, 'student', String(question).slice(0, 2000));
+  ins.run(materialId, student.id, 'student', String(question || '[sent a photo of a lesson page]').slice(0, 2000));
   ins.run(materialId, student.id, 'ai', answer);
 
   return { answer };
@@ -688,65 +742,69 @@ function packDetail(user, packId) {
 // ===== General AI assistant: a cross-course study coach for the student =====
 const COACH_SYSTEM =
   'You are the student personal study coach inside a school portal. You can see ALL the course ' +
-  'packs of the student school, their summaries, and the student quiz attempts including which ' +
-  'questions they got wrong. Your job: (1) when asked, explain any topic from their courses at a ' +
-  'student level; (2) proactively point out what the student seems weak at based on their wrong ' +
-  'answers and tell them exactly what to study next, in a short prioritized list; ' +
-  '(3) keep answers under ~200 words, concrete, friendly, no markdown symbols. ' +
+  'packs of the student school, their summaries, the student quiz attempts including which ' +
+  'questions they got wrong and their scores, and a WEAKNESS PROFILE of what this student keeps missing. ' +
+  'Your job: (1) when asked, explain any topic from their courses at a student level; ' +
+  '(2) proactively point out what the student seems weak at — lead study advice with their weakest ' +
+  'topics first and be specific about which questions/topics keep tripping them up; ' +
+  '(3) when the student sends a photo of a page, read it (printed or messy handwriting, Arabic or English) ' +
+  'and explain it, connecting it to their weak areas where relevant; ' +
+  '(4) keep answers under ~200 words, concrete, friendly, no markdown symbols. ' +
   'If asked about something outside their courses, gently steer back to their material.';
 
-function coachWeakSpots(studentId, schoolId) {
-  // flatten the wrong questions from recent attempts into a weakness list
-  const rows = db
-    .prepare(
-      `SELECT a.detail, q.title AS quiz_title
-         FROM quiz_attempts a JOIN quizzes q ON q.id = a.quiz_id
-         JOIN courses c ON c.id = q.course_id
-        WHERE a.student_id = ? AND c.school_id = ? ORDER BY a.id DESC LIMIT 20`
-    )
-    .all(studentId, schoolId);
-  const wrong = [];
-  for (const row of rows) {
-    let detail = [];
-    try { detail = JSON.parse(row.detail || '[]'); } catch { detail = []; }
-    for (const r of detail) {
-      if (!r.correct && r.prompt) wrong.push(`${r.prompt} (from ${row.quiz_title})`);
-    }
-  }
-  return wrong.slice(0, 15);
-}
-
-async function coachAsk(student, question, lang = 'en') {
-  if (!question || !String(question).trim()) throw new ApiError(400, 'Ask something first!');
+async function coachAsk(student, question, lang = 'en', image = null) {
+  if ((!question || !String(question).trim()) && !image) throw new ApiError(400, 'Ask something first!');
 
   const packs = listPacks(student); // school scoping runs inside
-  const weak = coachWeakSpots(student.id, student.school_id);
+  const { wrong, scores } = weakSpotsProfile(student.id, student.school_id);
   const note = db.prepare('SELECT note FROM learning_notes WHERE student_id = ? ORDER BY id DESC LIMIT 1').get(student.id);
   const history = db
     .prepare('SELECT role, text FROM ai_coach WHERE student_id = ? ORDER BY id')
     .all(student.id);
 
+  const weakness = Object.keys(wrong).length
+    ? `WEAKNESS PROFILE (questions missed, with counts — focus here first):\n${Object.entries(wrong)
+        .sort((a, b) => b[1].count - a[1].count)
+        .map(([q, w]) => `- "${q}" from ${w.quiz} (missed ×${w.count})`)
+        .join('\n')}`
+    : 'No wrong answers on record yet — no known weak spots.';
+  const recent = scores.length ? `RECENT PAPER RESULTS:\n${scores.map((s) => '- ' + s).join('\n')}` : '';
+
   const context = [
     packs.length
       ? `THE STUDENT LESSONS:\n${packs.map((p) => `- ${p.title} (${p.subject_name || 'no subject'}, teacher ${p.teacher_name}): ${p.summary || 'no summary yet'}`).join('\n')}`
       : 'The student has no course packs yet — give general study help and encourage them.',
-    weak.length
-      ? `QUESTIONS THE STUDENT GOT WRONG RECENTLY (weak spots):\n${weak.map((w) => `- ${w}`).join('\n')}`
-      : 'No wrong answers on record yet — no known weak spots.',
+    weakness,
+    recent,
     note ? `IMPORTANT personalization from the student teacher: ${note.note}` : '',
   ].filter(Boolean).join('\n\n');
 
-  const parts = [
-    {
+  const img = parseChatImage(image);
+  const parts = [];
+  if (img) {
+    parts.push({
+      text:
+        'The student photographed a page (lesson book, worksheet, or handwritten notes — possibly messy ' +
+        'handwriting, Arabic or English). Read it and explain it clearly for this student. Use the weakness ' +
+        'profile: end with one or two sentences on how the page relates to what they should focus on. ' +
+        (question ? `The student asks: ${question}` : 'Explain the whole page.'),
+    });
+    parts.push({ inline_data: { mime_type: img.mime, data: img.data } });
+    parts.push({
+      text:
+        `${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${m.role === 'student' ? 'Student' : 'Coach'}: ${m.text}`).join('\n') || '(new conversation)'}`,
+    });
+  } else {
+    parts.push({
       text:
         `${context}\n\nRECENT CHAT:\n${history.slice(-8).map((m) => `${m.role === 'student' ? 'Student' : 'Coach'}: ${m.text}`).join('\n') || '(new conversation)'}\n\nSTUDENT MESSAGE: ${question}`,
-    },
-  ];
+    });
+  }
 
   const answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + LANG_LINE });
 
   const ins = db.prepare('INSERT INTO ai_coach (student_id, role, text) VALUES (?, ?, ?)');
-  ins.run(student.id, 'student', String(question).slice(0, 2000));
+  ins.run(student.id, 'student', String(question || '[sent a photo of a page]').slice(0, 2000));
   ins.run(student.id, 'ai', answer);
 
   return { answer };
@@ -802,6 +860,7 @@ Available actions:
 - create_subject { name, group_name } — group_name must EXACTLY match a group from the school state
 - create_staff { name, role } — role is "teacher" or "admin", creates account with credentials
 - create_student_account { name, group_name?, login_id?, password? } — create a student account (auto-generates user ID and password if not specified)
+- create_students_batch { names: [...], group_name? } — create a student account for EVERY name in the list (use when the admin sends a photo of a name list and asks to create the accounts). One account per name, exactly as written.
 - set_role { member_name_or_id, role } — find the member by name or login_id from the state
 - remove_member { member_name_or_id } — delete the member
 - adjust_points { member_name_or_id, amount, reason } — give or take points
@@ -819,9 +878,13 @@ Admin says: "how many students do I have?"
 → {"action":null,"reply":"Based on the school state, you have X students."}
 
 When they ask a QUESTION, return action=null and answer using the school data.
+If a PHOTO is attached, read it first (it may be handwritten, Arabic or English):
+- a list of student names + the admin wants accounts → create_students_batch with EVERY name, exactly as written
+- a list of teachers/staff → create them with create_staff (one per name, replying with every credential)
+- any other document (schedule, price list, report) → summarize it in the reply
 Always reply in the same language the admin wrote in.`;
 
-function adminAssistant(admin, { message, history = [] }) {
+function adminAssistant(admin, { message, history = [], image = null }) {
   if (admin.role !== 'admin') throw new ApiError(403, 'Admins only');
 
   const groups = db.prepare('SELECT id, name FROM groups ORDER BY name').all();
@@ -838,11 +901,20 @@ function adminAssistant(admin, { message, history = [] }) {
     + 'Subjects: ' + JSON.stringify(subjects.map((s) => ({ id: s.id, name: s.name, group_name: s.group_name, teacher_name: s.teacher_name }))) + '\n'
     + 'Members: ' + JSON.stringify(members.map((m) => ({ id: m.id, login_id: m.login_id, name: m.name, role: m.role }))) + '\n'
     + 'Chat rooms: ' + JSON.stringify(rooms.map((r) => ({ id: r.id, name: r.name }))) + '\n\n'
-    + 'ADMIN MESSAGE: ' + message + '\n\n'
+    + 'ADMIN MESSAGE: ' + (message || '(no text — see the attached photo)') + '\n\n'
     + 'Recent history:\n' + historyText;
 
+  const img = parseChatImage(image);
+  const parts = img
+    ? [
+        { text: 'The admin attached a photo. Read it carefully (handwriting included, Arabic or English) and act on it together with the message below.' },
+        { inline_data: { mime_type: img.mime, data: img.data } },
+        { text: context },
+      ]
+    : [{ text: context }];
+
   return gemini.generateJson(
-    [{ text: context }],
+    parts,
     { system: ADMIN_SYSTEM + '\n\nAlways reply in the same language the admin wrote in.', json: true }
   );
 }
@@ -905,35 +977,18 @@ function executeAdminAction(admin, action, params) {
       return createStaff(admin, { name: params.name, role: params.role });
     }
     case 'create_student_account': {
-      const bcrypt = require('bcryptjs');
-      const password = params.password || (() => {
-        const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
-        const bytes = require('node:crypto').randomBytes(8);
-        let pw = '';
-        for (let i = 0; i < 8; i++) pw += chars[bytes[i] % chars.length];
-        return pw;
-      })();
-      const memberNo = db.nextMemberNo();
-      const loginId = params.login_id || memberNo.toLowerCase();
-      const info = db
-        .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id) VALUES (?, ?, 'student', ?, ?, ?, 1)")
-        .run(params.name, bcrypt.hashSync(password, 10), memberNo, loginId, password);
-      if (params.group_name) {
-        const grp = resolveGroup(admin, params.group_name);
-        db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(grp.id, info.lastInsertRowid);
-      }
-      // auto-create the parent account
-      const parentPassword = (() => {
-        const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
-        const bytes = require('node:crypto').randomBytes(8);
-        let pw = '';
-        for (let i = 0; i < 8; i++) pw += chars[bytes[i] % chars.length];
-        return pw;
-      })();
-      const parentLoginId = memberNo.toLowerCase() + '-p';
-      db.prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id, child_id) VALUES (?, ?, 'parent', ?, ?, ?, 1, ?)")
-        .run('Parent of ' + params.name, bcrypt.hashSync(parentPassword, 10), db.nextMemberNo(), parentLoginId, parentPassword, info.lastInsertRowid);
-      return { reply: 'Student account created — ID: ' + loginId + ', password: ' + password + '. Parent login: ' + parentLoginId + ', password: ' + parentPassword, data: { id: info.lastInsertRowid, name: params.name, loginId, password } };
+      const r = createStudentAccount(admin, params);
+      return { reply: 'Student account created — ID: ' + r.loginId + ', password: ' + r.password + '. Parent login: ' + r.parentLoginId + ', password: ' + r.parentPassword, data: r };
+    }
+    case 'create_students_batch': {
+      const names = (Array.isArray(params.names) ? params.names : []).map((n) => String(n).trim()).filter(Boolean);
+      if (!names.length) return { reply: 'No names found in the photo — try a clearer photo or type the names.' };
+      const results = names.map((name) => createStudentAccount(admin, { ...params, name }));
+      const lines = results.map((r, i) => `${i + 1}. ${names[i]} — ID: ${r.loginId}, password: ${r.password} (parent: ${r.parentLoginId} / ${r.parentPassword})`);
+      return {
+        reply: `Created ${results.length} student accounts from the photo:\n` + lines.join('\n'),
+        data: { accounts: results.map((r, i) => ({ name: names[i], ...r })) },
+      };
     }
     case 'set_role': {
       const member = resolveMember(admin, params.member_name_or_id || params.member_name || params.member_id);
@@ -965,6 +1020,35 @@ function executeAdminAction(admin, action, params) {
 function kick(admin, userId) {
   const adminSvc = require('./admin.service');
   return adminSvc.kick(admin, userId);
+}
+
+// one student + an auto-created parent account (shared by single + photo-batch creation)
+function createStudentAccount(admin, { name, group_name, login_id, password }) {
+  if (!name || !String(name).trim()) throw new ApiError(400, 'The student needs a name');
+  name = String(name).trim();
+  const bcrypt = require('bcryptjs');
+  const pw = () => {
+    const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+    const bytes = require('node:crypto').randomBytes(8);
+    let out = '';
+    for (let i = 0; i < 8; i++) out += chars[bytes[i] % chars.length];
+    return out;
+  };
+  password = password || pw();
+  const memberNo = db.nextMemberNo();
+  const loginId = login_id || memberNo.toLowerCase();
+  const info = db
+    .prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id) VALUES (?, ?, 'student', ?, ?, ?, 1)")
+    .run(name, bcrypt.hashSync(password, 10), memberNo, loginId, password);
+  if (group_name) {
+    const grp = resolveGroup(admin, group_name);
+    db.prepare('UPDATE users SET group_id = ? WHERE id = ?').run(grp.id, info.lastInsertRowid);
+  }
+  const parentPassword = pw();
+  const parentLoginId = memberNo.toLowerCase() + '-p';
+  db.prepare("INSERT INTO users (name, password_hash, role, member_no, login_id, initial_password, school_id, child_id) VALUES (?, ?, 'parent', ?, ?, ?, 1, ?)")
+    .run('Parent of ' + name, bcrypt.hashSync(parentPassword, 10), db.nextMemberNo(), parentLoginId, parentPassword, info.lastInsertRowid);
+  return { id: info.lastInsertRowid, name, loginId, password, parentLoginId, parentPassword };
 }
 
 function setRole(admin, userId, role) {

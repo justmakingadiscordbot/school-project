@@ -148,8 +148,11 @@
       <div class="msg-list chat-flow" id="admin-ai-list" style="min-height:8rem;max-height:16rem;border:1.5px solid var(--border);border-radius:14px;padding:.8rem"></div>
       <div class="chat-composer" style="border:0;padding:0;margin-top:.6rem">
         <input type="text" id="admin-ai-input" placeholder="e.g. create a group called Secondary 2…" autocomplete="off" />
+        <button class="btn btn-ghost btn-sm" id="admin-ai-photo-btn" title="Photograph a list">Photo</button>
+        <input type="file" id="admin-ai-photo-file" accept="image/*" hidden />
         <button class="btn btn-primary" id="admin-ai-send">Send</button>
       </div>
+      <p class="practice-hint" id="admin-ai-photo-note" hidden></p>
     </section>
 </main>
 

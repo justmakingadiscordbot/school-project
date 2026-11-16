@@ -83,11 +83,11 @@
       return;
     }
     const question = input.value.trim();
-    if (!question) return;
+    if (!question && !pendingImage) return;
     input.value = '';
     const sendBtn = form.querySelector('button[type=submit]');
     sendBtn.disabled = true;
-    render((await API.get('/ai/coach').catch(() => [])).concat([{ role: 'student', text: question, created_at: '…sent' }]));
+    render((await API.get('/ai/coach').catch(() => [])).concat([{ role: 'student', text: question || '[sent a photo of a page]', created_at: '…sent' }]));
     const pending = document.createElement('div');
     pending.className = 'chat-row';
     pending.innerHTML = '<span class="chat-avatar">AI</span><div class="chat-bubble"><span class="chat-who">Study coach</span><span class="muted"></span></div>';
@@ -95,7 +95,10 @@
     list.appendChild(pending);
     list.scrollTop = list.scrollHeight;
     try {
-      await API.post('/ai/coach', { question });
+      await API.post('/ai/coach', { question, image: pendingImage });
+      pendingImage = null;
+      photoNote.hidden = true;
+      photoFile.value = '';
       render(await API.get('/ai/coach'));
     } catch (err) {
       pending.querySelector('.muted').textContent = `Could not answer: ${err.message}. Press send again to retry.`;
@@ -108,6 +111,26 @@
     e.preventDefault();
     send();
   });
+
+  // photo of a lesson page: the coach reads it and explains it, personalized
+  let pendingImage = null;
+  const photoBtn = document.getElementById('coach-photo-btn');
+  const photoFile = document.getElementById('coach-photo-file');
+  const photoNote = document.getElementById('coach-photo-note');
+  if (photoBtn && photoFile) {
+    photoBtn.addEventListener('click', () => photoFile.click());
+    photoFile.addEventListener('change', async () => {
+      const f = photoFile.files[0];
+      if (!f) return;
+      try {
+        pendingImage = await API.imageToDataUrl(f);
+        photoNote.hidden = false;
+        photoNote.textContent = 'Photo attached — it will be read and explained. Press Send.';
+      } catch {
+        API.toast('Could not read that photo', 'err');
+      }
+    });
+  }
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); send(); }
   });

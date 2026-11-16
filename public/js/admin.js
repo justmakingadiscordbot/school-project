@@ -430,67 +430,7 @@
       const r = await API.post('/messages/groups', body);
       API.toast(`Room "${r.name}" created!`, 'gold');
       e.target.reset();
-    
-  // ---------- AI admin assistant ----------
-  const aiList = document.getElementById('admin-ai-list');
-  const aiInput = document.getElementById('admin-ai-input');
-  const aiSend = document.getElementById('admin-ai-send');
-  const aiHistory = [];
-  let aiBusy = false;
-
-  function aiRender(msgs) {
-    aiList.innerHTML = msgs.map((m) => {
-      const mine = m.role === 'admin';
-      return `<div class="chat-row ${mine ? 'me' : ''}">
-        <div class="chat-bubble ${mine ? 'mine' : ''}">
-          <span class="chat-who">${mine ? 'You' : 'AI Assistant'}</span>
-          ${esc(m.text)}
-        </div>
-      </div>`;
-    }).join('') || '<p class="muted">Type what you want to do — the AI handles it.</p>';
-    aiList.scrollTop = aiList.scrollHeight;
-  }
-
-  aiSend.addEventListener('click', async () => {
-    if (aiBusy) return;
-    const msg = aiInput.value.trim();
-    if (!msg) return;
-    aiInput.value = '';
-    aiBusy = true;
-    aiSend.disabled = true;
-    aiHistory.push({ role: 'admin', message: msg });
-    aiRender([{ role: 'admin', text: msg }]);
-
-    try {
-      const r = await API.post('/ai/admin-assistant', { message: msg, history: aiHistory.slice(-8) });
-      const reply = r.reply || r.message || 'Done.';
-      aiHistory.push({ role: 'ai', reply });
-      if (r.action) {
-        const exec = await API.post('/ai/admin-assistant/execute', { action: r.action, params: r.parameters || r.params || {} });
-        const finalReply = exec.reply || exec.message || reply;
-        aiHistory.push({ role: 'ai', reply: finalReply });
-        aiRender([{ role: 'ai', text: finalReply }]);
-        await refreshTree();
-        await loadRoster();
-      } else {
-        aiRender([{ role: 'ai', text: reply }]);
-      }
-    } catch (err) {
-      aiHistory.push({ role: 'ai', reply: err.message });
-      aiRender([{ role: 'ai', text: err.message }]);
-    }
-    aiBusy = false;
-    aiSend.disabled = false;
-    aiList.scrollTop = aiList.scrollHeight;
-  });
-
-  aiInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); aiSend.click(); }
-  });
-
-  aiRender([]);
-
-  syncRoomForm();
+      await refreshTree();
       await loadRooms();
     } catch (err) { API.toast(err.message, 'err'); }
   });
@@ -635,18 +575,42 @@
     aiList.scrollTop = aiList.scrollHeight;
   }
 
+  // photo of a list (students, teachers…) — the AI reads it and acts on it
+  let aiPendingImage = null;
+  const aiPhotoBtn = document.getElementById('admin-ai-photo-btn');
+  const aiPhotoFile = document.getElementById('admin-ai-photo-file');
+  const aiPhotoNote = document.getElementById('admin-ai-photo-note');
+  if (aiPhotoBtn && aiPhotoFile) {
+    aiPhotoBtn.addEventListener('click', () => aiPhotoFile.click());
+    aiPhotoFile.addEventListener('change', async () => {
+      const f = aiPhotoFile.files[0];
+      if (!f) return;
+      try {
+        aiPendingImage = await API.imageToDataUrl(f);
+        aiPhotoNote.hidden = false;
+        aiPhotoNote.textContent = 'Photo attached — the AI will read it (names, lists, anything). Press Send.';
+      } catch {
+        API.toast('Could not read that photo', 'err');
+      }
+    });
+  }
+
   aiSend.addEventListener('click', async () => {
     if (aiBusy) return;
     const msg = aiInput.value.trim();
-    if (!msg) return;
+    if (!msg && !aiPendingImage) return;
+    const sentText = msg || '[sent a photo]';
     aiInput.value = '';
     aiBusy = true;
     aiSend.disabled = true;
-    aiHistory.push({ role: 'admin', message: msg });
-    aiRender([{ role: 'admin', text: msg }]);
+    aiHistory.push({ role: 'admin', message: sentText });
+    aiRender([{ role: 'admin', text: sentText }]);
 
     try {
-      const r = await API.post('/ai/admin-assistant', { message: msg, history: aiHistory.slice(-8) });
+      const r = await API.post('/ai/admin-assistant', { message: msg, history: aiHistory.slice(-8), image: aiPendingImage });
+      aiPendingImage = null;
+      if (aiPhotoNote) aiPhotoNote.hidden = true;
+      if (aiPhotoFile) aiPhotoFile.value = '';
       const reply = r.reply || r.message || 'Done.';
       aiHistory.push({ role: 'ai', reply });
       if (r.action) {

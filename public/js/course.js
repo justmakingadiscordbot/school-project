@@ -125,12 +125,15 @@
     return `
       <div class="panel-card tutor-panel">
         <h2>AI assistant</h2>
-        <p class="muted" style="margin-bottom:.7rem">Ask anything about this lesson — it only answers from the lesson material and your teacher's notes.</p>
+        <p class="muted" style="margin-bottom:.7rem">Ask anything about this lesson — or photograph a page of your book and it explains it for you.</p>
         <div class="msg-list chat-flow" id="tutor-list"></div>
         <div class="chat-composer">
           <input type="text" id="tutor-q" placeholder="Ask about this lesson…" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="tutor-photo-btn" title="Photograph a lesson page">Photo</button>
+          <input type="file" id="tutor-photo-file" accept="image/*" hidden />
           <button class="btn btn-primary" id="tutor-send">Send</button>
         </div>
+        <p class="practice-hint" id="tutor-photo-note" hidden></p>
       </div>`;
   }
 
@@ -138,6 +141,24 @@
     if (!isStudent) return;
     const listBox = document.getElementById('tutor-list');
     if (!listBox) return;
+    let pendingImage = null;
+    const photoBtn = document.getElementById('tutor-photo-btn');
+    const photoFile = document.getElementById('tutor-photo-file');
+    const photoNote = document.getElementById('tutor-photo-note');
+    if (photoBtn && photoFile) {
+      photoBtn.addEventListener('click', () => photoFile.click());
+      photoFile.addEventListener('change', async () => {
+        const f = photoFile.files[0];
+        if (!f) return;
+        try {
+          pendingImage = await API.imageToDataUrl(f);
+          photoNote.hidden = false;
+          photoNote.textContent = 'Photo attached — it will be read and explained. Press Send.';
+        } catch {
+          API.toast('Could not read that photo', 'err');
+        }
+      });
+    }
     const render = (msgs) => {
       let last = null;
       listBox.innerHTML =
@@ -164,18 +185,24 @@
       const input = document.getElementById('tutor-q');
       const button = document.getElementById('tutor-send');
       const question = input.value.trim();
-      if (!question) return;
+      if (!question && !pendingImage) return;
       input.value = '';
       button.disabled = true;
-      render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: question, created_at: '…sent' }]));
+      const sentText = question || '[sent a photo of a lesson page]';
+      render((await API.get(`/ai/materials/${packId}/tutor`)).concat([{ role: 'student', text: sentText, created_at: '…sent' }]));
       const pending = document.createElement('div');
       pending.className = 'chat-row';
       pending.innerHTML = `<span class="chat-avatar">TA</span><div class="chat-bubble"><span class="chat-who">Assistant</span><span class="muted"></span></div>`;
-      pending.querySelector('.muted').textContent = 'Writing the answer… this can take a short while.';
+      pending.querySelector('.muted').textContent = pendingImage
+        ? 'Reading the photo and writing the explanation… this can take a short while.'
+        : 'Writing the answer… this can take a short while.';
       document.getElementById('tutor-list').appendChild(pending);
       document.getElementById('tutor-list').scrollTop = document.getElementById('tutor-list').scrollHeight;
       try {
-        await API.post(`/ai/materials/${packId}/tutor`, { question, lang: 'en' });
+        await API.post(`/ai/materials/${packId}/tutor`, { question, lang: 'en', image: pendingImage });
+        pendingImage = null;
+        photoNote.hidden = true;
+        photoFile.value = '';
         render(await API.get(`/ai/materials/${packId}/tutor`));
       } catch (err) {
         API.toast(err.message, 'err');

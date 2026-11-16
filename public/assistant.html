@@ -28,8 +28,11 @@
         <div class="msg-list chat-flow" id="coach-list"></div>
         <form id="coach-form" class="chat-composer">
           <input type="text" id="coach-q" placeholder="Ask anything — or say “what should I study?”" autocomplete="off" />
+          <button class="btn btn-ghost btn-sm" type="button" id="coach-photo-btn" title="Photograph a lesson page">Photo</button>
+          <input type="file" id="coach-photo-file" accept="image/*" hidden />
           <button class="btn btn-primary" type="submit">Send</button>
         </form>
+        <p class="practice-hint" id="coach-photo-note" hidden></p>
       </section>
     </section>
   </main>

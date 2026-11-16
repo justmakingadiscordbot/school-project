@@ -63,7 +63,29 @@ const API = (() => {
     return `${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(t)}`;
   }
 
-  return { get, post, patch, del, authedUrl, user, token, saveSession, clearSession, requireLogin, ...UI() };
+  // shrink a photo before upload (fast uploads, small AI payloads) — returns a JPEG data URL
+  function imageToDataUrl(file, max = 1024) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  return { get, post, patch, del, authedUrl, imageToDataUrl, user, token, saveSession, clearSession, requireLogin, ...UI() };
 })();
 
 
