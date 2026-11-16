@@ -108,6 +108,10 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     '  {"figure":"incline","angle":30,"labels":{"weight":"W","normal":"N","friction":"f","base":"5 m"}}\n' +
     '  {"figure":"bearing","rays":[{"bearing":40,"label":"N 40° E"},{"bearing":130,"label":"130°","color":"#1565c0"}]}\n' +
     '  {"figure":"sector","radius":5,"angle":72,"labels":{"radius":"5 cm","arc":"? cm","angle":"72°"}}\n' +
+    '  {"figure":"graph","xRange":[-4,4],"functions":[{"type":"parabola","a":1,"b":0,"c":-4,"label":"y = x² − 4"}],"points":[[-2,0,"(−2, 0)"]]}\n' +
+    '  {"figure":"graph","xRange":[-1,5],"functions":[{"slope":2,"intercept":1,"label":"y = 2x + 1"},{"slope":-1,"intercept":7,"label":"y = −x + 7","color":"#1565c0"}],"intersections":true}\n' +
+    '  {"figure":"graph","xRange":[0,3],"functions":[{"slope":1,"intercept":0,"label":"y = x"}],"shade":[0,2]}\n' +
+    '  graph curves: type "line" (slope, intercept), "parabola" (a, b, c), or "abs" (b, c). Use "intersections":true to mark where two lines meet, and "shade":[x1,x2] to fill the area under the first curve — perfect for algebra and statistics questions.\n' +
     '  Triangles also accept "cevian":{"from":"A","type":"altitude"|"median"|"bisector","label":"H"} to draw a construction line inside the triangle. ' +
     'For a custom shape none of these cover, fall back to {"elements":[…]} blocks (polygon/line/ray/circle/rect/angle/label/point) — the portal draws them as declared.\n' +
     '  Triangle keys: sides may be given as any two of AB/BC/CA (order-insensitive) plus an included angle or rightAngle: "A"|"B"|"C". ' +

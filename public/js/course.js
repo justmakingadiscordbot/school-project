@@ -395,6 +395,10 @@
         const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
         inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${dash} ${arrow}/>`;
         if (el.arrow === 'both') inner = inner.replace(markerOnce(uid), markerBoth(uid));
+      } else if (el.t === 'polyline' && Array.isArray(el.pts) && el.pts.length > 1) {
+        // dense sampled curve (function graphs) — exact samples joined as a path
+        const d = el.pts.map((p, i) => `${i ? 'L' : 'M'} ${num(p)[0].toFixed(1)} ${num(p)[1].toFixed(1)}`).join(' ');
+        inner += `<path d="${d}" fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
       } else if (el.t === 'circle' && el.c && el.r) {
         const c = num(el.c, true);
         inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;

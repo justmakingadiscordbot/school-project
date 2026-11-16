@@ -61,6 +61,9 @@
           const f = num(el.from), t = num(el.to);
           const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
           inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${dash} ${arrow}/>`;
+        } else if (el.t === 'polyline') {
+          const d = el.pts.map((p, i) => `${i ? 'L' : 'M'} ${num(p)[0].toFixed(1)} ${num(p)[1].toFixed(1)}`).join(' ');
+          inner += `<path d="${d}" fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
         } else if (el.t === 'circle') {
           const c = num(el.c);
           inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${el.r}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
@@ -112,6 +115,10 @@
       ['Angle of elevation — 32°', { figure: 'elevation', angle: 32, distance: 8, labels: { angle: '32°', distance: '50 m', height: '? m', sight: 'line of sight' } }],
       ['Compass bearings', { figure: 'bearing', rays: [ { bearing: 40, label: 'N 40° E' }, { bearing: 130, label: '130°', color: '#1565c0' } ] }],
       ['Axes — y = 2x + 1', { figure: 'axes', xRange: [-1, 5], yRange: [-1, 11], line: { slope: 2, intercept: 1 }, points: [[2, 5, 'P(2, 5)']] }],
+      ['Graph — parabola y = x² − 4', { figure: 'graph', xRange: [-4, 4], functions: [ { type: 'parabola', a: 1, b: 0, c: -4, label: 'y = x² − 4' } ], points: [[-2, 0, '(−2, 0)', -14, 12], [2, 0, '(2, 0)', 14, 12]] }],
+      ['Graph — two lines intersecting', { figure: 'graph', xRange: [-1, 5], functions: [ { slope: 2, intercept: 1, label: 'y = 2x + 1' }, { slope: -1, intercept: 7, label: 'y = −x + 7', color: '#1565c0' } ], intersections: true }],
+      ['Graph — shaded area under y = x', { figure: 'graph', xRange: [0, 3], yRange: [-1, 4], functions: [ { slope: 1, intercept: 0, label: 'y = x' } ], shade: [0, 2], shadeColor: '#f9a825' }],
+      ['Graph — absolute value', { figure: 'graph', xRange: [-5, 5], functions: [ { type: 'abs', b: 1, c: -2, label: 'y = |x − 1| − 2' } ] }],
       ['Regular pentagon — side 4', { figure: 'polygon', sides: 5, side: 4, labels: { side: '4 cm' } }],
       ['Regular hexagon — side 3', { figure: 'polygon', sides: 6, side: 3, labels: { side: '3 cm' } }],
       ['Measured segment — 8 cm', { figure: 'segment', length: 8, label: '8 cm', from: 'A', to: 'B' }],

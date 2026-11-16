@@ -122,6 +122,13 @@
     return Number.isFinite(n) && n > 0 ? n : null;
   }
 
+  // signed numbers (graph slopes/intercepts can be negative — measurements can't)
+  function numAny(v) {
+    if (v == null || v === '?' || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
   // angle marks from the true geometry: arc between the two adjacent edges
   function angleElement(V, P, Q, text, opts = {}) {
     return { t: 'angle', at: V, b1: P, b2: Q, text, ...(opts.square ? { square: true } : {}), ...(opts.color ? { color: opts.color } : {}) };
@@ -311,7 +318,7 @@
         angleElement(V, p1, p2, spec.label || (theta + '°'), { square: Math.abs(theta - 90) < 0.5 }),
       ];
       const bis = polar(theta / 2, L * 0.62);
-      els.push({ t: 'label', x: bis[0], y: bis[1], ldx: 14, ldy: -6, text: spec.label || (theta + '°'), color: '#e8a020' });
+      // the renderer already labels the arc at its bisector — no second label needed
       if (spec.vertexLabel) els.push({ t: 'point', at: V, label: spec.vertexLabel, dx: -14, dy: -8 });
       return { pts: [[-0.2, -0.2], [L + 0.3, L + 0.3]], els };
     },
@@ -489,17 +496,17 @@
 
     // inclined plane: wedge with slope angle θ, block on the slope, weight/normal/friction arrows
     incline(spec) {
-      const th = num(spec.angle) || 30, L = 6.5;
+      const th = num(spec.angle) || 30, L = 5;
       const h = L * Math.tan(th * DEG);
       const wedge = [[0, 0], [L, 0], [0, h]];
       const els = [{ t: 'polygon', pts: wedge, fill: true }];
-      els.push(angleElement([L, 0], [0, 0], [0, h], num(spec.angle) + '°'));
+      els.push(angleElement([L, 0], [0, 0], [0, h], null));
       // block on the slope, rotated to match exactly
       const slopeDir = unit(sub([L, 0], [0, h])); // down-slope
       const n = [-slopeDir[1], slopeDir[0]]; // outward from the wedge (up away from the slope)
-      const t = num(spec.blockPos) != null ? Math.min(Math.max(num(spec.blockPos), 0.15), 0.85) : 0.55;
-      const c = add(add([0, h], mul(sub([L, 0], [0, h]), t)), mul(n, num(spec.blockSize) ? 0.45 : 0.5));
-      const bw = num(spec.blockSize) || 0.9, bh = bw * 0.6;
+      const t = num(spec.blockPos) != null ? Math.min(Math.max(num(spec.blockPos), 0.15), 0.8) : 0.45;
+      const bw = num(spec.blockSize) || 1.15, bh = bw * 0.62;
+      const c = add(add([0, h], mul(sub([L, 0], [0, h]), t)), mul(n, bh / 2));
       const corners = [
         add(add(c, mul(slopeDir, bw / 2)), mul(n, bh / 2)),
         add(sub(c, mul(slopeDir, bw / 2)), mul(n, bh / 2)),
@@ -507,18 +514,93 @@
         add(add(c, mul(slopeDir, bw / 2)), mul(n, -bh / 2)),
       ];
       els.push({ t: 'polygon', pts: corners, fill: true });
-      const arm = 1.9;
+      const arm = 1.35;
       els.push({ t: 'ray', from: c, to: sub(c, [0, arm]), arrow: 'end', color: '#6b7d6b' }); // weight: straight down
       els.push({ t: 'ray', from: c, to: add(c, mul(n, arm)), arrow: 'end', color: '#1565c0' }); // normal
-      els.push({ t: 'ray', from: c, to: add(c, mul(slopeDir, -arm * 0.7)), arrow: 'end', color: '#c62828' }); // friction: UP-slope (opposes sliding)
-      els.push({ t: 'label', x: sub(c, [0, arm])[0], y: sub(c, [0, arm])[1], ldx: 0, ldy: 18, text: spec.labels?.weight || 'W', color: '#6b7d6b' });
-      els.push({ t: 'label', x: add(c, mul(n, arm))[0], y: add(c, mul(n, arm))[1], ldx: 18, ldy: -10, text: spec.labels?.normal || 'N', color: '#1565c0' });
-      els.push({ t: 'label', x: add(c, mul(slopeDir, -arm * 0.7))[0], y: add(c, mul(slopeDir, -arm * 0.7))[1], ldx: 16, ldy: -12, text: spec.labels?.friction || 'f', color: '#c62828' });
+      els.push({ t: 'ray', from: c, to: add(c, mul(slopeDir, -arm * 0.75)), arrow: 'end', color: '#c62828' }); // friction: UP-slope (opposes sliding)
+      els.push({ t: 'label', x: sub(c, [0, arm])[0], y: sub(c, [0, arm])[1], ldx: 0, ldy: 17, text: spec.labels?.weight || 'W', color: '#6b7d6b' });
+      els.push({ t: 'label', x: add(c, mul(n, arm))[0], y: add(c, mul(n, arm))[1], ldx: 17, ldy: -9, text: spec.labels?.normal || 'N', color: '#1565c0' });
+      els.push({ t: 'label', x: add(c, mul(slopeDir, -arm * 0.75))[0], y: add(c, mul(slopeDir, -arm * 0.75))[1], ldx: -14, ldy: -11, text: spec.labels?.friction || 'f', color: '#c62828' });
+      // angle text placed along the interior bisector of the slope corner, clear of the edges
+      const bis = unit(add(unit(sub([0, 0], [L, 0])), unit(sub([0, h], [L, 0]))));
+      els.push({ t: 'label', x: sub([L, 0], mul(bis, 1.1))[0], y: sub([L, 0], mul(bis, 1.1))[1], ldx: 6, ldy: -2, text: spec.labels?.angle || (num(spec.angle) + '°'), color: '#e8a020' });
       els.push({ t: 'label', x: L * 0.35, y: 0, ldx: -18, ldy: 16, text: spec.labels?.base || '' });
-      return { pts: [[-1.4, -arm - 0.8], [L + 1.2, h + 1.6]], els };
+      return { pts: [[-1.2, -arm - 0.9], [L + 0.8, h + 1.3]], els };
     },
 
-    // compass bearing: N/E/S/W cross + one or more rays at true bearings (clockwise from north)
+    // function graph: axes + ticks + up to two curves (line / parabola / absolute value),
+    // exact intersection points, optional shaded area between curve and x-axis
+    graph(spec) {
+      const evalFn = (f, x) => {
+        if (f.type === 'parabola') {
+          const a = numAny(f.a) != null ? numAny(f.a) : 1, b = numAny(f.b) || 0, c = numAny(f.c) || 0;
+          return a * x * x + b * x + c;
+        }
+        if (f.type === 'abs') {
+          const b = numAny(f.b) || 0, c = numAny(f.c) || 0;
+          return Math.abs(x - b) + c;
+        }
+        return (numAny(f.slope) != null ? numAny(f.slope) : 1) * x + (numAny(f.intercept) || 0);
+      };
+      const fns = Array.isArray(spec.functions) && spec.functions.length ? spec.functions.slice(0, 2) : [{ slope: 1, intercept: 0 }];
+      const xr = spec.xRange || [-4, 4];
+      // sample first, then size y to the curves unless the caller fixed it
+      const step = num(spec.step) || 0.25;
+      const samples = fns.map(() => []);
+      let yLo = Infinity, yHi = -Infinity;
+      fns.forEach((f, i) => {
+        for (let x = xr[0]; x <= xr[1] + 1e-9; x += step) {
+          const y = evalFn(f, x);
+          if (!Number.isFinite(y) || Math.abs(y) > 400) continue;
+          samples[i].push([x, y]);
+          yLo = Math.min(yLo, y); yHi = Math.max(yHi, y);
+        }
+      });
+      const yr = spec.yRange || [Math.floor(Math.min(yLo, 0)) - 1, Math.ceil(Math.max(yHi, 0)) + 1];
+      const els = [
+        { t: 'ray', from: [xr[0] - 0.35, 0], to: [xr[1] + 0.35, 0], arrow: 'end' },
+        { t: 'ray', from: [0, yr[0] - 0.35], to: [0, yr[1] + 0.35], arrow: 'end' },
+        { t: 'label', x: xr[1] + 0.4, y: 0, ldx: 12, ldy: 12, text: 'x' },
+        { t: 'label', x: 0, y: yr[1] + 0.4, ldx: 14, ldy: 0, text: 'y' },
+      ];
+      const tickStep = num(spec.step) || 1;
+      for (let x = Math.ceil(xr[0] / tickStep) * tickStep; x <= xr[1]; x += tickStep) {
+        if (Math.abs(x) > 1e-9) els.push({ t: 'line', from: [x, -0.1], to: [x, 0.1] });
+      }
+      for (let y = Math.ceil(yr[0] / tickStep) * tickStep; y <= yr[1]; y += tickStep) {
+        if (Math.abs(y) > 1e-9) els.push({ t: 'line', from: [-0.1, y], to: [0.1, y] });
+      }
+      // shaded area between the first curve and the x-axis over [x1, x2]
+      if (spec.shade) {
+        const [x1, x2] = spec.shade;
+        const band = [[x1, 0]];
+        for (let x = x1; x <= x2 + 1e-9; x += step) band.push([x, evalFn(fns[0], x)]);
+        band.push([x2, 0]);
+        els.push({ t: 'polygon', pts: band, fill: true, color: spec.shadeColor || '#f9a825' });
+      }
+      // curves as dense polylines (exact samples → exact slope/shape)
+      fns.forEach((f, i) => {
+        els.push({ t: 'polyline', pts: samples[i], color: f.color || (i ? '#1565c0' : '#3d8b40'), dash: f.dash || false });
+        if (f.label) {
+          const end = samples[i][samples[i].length - 1] || [xr[1], 0];
+          els.push({ t: 'label', x: end[0], y: end[1], ldx: f.labelDx ?? 24, ldy: -8, text: f.label, color: f.color || (i ? '#1565c0' : '#3d8b40') });
+        }
+      });
+      // exact intersections (line/line and line/parabola solved algebraically)
+      if (spec.intersections && fns.length === 2) {
+        const [f1, f2] = fns;
+        const m1 = numAny(f1.slope) ?? 0, b1 = numAny(f1.intercept) || 0;
+        const m2 = numAny(f2.slope) ?? 0, b2 = numAny(f2.intercept) || 0;
+        if (f1.type !== 'parabola' && f2.type !== 'parabola' && Math.abs(m1 - m2) > 1e-9) {
+          const x = (b2 - b1) / (m1 - m2);
+          els.push({ t: 'point', at: [x, m1 * x + b1], label: `(${+x.toFixed(2)}, ${+(m1 * x + b1).toFixed(2)})`, dy: 16, dx: 0, color: '#c62828' });
+        }
+      }
+      for (const pt of (Array.isArray(spec.points) ? spec.points : [])) {
+        els.push({ t: 'point', at: [numAny(pt[0]) || 0, numAny(pt[1]) || 0], label: pt[2] || `(${pt[0]}, ${pt[1]})`, dy: pt[4] ?? 14, dx: pt[3] ?? 0 });
+      }
+      return { pts: [[xr[0] - 0.5, yr[0] - 0.5], [xr[1] + 0.5, yr[1] + 0.9]], els };
+    },
     bearing(spec) {
       const L = 1;
       const O = [0, 0];
