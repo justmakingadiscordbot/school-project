@@ -380,8 +380,8 @@
   function renderElementsSVG(spec, elements, W, H) {
     const uid = 'a' + Math.random().toString(36).slice(2, 8);
     const num = (v) => (Array.isArray(v) ? v.map((n) => Number(n) || 0) : [Number(v?.x) || 0, Number(v?.y) || 0]);
-    const SHAPE = 'stroke="#3d8b40" fill="#edf7ed" stroke-width="2.5" stroke-linejoin="round"';
-    const LINE = 'stroke="#17255c" stroke-width="2"';
+    const SHAPE = 'stroke="#4f46e5" fill="#eef0fe" stroke-width="2.5" stroke-linejoin="round"';
+    const LINE = 'stroke="#0d1321" stroke-width="2"';
 
     // angle arc between two arms at a vertex — the interior (smaller) angle
     function angleArc(v, a, b, r) {
@@ -416,7 +416,7 @@
       const dash = el.dash ? 'stroke-dasharray="6 4"' : '';
       if (el.t === 'polygon' && Array.isArray(el.pts) && el.pts.length >= 3) {
         const pts = el.pts.map((p) => num(p, true).join(',')).join(' ');
-        inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
+        inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
       } else if ((el.t === 'line' || el.t === 'ray') && el.from && el.to) {
         const f = num(el.from, true), t = num(el.to, true);
         const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
@@ -425,15 +425,15 @@
       } else if (el.t === 'polyline' && Array.isArray(el.pts) && el.pts.length > 1) {
         // dense sampled curve (function graphs) — exact samples joined as a path
         const d = el.pts.map((p, i) => `${i ? 'L' : 'M'} ${num(p)[0].toFixed(1)} ${num(p)[1].toFixed(1)}`).join(' ');
-        inner += `<path d="${d}" fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
+        inner += `<path d="${d}" fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
       } else if (el.t === 'circle' && el.c && el.r) {
         const c = num(el.c, true);
-        inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+        inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
       } else if (el.t === 'rect' && el.from && el.to) {
         const f = num(el.from, true), t = num(el.to, true);
         const x = Math.min(f[0], t[0]), y = Math.min(f[1], t[1]);
         const w = Math.abs(t[0] - f[0]), h = Math.abs(t[1] - f[1]);
-        inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#3d8b40'}" stroke-width="2.5"` : SHAPE}/>`;
+        inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
       } else if (el.t === 'angle' && el.at && el.b1 && el.b2) {
         const v = num(el.at, true), b1 = num(el.b1, true), b2 = num(el.b2, true);
         const { path } = angleArc(v, b1, b2, 14);
@@ -443,32 +443,32 @@
         const lp = [v[0] + bis[0] * 27, v[1] + bis[1] * 27];
         if (el.square) {
           // a real right angle gets the classic square marker — honest 90°
-          inner += `<path d="${rightSquare(v, b1, b2)}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+          inner += `<path d="${rightSquare(v, b1, b2)}" fill="none" stroke="${color || '#d97706'}" stroke-width="1.6"/>`;
         } else {
-          inner += `<path d="${path}" fill="none" stroke="${color || '#e8a020'}" stroke-width="1.6"/>`;
+          inner += `<path d="${path}" fill="none" stroke="${color || '#d97706'}" stroke-width="1.6"/>`;
         }
-        if (el.text) inner += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-family="Segoe UI" font-size="11" fill="${color || '#e8a020'}" font-weight="700" text-anchor="middle">${esc(el.text)}</text>`;
+        if (el.text) inner += `<text x="${lp[0].toFixed(1)}" y="${lp[1].toFixed(1)}" font-family="Segoe UI" font-size="11" fill="${color || '#d97706'}" font-weight="700" text-anchor="middle">${esc(el.text)}</text>`;
       } else if (el.t === 'label') {
-        inner += `<text x="${num([el.x, el.y], true)[0]}" y="${num([el.x, el.y], true)[1]}" font-family="Segoe UI" font-size="11.5" fill="${color || '#17255c'}" font-weight="700" text-anchor="middle">${esc(String(el.text ?? ''))}</text>`;
+        inner += `<text x="${num([el.x, el.y], true)[0]}" y="${num([el.x, el.y], true)[1]}" font-family="Segoe UI" font-size="11.5" fill="${color || '#0d1321'}" font-weight="700" text-anchor="middle">${esc(String(el.text ?? ''))}</text>`;
       } else if (el.t === 'point' && el.at) {
         const p = num(el.at, true);
-        inner += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color || '#17255c'}"/>`;
+        inner += `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${color || '#0d1321'}"/>`;
         if (el.label) {
           const lx = p[0] + (el.dx || 0), ly = p[1] + (el.dy ?? -10);
-          inner += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="12" fill="${color || '#1c2e1c'}" font-weight="700" text-anchor="middle">${esc(el.label)}</text>`;
+          inner += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="12" fill="${color || '#0d1321'}" font-weight="700" text-anchor="middle">${esc(el.label)}</text>`;
         }
       }
     }
 
     // faint blueprint dot grid behind the figure — technical-drawing feel
     const grid = spec.grid === false ? '' : `<pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-      <circle cx="8" cy="8" r="0.9" fill="#3d8b40" opacity="0.14"/>
+      <circle cx="8" cy="8" r="0.9" fill="#4f46e5" opacity="0.14"/>
     </pattern><rect width="${W}" height="${H}" fill="url(#${uid}-grid)"/>`;
 
     return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <marker id="${uid}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
-          <path d="M0,0 L7,3 L0,6 Z" fill="#17255c"/>
+          <path d="M0,0 L7,3 L0,6 Z" fill="#0d1321"/>
         </marker>
       </defs>
       ${grid}
@@ -485,14 +485,14 @@
     if (!vertices || vertices.length < 3) return '';
     const points = vertices.map((v) => `${v.x},${v.y}`).join(' ');
     let svg = `<svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg">`;
-    svg += `<polygon points="${points}" fill="#edf7ed" stroke="#3d8b40" stroke-width="2.5" stroke-linejoin="round"/>`;
+    svg += `<polygon points="${points}" fill="#eef0fe" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round"/>`;
     const cx = vertices.reduce((s, v) => s + v.x, 0) / vertices.length;
     const cy = vertices.reduce((s, v) => s + v.y, 0) / vertices.length;
     vertices.forEach((v) => {
       const dx = v.x - cx, dy = v.y - cy;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
       const lx = v.x + (dx / dist) * 16, ly = v.y + (dy / dist) * 16;
-      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="13" fill="#1c2e1c" font-weight="700" text-anchor="middle">${esc(v.label)}</text>`;
+      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="13" fill="#0d1321" font-weight="700" text-anchor="middle">${esc(v.label)}</text>`;
     });
     (angleLabels || []).forEach((al) => {
       const v = vertices[al.vertex];
@@ -500,11 +500,11 @@
       const dx = cx - v.x, dy = cy - v.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 1;
       const lx = v.x + (dx / dist) * 22, ly = v.y + (dy / dist) * 22;
-      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="11" fill="#e8a020" font-weight="700" text-anchor="middle">${esc(al.text)}</text>`;
-      svg += `<circle cx="${v.x}" cy="${v.y}" r="4" fill="none" stroke="#e8a020" stroke-width="1.2"/>`;
+      svg += `<text x="${lx}" y="${ly}" font-family="Segoe UI" font-size="11" fill="#d97706" font-weight="700" text-anchor="middle">${esc(al.text)}</text>`;
+      svg += `<circle cx="${v.x}" cy="${v.y}" r="4" fill="none" stroke="#d97706" stroke-width="1.2"/>`;
     });
     (sideLabels || []).forEach((sl) => {
-      svg += `<text x="${sl.x}" y="${sl.y}" font-family="Segoe UI" font-size="11" fill="#1565c0" font-weight="700" text-anchor="middle">${esc(sl.text)}</text>`;
+      svg += `<text x="${sl.x}" y="${sl.y}" font-family="Segoe UI" font-size="11" fill="#6366f1" font-weight="700" text-anchor="middle">${esc(sl.text)}</text>`;
     });
     svg += '</svg>';
     return svg;

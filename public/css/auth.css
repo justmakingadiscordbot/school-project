@@ -23,12 +23,12 @@
 }
 .auth-body::before {
   width: 36rem; height: 36rem; left: -13rem; top: -15rem;
-  background: radial-gradient(circle, rgba(46, 125, 50, 0.16), transparent 65%);
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.14), transparent 65%);
   animation: blobBlue 16s ease-in-out infinite alternate;
 }
 .auth-body::after {
   width: 32rem; height: 32rem; right: -11rem; bottom: -13rem;
-  background: radial-gradient(circle, rgba(196, 234, 154, 0.32), transparent 65%);
+  background: radial-gradient(circle, rgba(124, 92, 240, 0.18), transparent 65%);
   animation: blobMint 19s ease-in-out infinite alternate;
 }
 @keyframes blobBlue { to { transform: translate(5rem, 4rem) scale(1.14); } }
@@ -40,7 +40,7 @@
   padding: 0 0 0.5rem;
   text-align: left;
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 1px solid var(--border);
   border-radius: 18px;
   box-shadow: 0 14px 34px rgba(10, 20, 60, 0.14);
   position: relative;
@@ -53,7 +53,7 @@
   gap: 0.6rem;
   padding: 0.7rem 1rem;
   background: var(--accent);
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 1px solid var(--border);
   border-radius: 15px 15px 0 0;
   position: relative;
   overflow: hidden;
@@ -179,8 +179,8 @@
   padding: 0.7rem 1rem;
   transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
 }
-.auth-card .btn-primary:hover { transform: translateY(-1px); box-shadow: 3px 5px 0 rgba(26, 58, 26, 0.16); filter: brightness(1.03); }
-.auth-card .btn-primary:active { transform: scale(0.97); box-shadow: 1px 1px 0 rgba(26, 58, 26, 0.16); }
+.auth-card .btn-primary:hover { transform: translateY(-1px); box-shadow: 3px 5px 0 rgba(16, 24, 40, 0.14); filter: brightness(1.03); }
+.auth-card .btn-primary:active { transform: scale(0.97); box-shadow: 1px 1px 0 rgba(16, 24, 40, 0.14); }
 .auth-card .btn-primary:disabled { opacity: 0.65; cursor: default; transform: none; box-shadow: none; }
 .auth-card .btn-primary.loading,
 #login-form .btn-primary.loading {
@@ -195,7 +195,7 @@
   width: 1.05rem; height: 1.05rem;
   margin: -0.55rem 0 0 -0.55rem;
   border-radius: 50%;
-  border: 2.5px solid rgba(28, 50, 19, 0.3);
+  border: 2.5px solid rgba(79, 70, 229, 0.3);
   border-top-color: var(--mint-ink);
   animation: spin 0.7s linear infinite;
 }
@@ -234,7 +234,7 @@
   font-size: 0.74rem;
   line-height: 1.4;
   background: var(--accent-soft);
-  border: 1.5px solid rgba(46, 125, 50, 0.3);
+  border: 1.5px solid rgba(79, 70, 229, 0.3);
   border-radius: 12px;
   padding: 0.65rem 0.75rem;
 }
@@ -250,7 +250,7 @@
 .role-chip {
   flex: 0 0 auto;
   background: #fff;
-  border: 1.5px solid rgba(46, 125, 50, 0.4);
+  border: 1.5px solid rgba(79, 70, 229, 0.4);
   color: var(--heading);
   border-radius: 999px;
   font-weight: 700;
@@ -296,7 +296,7 @@
   margin: 0.4rem 1.6rem 0.9rem;
   padding: 0.8rem 1rem;
   background: var(--accent-soft);
-  border: 2px dashed rgba(46, 125, 50, 0.45);
+  border: 1.5px dashed rgba(79, 70, 229, 0.5);
   border-radius: 14px;
 }
 .code-box code {
