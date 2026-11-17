@@ -1097,47 +1097,16 @@
 }
 
 @media (max-width: 900px) {
+  /* phones: the showcase is removed entirely — the card IS the page.
+     Its own header carries the brand, so nothing is lost and no scrolling
+     is needed to reach the form. */
+  .brand-panel { display: none; }
   .auth-stage { grid-template-columns: 1fr; }
-
-  .form-panel::before { display: none; }
-
-  /* the showcase becomes a compact banner above the card */
-  .brand-panel {
-    padding: clamp(1.5rem, 5vh, 2.6rem) clamp(1.2rem, 5vw, 2rem) 1.4rem;
+  .form-panel {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 1.4rem clamp(1.2rem, 5vw, 2rem) 2.2rem;
   }
-
-  .bp-content { max-width: 30rem; }
-  .bp-brand { margin-bottom: 1.3rem; }
-  .bp-logo-ring { width: 48px; height: 48px; }
-  .bp-logo-ring img { width: 40px; height: 40px; }
-  .bp-slogan {
-    font-size: clamp(1.9rem, 7.5vw, 2.7rem);
-    margin-bottom: 0.8rem;
-    flex-direction: row;
-    flex-wrap: wrap;
-    column-gap: 0.42em;
-  }
-  .bp-sub { margin-bottom: 1.3rem; font-size: 0.9rem; }
-
-  .bp-chips {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    margin-bottom: 1.4rem;
-  }
-  .chip {
-    flex: 1 1 9.5rem;
-    padding: 0.55rem 0.7rem;
-    gap: 0.6rem;
-  }
-  .chip-ico { width: 32px; height: 32px; border-radius: 10px; }
-  .chip-ico svg { width: 15px; height: 15px; }
-  .chip-text b { font-size: 0.8rem; }
-  .chip-text small { font-size: 0.68rem; }
-
-  .bp-ticker { display: none; }
-
-  .form-panel { padding: 1.4rem clamp(1.2rem, 5vw, 2rem) 2.6rem; }
 }
 
 @media (max-width: 560px) {
