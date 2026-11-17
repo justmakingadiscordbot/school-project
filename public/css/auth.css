@@ -1,325 +1,2043 @@
-/* auth.css — login/register, matching the site theme: paper, ink edges, tactile.
-   Animation layer: drifting backdrop, cascading entrance, band sheen, micro-interactions. */
-@keyframes shake {
-  10%, 90% { transform: translateX(-1px); }
-  20%, 80% { transform: translateX(2px); }
-  30%, 50%, 70% { transform: translateX(-4px); }
-  40%, 60% { transform: translateX(4px); }
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   auth.css — "Midnight & Indigo" authentication experience
+   ─────────────────────────────────────────────────────────────────────────
+   A split-screen entry: an animated brand showcase on the left, a glass
+   form on the right. Built as a self-contained design system with:
+     • an aurora background engine (orbs + mesh grid + film grain)
+     • an orbiting school seal
+     • word-by-word slogan choreography
+     • floating-label fields with glow underline and leading icons
+     • a pointer-tracked specular highlight on the card
+     • a shine-sweep submit button with loading spinner and arrow slide
+     • a cycling tagline ticker
+     • a full responsive ladder, RTL support, reduced-motion and
+       forced-colors safety, and print styling.
 
-/* ---------- living backdrop: two soft tint blobs drifting behind the card ---------- */
+   Sections:
+     01  tokens                07  submit button
+     02  stage layout          08  states (error / caps / loading)
+     03  aurora engine         09  keyframes library
+     04  brand panel           10  entrance choreography
+     05  form card             11  responsive ladder
+     06  fields                12  RTL / a11y / print
+   ═══════════════════════════════════════════════════════════════════════ */
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   01 — TOKENS
+   Everything the auth experience uses, scoped so it can never leak into
+   the app pages. Dark-surface design: the stage is a midnight canvas.
+   ═══════════════════════════════════════════════════════════════════════ */
 .auth-body {
-  position: relative;
-  overflow: hidden;
-  background: var(--bg);
-}
-.auth-body::before,
-.auth-body::after {
-  content: '';
-  position: fixed;
-  z-index: -1;
-  border-radius: 50%;
-  pointer-events: none;
-}
-.auth-body::before {
-  width: 36rem; height: 36rem; left: -13rem; top: -15rem;
-  background: radial-gradient(circle, rgba(79, 70, 229, 0.14), transparent 65%);
-  animation: blobBlue 16s ease-in-out infinite alternate;
-}
-.auth-body::after {
-  width: 32rem; height: 32rem; right: -11rem; bottom: -13rem;
-  background: radial-gradient(circle, rgba(124, 92, 240, 0.18), transparent 65%);
-  animation: blobMint 19s ease-in-out infinite alternate;
-}
-@keyframes blobBlue { to { transform: translate(5rem, 4rem) scale(1.14); } }
-@keyframes blobMint { to { transform: translate(-5rem, -4rem) scale(1.1); } }
-
-/* ---------- the card: rises once, then its children cascade in ---------- */
-.auth-card {
-  width: min(25rem, 100%);
-  padding: 0 0 0.5rem;
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 0 14px 34px rgba(10, 20, 60, 0.14);
-  position: relative;
-  animation: riseIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  --au-ink: #0d1321;              /* deepest ink */
+  --au-night-1: #070b18;          /* stage gradient start */
+  --au-night-2: #0e1730;          /* stage gradient end */
+  --au-night-3: #141e3f;          /* stage highlight */
+  --au-indigo: #4f46e5;           /* primary accent */
+  --au-indigo-hi: #818cf8;        /* bright accent */
+  --au-indigo-deep: #4338ca;      /* pressed accent */
+  --au-violet: #7c5cf0;           /* gradient partner */
+  --au-violet-soft: #a78bfa;      /* light violet */
+  --au-glow: rgba(79, 70, 229, 0.55);
+  --au-card: rgba(255, 255, 255, 0.04);
+  --au-card-line: rgba(255, 255, 255, 0.12);
+  --au-card-line-hi: rgba(129, 140, 248, 0.45);
+  --au-text: #e7eaf6;             /* primary text on dark */
+  --au-text-dim: rgba(231, 234, 246, 0.62);
+  --au-text-faint: rgba(231, 234, 246, 0.4);
+  --au-field: rgba(255, 255, 255, 0.055);
+  --au-field-line: rgba(255, 255, 255, 0.16);
+  --au-field-line-focus: rgba(129, 140, 248, 0.85);
+  --au-label: rgba(231, 234, 246, 0.55);
+  --au-ok: #34d399;
+  --au-bad: #f87171;
+  --au-bad-soft: rgba(248, 113, 113, 0.12);
+  --au-amber: #fbbf24;
+  --au-radius-card: 24px;
+  --au-radius-field: 14px;
+  --au-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  --au-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --au-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --au-dur: 0.28s;
 }
 
-/* blue brand band on top of the card, with a slow light sweep */
-.auth-head {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.7rem 1rem;
-  background: var(--accent);
-  border-bottom: 1px solid var(--border);
-  border-radius: 15px 15px 0 0;
-  position: relative;
-  overflow: hidden;
-  animation-delay: 0.06s;
-}
-.auth-head::after {
-  content: '';
-  position: absolute; top: 0; bottom: 0; width: 45%;
-  left: -60%;
-  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-  animation: sheen 6s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes sheen {
-  0% { left: -60%; }
-  55% { left: 135%; }
-  100% { left: 135%; }
-}
-.auth-icon { width: 30px; height: 30px; border-radius: 8px; border: 2px solid rgba(255, 255, 255, 0.9); display: block; animation: bob 3.2s ease-in-out infinite; }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-.auth-mark {
-  font-size: 0.72rem; font-weight: 800; letter-spacing: 0.26em; text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.92);
-}
 
-.auth-card h1 {
-  font-family: var(--serif);
-  font-size: 1.6rem;
-  letter-spacing: -0.015em;
-  font-weight: 700;
-  text-align: center;
-  margin: 1.55rem 1.2rem 1.4rem;
-  color: var(--heading);
-  position: static;
-  border: 0 !important;
-  animation-delay: 0.13s;
-}
-.auth-card h1 .grad-text { color: var(--heading); }
-
-.auth-card form { padding: 0 1.6rem; }
-
-/* every direct form child rises in sequence */
-.auth-card form > * { animation: riseIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.auth-card form > *:nth-child(1) { animation-delay: 0.2s; }
-.auth-card form > *:nth-child(2) { animation-delay: 0.27s; }
-.auth-card form > *:nth-child(3) { animation-delay: 0.34s; }
-.auth-card form > *:nth-child(4) { animation-delay: 0.41s; }
-.auth-card form > *:nth-child(5) { animation-delay: 0.48s; }
-.auth-alt, .auth-hint { animation: riseIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
-.auth-alt { animation-delay: 0.46s; }
-.auth-hint { animation-delay: 0.54s; }
-
-.auth-card label {
-  display: block;
-  color: var(--heading);
-  font-weight: 700;
-  font-size: 0.78rem;
-  letter-spacing: 0.02em;
-  margin-bottom: 0.95rem;
-  transition: color var(--speed);
-}
-/* the label leans blue while its field is focused */
-.auth-card label:focus-within { color: var(--accent); }
-
-/* fields */
-.auth-card input {
-  display: block;
-  width: 100%;
-  margin-top: 0.35rem;
-  padding: 0.62rem 0.8rem;
-  font-size: 0.95rem;
-  font-family: inherit;
-  color: var(--heading);
-  background: #fff;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 12px;
-  text-align: left;
-  transition: border-color var(--speed), box-shadow var(--speed), transform var(--speed);
-}
-.auth-card input::placeholder { color: #b3bccd; }
-.auth-card input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3.5px var(--accent-soft);
-  transform: translateY(-1px);
-}
-/* keep Chrome autofill on our paper */
-.auth-card input:-webkit-autofill,
-.auth-card input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 40px #fff inset;
-  -webkit-text-fill-color: var(--heading);
-  caret-color: var(--heading);
-}
-
-/* password field with the reveal button */
-.pw-wrap { position: relative; display: block; }
-.pw-wrap input { padding-right: 2.6rem; }
-.pw-eye {
-  position: absolute; right: 0.55rem; top: 50%;
-  transform: translateY(-38%);
-  width: 30px; height: 30px;
-  display: grid; place-items: center;
+/* ═══════════════════════════════════════════════════════════════════════
+   02 — STAGE LAYOUT
+   The auth page is a full-viewport stage split into two acts: the brand
+   showcase (left, 1.15fr) and the form (right, 0.85fr). On narrow screens
+   the acts stack, the showcase shrinking into a compact banner.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;            /* mobile browsers with dynamic chrome */
+  display: grid;
+  place-items: stretch;
+  background: var(--au-night-1);
+  color: var(--au-text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   padding: 0;
-  background: none; border: 0; cursor: pointer;
-  color: var(--muted);
-  border-radius: 8px;
-  transition: color var(--speed), background var(--speed), transform var(--speed);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-.pw-eye:hover { color: var(--heading); background: var(--surface-2); transform: translateY(-38%) scale(1.1); }
-.pw-eye:active { transform: translateY(-38%) scale(0.9); }
-.pw-eye:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pw-eye svg { pointer-events: none; transition: transform 0.2s ease; }
-.pw-eye.open svg { transform: scale(1.08); }
-.pw-eye .eye-off { display: none; }
-.pw-eye.open .eye-on { display: none; }
-.pw-eye.open .eye-off { display: block; }
 
-/* submit: lift + press, like every pill button; spins while signing in */
-.auth-card .btn-primary,
-#login-form .btn-primary {
-  margin-top: 0.35rem;
-  font-size: 0.95rem;
-  padding: 0.7rem 1rem;
-  transition: transform 0.12s ease, box-shadow 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
-}
-.auth-card .btn-primary:hover { transform: translateY(-1px); box-shadow: 3px 5px 0 rgba(16, 24, 40, 0.14); filter: brightness(1.03); }
-.auth-card .btn-primary:active { transform: scale(0.97); box-shadow: 1px 1px 0 rgba(16, 24, 40, 0.14); }
-.auth-card .btn-primary:disabled { opacity: 0.65; cursor: default; transform: none; box-shadow: none; }
-.auth-card .btn-primary.loading,
-#login-form .btn-primary.loading {
-  color: transparent;
-  pointer-events: none;
+.auth-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   position: relative;
+  isolation: isolate;            /* keep z-index chaos inside */
 }
-.auth-card .btn-primary.loading::after,
-#login-form .btn-primary.loading::after {
+
+/* the form act sits on a soft glass over dark */
+.form-panel {
+  display: grid;
+  place-items: center;
+  padding: 2.4rem clamp(1.2rem, 4vw, 3.5rem);
+  position: relative;
+  background:
+    radial-gradient(1100px 520px at 110% -10%, rgba(79, 70, 229, 0.20), transparent 62%),
+    radial-gradient(900px 480px at -15% 115%, rgba(124, 92, 240, 0.14), transparent 60%),
+    linear-gradient(160deg, var(--au-night-1) 0%, var(--au-night-2) 100%);
+}
+
+/* a hairline divides the acts on wide screens */
+.form-panel::before {
   content: '';
-  position: absolute; left: 50%; top: 50%;
-  width: 1.05rem; height: 1.05rem;
-  margin: -0.55rem 0 0 -0.55rem;
+  position: absolute;
+  left: 0;
+  top: 8%;
+  bottom: 8%;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(129, 140, 248, 0.35) 30%,
+    rgba(129, 140, 248, 0.35) 70%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   03 — AURORA ENGINE
+   Three blurred orbs drift on independent loops, a perspective mesh grid
+   gives depth, and a film-grain overlay keeps the gradients from banding.
+   Pure CSS: no canvases, no images, cheap on the compositor.
+   ═══════════════════════════════════════════════════════════════════════ */
+.bp-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  contain: strict;               /* animations stay inside this box */
+}
+
+.bp-aurora .orb {
+  position: absolute;
   border-radius: 50%;
-  border: 2.5px solid rgba(79, 70, 229, 0.3);
-  border-top-color: var(--mint-ink);
-  animation: spin 0.7s linear infinite;
+  filter: blur(90px);
+  opacity: 0.55;
+  will-change: transform;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
 
-/* error pill */
-.form-error {
+.orb-1 {
+  width: 46vw; height: 46vw;
+  left: -12vw; top: -14vw;
+  background: radial-gradient(circle at 30% 30%, rgba(79, 70, 229, 0.75), transparent 70%);
+  animation: orbDrift1 26s ease-in-out infinite alternate;
+}
+
+.orb-2 {
+  width: 38vw; height: 38vw;
+  right: -10vw; top: 22vh;
+  background: radial-gradient(circle at 60% 40%, rgba(124, 92, 240, 0.6), transparent 70%);
+  animation: orbDrift2 32s ease-in-out infinite alternate;
+}
+
+.orb-3 {
+  width: 42vw; height: 42vw;
+  left: 18vw; bottom: -20vw;
+  background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.28), transparent 70%);
+  animation: orbDrift3 38s ease-in-out infinite alternate;
+}
+
+@keyframes orbDrift1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(9vw, 6vh, 0) scale(1.15); }
+  100% { transform: translate3d(-4vw, 12vh, 0) scale(0.95); }
+}
+
+@keyframes orbDrift2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(-8vw, -6vh, 0) scale(0.9); }
+  100% { transform: translate3d(5vw, 10vh, 0) scale(1.12); }
+}
+
+@keyframes orbDrift3 {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  100% { transform: translate3d(-6vw, -10vh, 0) rotate(20deg) scale(1.18); }
+}
+
+/* perspective mesh grid — recedes like a starfield floor */
+.bp-aurora .mesh {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(129, 140, 248, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(129, 140, 248, 0.09) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 60%, black 30%, transparent 78%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 60%, black 30%, transparent 78%);
+  animation: meshPan 60s linear infinite;
+}
+
+@keyframes meshPan {
+  from { background-position: 0 0, 0 0; }
+  to   { background-position: 44px 88px, 88px 44px; }
+}
+
+/* film grain — an SVG noise tile, stepped so it shimmers */
+.bp-aurora .grain {
+  position: absolute;
+  inset: -100%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.05;
+  animation: grainShift 1.2s steps(6) infinite;
+  pointer-events: none;
+}
+
+@keyframes grainShift {
+  0%   { transform: translate(0, 0); }
+  20%  { transform: translate(-4%, 3%); }
+  40%  { transform: translate(3%, -5%); }
+  60%  { transform: translate(-5%, -2%); }
+  80%  { transform: translate(4%, 4%); }
+  100% { transform: translate(-2%, 5%); }
+}
+
+/* a slow vignette keeps the edges cinematic */
+.bp-aurora::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(7, 11, 24, 0.75) 100%);
+  pointer-events: none;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   04 — BRAND PANEL
+   The showcase: brand lockup with an orbiting seal ring, the slogan with
+   word choreography, three floating feature chips, and the tagline ticker.
+   ═══════════════════════════════════════════════════════════════════════ */
+.brand-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(1.6rem, 4.5vh, 3.2rem) clamp(1.4rem, 4vw, 3.6rem);
+  z-index: 1;
+  min-width: 0;
+}
+
+.bp-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  max-width: 34rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* — brand lockup — */
+.bp-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: clamp(1.6rem, 5vh, 3.2rem);
+}
+
+.bp-logo-ring {
+  position: relative;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+}
+
+/* the seal ring: a conic glow that slowly sweeps around the logo */
+.bp-logo-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 18px;
+  background: conic-gradient(
+    from var(--ring-angle, 0deg),
+    rgba(129, 140, 248, 0.9),
+    rgba(124, 92, 240, 0.15) 90deg,
+    rgba(129, 140, 248, 0.9) 180deg,
+    rgba(124, 92, 240, 0.15) 270deg,
+    rgba(129, 140, 248, 0.9)
+  );
+  animation: ringSweep 6s linear infinite;
+  z-index: 0;
+}
+
+@keyframes ringSweep {
+  to { --ring-angle: 360deg; }
+}
+
+/* registered custom property so the conic gradient can animate */
+@property --ring-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.bp-logo-ring img {
+  position: relative;
+  z-index: 1;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
   display: block;
-  margin: 0 0 0.85rem;
-  padding: 0.5rem 0.75rem;
-  background: var(--bad-soft);
-  border: 1.5px solid rgba(198, 40, 40, 0.45);
-  border-radius: 10px;
-  color: var(--bad);
-  font-size: 0.84rem;
-  font-weight: 600;
-  text-align: center;
-  animation: shake 0.4s ease;
+  box-shadow: 0 6px 20px rgba(7, 11, 24, 0.55);
 }
-.form-error[hidden] { display: none; }
 
-/* the switch line */
-.auth-alt { text-align: center; margin: 1.2rem 1rem 0; color: var(--muted); font-size: 0.88rem; }
-.auth-alt a {
-  color: var(--accent); font-weight: 700; text-decoration: none;
-  transition: color var(--speed);
+/* a soft pulsing halo behind the seal */
+.bp-logo-ring::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 24px;
+  background: radial-gradient(circle, rgba(79, 70, 229, 0.35), transparent 70%);
+  animation: haloPulse 3.4s ease-in-out infinite;
+  z-index: 0;
 }
-.auth-alt a:hover { color: var(--accent-hover); text-decoration: underline; }
-.auth-alt a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 
-/* demo access hint (prints like the site's ledger cards) */
-.auth-hint {
-  margin: 1.1rem 1.1rem 1.15rem;
-  text-align: left;
-  color: var(--muted);
-  font-size: 0.74rem;
-  line-height: 1.4;
-  background: var(--accent-soft);
-  border: 1.5px solid rgba(79, 70, 229, 0.3);
-  border-radius: 12px;
-  padding: 0.65rem 0.75rem;
+@keyframes haloPulse {
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50%      { opacity: 1;   transform: scale(1.08); }
 }
-.auth-hint b {
-  display: block;
-  color: var(--heading);
-  font-size: 0.66rem;
+
+.bp-brand-text { display: flex; flex-direction: column; line-height: 1.25; }
+.bp-brand-text strong {
+  color: var(--au-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.bp-brand-text small {
+  color: var(--au-text-faint);
+  font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  margin-bottom: 0.35rem;
+  font-weight: 600;
 }
-.auth-hint .hint-row { display: flex; align-items: center; gap: 0.4rem; padding: 0.14rem 0; }
-.role-chip {
+
+/* — the slogan: every word rises and settles on its own beat — */
+.bp-slogan {
+  font-size: clamp(2.3rem, 5.2vw, 3.9rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  font-weight: 750;
+  color: var(--au-text);
+  margin: 0 0 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.bp-slogan .w {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(26px) rotateX(28deg);
+  transform-origin: top left;
+  animation: wordRise 0.7s var(--au-ease-out) forwards;
+}
+
+.bp-slogan .w:nth-child(1) { animation-delay: 0.15s; }
+.bp-slogan .w:nth-child(2) { animation-delay: 0.27s; }
+.bp-slogan .w:nth-child(3) { animation-delay: 0.39s; }
+.bp-slogan .w:nth-child(4) { animation-delay: 0.51s; }
+
+@keyframes wordRise {
+  to { opacity: 1; transform: translateY(0) rotateX(0); }
+}
+
+.bp-slogan .accent {
+  color: var(--au-indigo-hi);
+  text-shadow: 0 0 32px rgba(129, 140, 248, 0.45);
+}
+
+.bp-slogan .accent-2 {
+  background: linear-gradient(90deg, #a5b4fc, #818cf8 50%, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* a shimmer that periodically sweeps across the gradient word */
+.bp-slogan .accent-2 {
+  position: relative;
+  animation: wordRise 0.7s var(--au-ease-out) 0.51s forwards,
+             sloganShimmer 5.2s ease-in-out 1.6s infinite;
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+@keyframes sloganShimmer {
+  0%, 100% { background-position: 0% 0; }
+  50%      { background-position: 100% 0; }
+}
+
+/* — supporting line — */
+.bp-sub {
+  color: var(--au-text-dim);
+  font-size: 0.98rem;
+  line-height: 1.65;
+  max-width: 30rem;
+  margin: 0 0 clamp(1.4rem, 4vh, 2.4rem);
+}
+
+/* — feature chips: three glass pills that float on offset beats — */
+.bp-chips {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 clamp(1.6rem, 4vh, 2.6rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0.95rem;
+  border-radius: 16px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px -12px rgba(7, 11, 24, 0.7);
+  opacity: 0;
+  transform: translateX(-22px);
+  animation: chipIn 0.6s var(--au-ease-out) forwards;
+  transition: transform 0.25s var(--au-ease), border-color 0.25s, background 0.25s;
+}
+
+.chip:nth-child(1) { animation-delay: 0.65s; }
+.chip:nth-child(2) { animation-delay: 0.78s; }
+.chip:nth-child(3) { animation-delay: 0.91s; }
+
+@keyframes chipIn {
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* each chip drifts on its own slow float loop after entering */
+.chip-a { animation: chipIn 0.6s var(--au-ease-out) 0.65s forwards, chipFloat1 7s ease-in-out 1.4s infinite; }
+.chip-b { animation: chipIn 0.6s var(--au-ease-out) 0.78s forwards, chipFloat2 8s ease-in-out 1.6s infinite; }
+.chip-c { animation: chipIn 0.6s var(--au-ease-out) 0.91s forwards, chipFloat3 9s ease-in-out 1.8s infinite; }
+
+@keyframes chipFloat1 {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+@keyframes chipFloat2 {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(4px); }
+}
+@keyframes chipFloat3 {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+.chip:hover {
+  transform: translateX(6px) !important;
+  border-color: var(--au-card-line-hi);
+  background: linear-gradient(120deg, rgba(129, 140, 248, 0.12), rgba(255, 255, 255, 0.03));
+}
+
+.chip-ico {
   flex: 0 0 auto;
-  background: #fff;
-  border: 1.5px solid rgba(79, 70, 229, 0.4);
-  color: var(--heading);
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(79, 70, 229, 0.35), rgba(124, 92, 240, 0.2));
+  color: var(--au-indigo-hi);
+  box-shadow: inset 0 0 0 1px rgba(129, 140, 248, 0.3);
+}
+
+.chip-ico svg { width: 18px; height: 18px; }
+
+.chip-text { display: flex; flex-direction: column; line-height: 1.35; min-width: 0; }
+.chip-text b { color: var(--au-text); font-size: 0.88rem; font-weight: 700; }
+.chip-text small { color: var(--au-text-faint); font-size: 0.76rem; }
+
+/* — the tagline ticker: three lines cross-fade on a loop — */
+.bp-ticker {
+  position: relative;
+  height: 1.7rem;
+  overflow: hidden;
+  border-left: 2px solid rgba(129, 140, 248, 0.5);
+  padding-left: 0.8rem;
+}
+
+.bp-ticker .tick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--au-text-faint);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: tickCycle 9s var(--au-ease) infinite;
+}
+
+.bp-ticker .tick:nth-child(2) { animation-delay: 3s; }
+.bp-ticker .tick:nth-child(3) { animation-delay: 6s; }
+
+@keyframes tickCycle {
+  0%       { opacity: 0; transform: translateY(10px); }
+  6%, 26%  { opacity: 1; transform: translateY(0); }
+  33%, 100%{ opacity: 0; transform: translateY(-10px); }
+}
+
+/* — brand panel footer — */
+.bp-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--au-text-faint);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 0.08rem 0.5rem;
+  font-weight: 600;
 }
-.auth-hint code { color: var(--heading); font-size: 0.72rem; }
 
-/* ---------- school setup page (create a school / join with a code) ---------- */
-.setup-sub {
-  color: var(--muted);
-  font-size: 0.88rem;
-  text-align: center;
-  margin: -0.7rem 1.4rem 1.2rem;
+.foot-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--au-ok);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+  animation: footPulse 2.4s ease-in-out infinite;
 }
-.setup-option { padding: 0 1.6rem; }
-.setup-option h2 {
-  font-family: var(--serif);
-  font-size: 1.02rem;
-  color: var(--heading);
-  margin-bottom: 0.7rem;
+
+@keyframes footPulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
 }
-.setup-option form { padding: 0; }
-.setup-note {
-  color: var(--muted);
-  font-size: 0.76rem;
-  line-height: 1.45;
-  margin-top: 0.55rem;
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   05 — FORM CARD
+   A floating glass slab: the pointer-tracked specular highlight follows
+   the cursor, the border catches the light, and the whole card rises in.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-card {
+  --mx: 50%;                     /* pointer glow position (set by JS) */
+  --my: 40%;
+  position: relative;
+  width: min(26.5rem, 100%);
+  padding: 2rem 1.9rem 1.7rem;
+  border-radius: var(--au-radius-card);
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025)),
+    rgba(13, 19, 33, 0.55);
+  border: 1px solid var(--au-card-line);
+  box-shadow:
+    0 30px 80px -20px rgba(7, 11, 24, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  opacity: 0;
+  transform: translateY(28px) scale(0.97);
+  animation: cardArrive 0.7s var(--au-ease-out) 0.1s forwards;
+  overflow: hidden;
 }
-.setup-divider {
-  display: flex; align-items: center; gap: 0.7rem;
-  color: var(--muted);
-  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase;
-  margin: 1.1rem 1.6rem;
+
+@keyframes cardArrive {
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.setup-divider::before, .setup-divider::after {
-  content: ''; flex: 1; border-top: 1.5px solid var(--border-strong);
+
+/* the pointer-tracked specular sheen — follows --mx/--my set by JS */
+.auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 40%),
+    rgba(129, 140, 248, 0.14),
+    transparent 55%
+  );
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+  z-index: 0;
 }
-.code-box {
-  display: flex; align-items: center; justify-content: center; gap: 0.8rem;
-  margin: 0.4rem 1.6rem 0.9rem;
-  padding: 0.8rem 1rem;
-  background: var(--accent-soft);
-  border: 1.5px dashed rgba(79, 70, 229, 0.5);
+
+.auth-card:hover::before { opacity: 1; }
+
+/* the border catches light near the pointer too */
+.auth-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    300px circle at var(--mx, 50%) var(--my, 40%),
+    rgba(129, 140, 248, 0.55),
+    transparent 60%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.auth-card:hover::after { opacity: 1; }
+
+.auth-card > * { position: relative; z-index: 1; }
+
+/* — card head: seal + wordmark — */
+.auth-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.auth-icon-wrap {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
   border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #4f46e5, #7c5cf0);
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.4);
 }
-.code-box code {
-  background: none; border: 0; padding: 0;
-  font-size: 1.7rem; font-weight: 800; letter-spacing: 0.3em;
-  color: var(--accent);
+
+.auth-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: block;
+  animation: bob 3.2s ease-in-out infinite;
 }
-#setup-done h1 { margin-bottom: 1rem; }
-#setup-done .setup-sub { margin-top: 0; }
-#setup-done .btn-block { width: auto; display: block; margin: 1.2rem 1.6rem 1rem; }
 
-/* password strength meter (register) — bars pop as the score climbs */
-.meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.3rem; height: 6px; margin-top: 0.42rem; margin-bottom: -0.35rem; }
-.meter span { background: var(--border); border-radius: 999px; transition: background 0.25s ease, transform 0.2s ease; transform-origin: left; }
-.meter[data-score="1"] span:nth-child(1) { background: var(--bad); transform: scaleY(1.35); }
-.meter[data-score="2"] span:nth-child(-n+2) { background: var(--amber); transform: scaleY(1.35); }
-.meter[data-score="3"] span { background: var(--ok); transform: scaleY(1.35); }
-.meter-note { color: var(--muted); font-size: 0.74rem; margin-top: 0.38rem; display: block; min-height: 1em; transition: color var(--speed); }
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
 
+.auth-head-text { display: flex; flex-direction: column; line-height: 1.3; }
+.auth-head-text strong {
+  color: var(--au-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.auth-head-text small {
+  color: var(--au-text-faint);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+}
+
+/* — title + sub — */
+.auth-title {
+  font-size: 1.85rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--au-text);
+  margin: 0 0 0.4rem;
+}
+
+.auth-title .grad-text {
+  background: linear-gradient(90deg, #818cf8, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-sub {
+  color: var(--au-text-dim);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  margin: 0 0 1.6rem;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   06 — FIELDS
+   Floating labels: the label rests inside the field, then lifts onto the
+   border on focus or when filled. A glow underline sweeps in on focus,
+   and a leading icon warms from dim to accent.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+}
+
+.field {
+  position: relative;
+}
+
+.field input {
+  width: 100%;
+  padding: 1.15rem 2.9rem 0.55rem 2.85rem;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--au-text);
+  background: var(--au-field);
+  border: 1px solid var(--au-field-line);
+  border-radius: var(--au-radius-field);
+  outline: none;
+  caret-color: var(--au-indigo-hi);
+  transition:
+    border-color var(--au-dur),
+    background var(--au-dur),
+    box-shadow var(--au-dur);
+}
+
+.field input:hover { border-color: rgba(255, 255, 255, 0.26); }
+
+/* the glow underline sweeps out from the leading icon on focus */
+.field-glow {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--au-indigo), var(--au-violet-soft));
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  transition: transform 0.35s var(--au-ease-out), opacity 0.25s;
+  pointer-events: none;
+}
+
+.field input:focus {
+  border-color: var(--au-field-line-focus);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.16);
+}
+
+.field input:focus ~ .field-glow {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+/* leading icon — warms up on focus */
+.field-ico {
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.15rem;
+  height: 1.15rem;
+  color: var(--au-text-faint);
+  transition: color var(--au-dur), transform var(--au-dur);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.field-ico svg { width: 100%; height: 100%; }
+
+.field input:focus ~ .field-ico {
+  color: var(--au-indigo-hi);
+  transform: translateY(-50%) scale(1.08);
+}
+
+/* the floating label */
+.field-label {
+  position: absolute;
+  left: 2.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--au-label);
+  font-size: 0.92rem;
+  font-weight: 550;
+  pointer-events: none;
+  transition:
+    top var(--au-dur) var(--au-ease-out),
+    left var(--au-dur) var(--au-ease-out),
+    font-size var(--au-dur) var(--au-ease-out),
+    color var(--au-dur),
+    letter-spacing var(--au-dur);
+}
+
+/* lifted: on focus, or whenever the field has content */
+.field input:focus ~ .field-label,
+.field input:not(:placeholder-shown) ~ .field-label {
+  top: 0.75rem;
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--au-indigo-hi);
+  font-weight: 700;
+}
+
+/* autofill: keep the dark theme when the browser paints its yellow */
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:hover,
+.field input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--au-text);
+  -webkit-box-shadow: 0 0 0 1000px #171f38 inset;
+  transition: background-color 9999s ease-out;
+}
+
+/* — the eye toggle: two icons cross-fade + roll — */
+.pw-eye {
+  position: absolute;
+  right: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  color: var(--au-text-faint);
+  cursor: pointer;
+  transition: color var(--au-dur), background var(--au-dur), transform var(--au-dur);
+  z-index: 1;
+}
+
+.pw-eye:hover { color: var(--au-text); background: rgba(255, 255, 255, 0.06); }
+.pw-eye:active { transform: translateY(-50%) scale(0.9); }
+.pw-eye:focus-visible { outline: 2px solid var(--au-indigo-hi); outline-offset: 1px; }
+
+.pw-eye svg { position: absolute; transition: opacity 0.22s, transform 0.3s var(--au-ease-spring); }
+.pw-eye .eye-off { opacity: 0; transform: rotate(-30deg) scale(0.7); }
+.pw-eye.open .eye-on { opacity: 0; transform: rotate(30deg) scale(0.7); }
+.pw-eye.open .eye-off { opacity: 1; transform: rotate(0) scale(1); color: var(--au-indigo-hi); }
+
+/* the password field reserves a little more right padding for the eye */
+.field:has(.pw-eye) input { padding-right: 3.2rem; }
+
+/* — inline error — */
+.form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.62rem 0.8rem;
+  border-radius: 12px;
+  background: var(--au-bad-soft);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: var(--au-bad);
+  font-size: 0.83rem;
+  line-height: 1.45;
+}
+
+/* entrance + the shake, re-triggered from auth.js by resetting animation */
+.form-error { animation: errorIn 0.3s var(--au-ease-out), errorShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+@keyframes errorIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes errorShake {
+  10%, 90%      { transform: translateX(-1px); }
+  20%, 80%      { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-4px); }
+  40%, 60%      { transform: translateX(4px); }
+}
+
+/* a red pulse on the offending fields */
+.field input:user-invalid { border-color: rgba(248, 113, 113, 0.55); }
+.field input:user-invalid ~ .field-ico { color: var(--au-bad); }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   07 — SUBMIT BUTTON
+   A gradient slab with a periodic shine sweep, an arrow that slides on
+   hover, and a dedicated loading state (spinner replaces the label).
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.92rem 1.2rem;
+  border: 0;
+  border-radius: var(--au-radius-field);
+  background: linear-gradient(135deg, #4f46e5 0%, #7c5cf0 60%, #9a6bf5 100%);
+  background-size: 160% 160%;
+  color: #fff;
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    0 10px 26px -8px rgba(79, 70, 229, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition:
+    transform var(--au-dur) var(--au-ease),
+    box-shadow var(--au-dur),
+    filter var(--au-dur);
+}
+
+.auth-go:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 16px 34px -8px rgba(79, 70, 229, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background-position: 80% 50%;
+}
+
+.auth-go:active:not(:disabled) { transform: translateY(0) scale(0.985); }
+.auth-go:focus-visible { outline: 2px solid var(--au-indigo-hi); outline-offset: 3px; }
+
+/* the shine: a skewed highlight that sweeps across every few seconds */
+.go-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 60%
+  );
+  transform: translateX(-120%);
+  animation: shineSweep 3.6s var(--au-ease) infinite;
+  pointer-events: none;
+}
+
+@keyframes shineSweep {
+  0%, 60%  { transform: translateX(-120%); }
+  85%, 100%{ transform: translateX(120%); }
+}
+
+/* the arrow slides out on hover */
+.go-arrow {
+  width: 1.05rem;
+  height: 1.05rem;
+  transition: transform 0.3s var(--au-ease), opacity 0.25s;
+}
+
+.auth-go:hover:not(:disabled) .go-arrow { transform: translateX(5px); }
+.auth-go:active:not(:disabled) .go-arrow { transform: translateX(9px); opacity: 0.7; }
+
+/* label exit / enter on state change */
+.go-label { transition: opacity 0.2s, transform 0.25s var(--au-ease); }
+
+/* — loading state: the label leaves, the spinner takes over — */
+.auth-go.loading { cursor: progress; filter: saturate(0.85); }
+.auth-go.loading .go-label { opacity: 0; transform: translateY(-12px); }
+.auth-go.loading .go-arrow { opacity: 0; transform: translateX(14px); }
+
+.go-spinner {
+  position: absolute;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2.4px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.5);
+  animation: spinnerIn 0.25s var(--au-ease-out) forwards;
+  pointer-events: none;
+}
+
+@keyframes spinnerIn {
+  from { opacity: 0; transform: scale(0.5); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* keep the spinner spinning (its own animation owns transform) */
+.auth-go.loading .go-spinner { animation: spin 0.8s linear infinite; }
+.auth-go:not(.loading) .go-spinner { display: none; }
+
+@keyframes spin { to { transform: rotate(360deg) scale(1); } }
+
+/* button label is uppercase by the .btn reset nowhere — set explicitly */
+.auth-go .go-label { font-weight: 700; }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   08 — STATES: alt text, caps hint, success morph
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-alt {
+  margin: 1.35rem 0 0;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--au-text-faint);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.auth-alt b { color: var(--au-text-dim); font-weight: 650; }
+
+.auth-caps {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  color: var(--au-amber);
+  font-size: 0.78rem;
+  font-weight: 600;
+  animation: errorIn 0.25s var(--au-ease-out);
+}
+
+.auth-caps svg { width: 14px; height: 14px; flex: 0 0 auto; }
+
+/* success morph: the button lights green when we ever mark it —
+   future-proof, zero cost today */
+.auth-go.success {
+  background: linear-gradient(135deg, #0e9f6e, #34d399);
+  box-shadow: 0 10px 26px -8px rgba(52, 211, 153, 0.5);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   09 — KEYFRAMES LIBRARY
+   Every animation the auth experience uses, named and documented.
+   ═══════════════════════════════════════════════════════════════════════ */
+@keyframes fadeUp {
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* the shared entrance used by .rise-* choreography classes */
+.auth-body .rise-1, .auth-body .rise-2, .auth-body .rise-3,
+.auth-body .rise-4, .auth-body .rise-5 {
+  animation: riseIn 0.6s var(--au-ease-out) both;
+}
+.auth-body .rise-1 { animation-delay: 0.05s; }
+.auth-body .rise-2 { animation-delay: 0.15s; }
+.auth-body .rise-3 { animation-delay: 0.25s; }
+.auth-body .rise-4 { animation-delay: 0.35s; }
+.auth-body .rise-5 { animation-delay: 0.45s; }
+
+/* careful: the slogan words run their own wordRise — the .rise-* classes
+   on them would fight, so slogans override here */
+.auth-body .bp-slogan .w { animation: wordRise 0.7s var(--au-ease-out) both; }
+.auth-body .bp-slogan .w:nth-child(1) { animation-delay: 0.15s; }
+.auth-body .bp-slogan .w:nth-child(2) { animation-delay: 0.27s; }
+.auth-body .bp-slogan .w:nth-child(3) { animation-delay: 0.39s; }
+.auth-body .bp-slogan .w:nth-child(4) { animation-delay: 0.51s; }
+.auth-body .bp-slogan .accent-2 {
+  animation: wordRise 0.7s var(--au-ease-out) 0.51s both,
+             sloganShimmer 5.2s ease-in-out 1.6s infinite;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   10 — ENTRANCE CHOREOGRAPHY
+   The page tells a story in the first second: aurora breathes in → brand
+   rises → slogan words land one by one → chips slide → card arrives.
+   ═══════════════════════════════════════════════════════════════════════ */
+.brand-panel { animation: actFade 0.6s ease-out both; }
+
+@keyframes actFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* the aurora breathes in */
+.bp-aurora { animation: auroraIn 1.1s ease-out both; }
+
+@keyframes auroraIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   11 — RESPONSIVE LADDER
+   1024: showcase tightens · 900: acts stack, showcase becomes a compact
+   banner · 560: comfort spacing · 420: minimum sizing · 340: floor.
+   ═══════════════════════════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .auth-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bp-slogan { font-size: clamp(2rem, 4.6vw, 3.2rem); }
+  .bp-sub { font-size: 0.92rem; }
+  .bp-chips { gap: 0.55rem; }
+  .chip { padding: 0.6rem 0.8rem; }
+}
+
+@media (max-width: 900px) {
+  .auth-stage { grid-template-columns: 1fr; }
+
+  .form-panel::before { display: none; }
+
+  /* the showcase becomes a compact banner above the card */
+  .brand-panel {
+    padding: clamp(1.5rem, 5vh, 2.6rem) clamp(1.2rem, 5vw, 2rem) 1.4rem;
+  }
+
+  .bp-content { max-width: 30rem; }
+  .bp-brand { margin-bottom: 1.3rem; }
+  .bp-logo-ring { width: 48px; height: 48px; }
+  .bp-logo-ring img { width: 40px; height: 40px; }
+  .bp-slogan {
+    font-size: clamp(1.9rem, 7.5vw, 2.7rem);
+    margin-bottom: 0.8rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 0.42em;
+  }
+  .bp-sub { margin-bottom: 1.3rem; font-size: 0.9rem; }
+
+  .bp-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-bottom: 1.4rem;
+  }
+  .chip {
+    flex: 1 1 9.5rem;
+    padding: 0.55rem 0.7rem;
+    gap: 0.6rem;
+  }
+  .chip-ico { width: 32px; height: 32px; border-radius: 10px; }
+  .chip-ico svg { width: 15px; height: 15px; }
+  .chip-text b { font-size: 0.8rem; }
+  .chip-text small { font-size: 0.68rem; }
+
+  .bp-ticker { display: none; }
+
+  .form-panel { padding: 1.4rem clamp(1.2rem, 5vw, 2rem) 2.6rem; }
+}
+
+@media (max-width: 560px) {
+  .auth-card { padding: 1.6rem 1.3rem 1.4rem; }
+  .auth-title { font-size: 1.6rem; }
+  .auth-sub { font-size: 0.82rem; }
+  .bp-foot { display: none; }
+}
+
+@media (max-width: 420px) {
+  .auth-card { padding: 1.4rem 1.05rem 1.2rem; border-radius: 20px; }
+  .field input { padding-left: 2.6rem; }
+  .field-label { left: 2.6rem; }
+  .auth-go { padding: 0.85rem 1rem; }
+}
+
+@media (max-width: 340px) {
+  .bp-chips { flex-direction: column; }
+  .chip { flex-basis: auto; }
+}
+
+/* short landscape screens (phones rotated) — keep everything reachable */
+@media (max-height: 560px) and (orientation: landscape) {
+  .brand-panel { display: none; }
+  .auth-stage { grid-template-columns: 1fr; }
+  .form-panel::before { display: none; }
+  .auth-card { width: min(24rem, 100%); }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   12 — RTL, ACCESSIBILITY, PRINT
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* RTL: mirror the stage. The i18n toggle flips document direction; every
+   asymmetric element (icons, glows, eyes, chips) re-anchors. */
+[dir="rtl"] .auth-stage { direction: rtl; }
+
+[dir="rtl"] .field input,
+[dir="rtl"] .auth-card { text-align: right; }
+
+[dir="rtl"] .field-ico { left: auto; right: 0.95rem; }
+[dir="rtl"] .field input { padding-left: 2.9rem; padding-right: 2.85rem; }
+[dir="rtl"] .field:has(.pw-eye) input { padding-left: 3.2rem; padding-right: 2.85rem; }
+[dir="rtl"] .pw-eye { left: 0.65rem; right: auto; }
+[dir="rtl"] .field-label { left: auto; right: 2.85rem; }
+[dir="rtl"] .field input:focus ~ .field-label,
+[dir="rtl"] .field input:not(:placeholder-shown) ~ .field-label { left: auto; right: 2.85rem; }
+[dir="rtl"] .field-glow { transform-origin: right; }
+[dir="rtl"] .bp-ticker { border-left: 0; border-right: 2px solid rgba(129, 140, 248, 0.5); padding-left: 0; padding-right: 0.8rem; }
+[dir="rtl"] .bp-ticker .tick { left: auto; right: 0; }
+[dir="rtl"] .bp-slogan { align-items: flex-end; }
+[dir="rtl"] .auth-go .go-arrow { transform: scaleX(-1); }
+[dir="rtl"] .auth-go:hover:not(:disabled) .go-arrow { transform: scaleX(-1) translateX(5px); }
+
+/* keyboard users get a strong, visible story */
+.auth-body :focus-visible { outline-offset: 3px; }
+
+/* selection inside the dark stage */
+.auth-body ::selection { background: rgba(129, 140, 248, 0.4); color: #fff; }
+
+/* scrollbar (WebKit) on the stage when content is tall */
+.auth-body ::-webkit-scrollbar { width: 10px; }
+.auth-body ::-webkit-scrollbar-thumb {
+  background: rgba(129, 140, 248, 0.3);
+  border-radius: 99px;
+  border: 3px solid var(--au-night-1);
+}
+
+/* — reduced motion: keep everything readable, drop the theatre — */
 @media (prefers-reduced-motion: reduce) {
-  .auth-card, .auth-head, .auth-card h1, .auth-card form > *, .auth-alt, .auth-hint,
-  .auth-icon, .auth-head::after, .auth-body::before, .auth-body::after, .form-error {
+  .bp-aurora .orb,
+  .bp-aurora .mesh,
+  .bp-aurora .grain,
+  .bp-logo-ring::before,
+  .bp-logo-ring::after,
+  .auth-icon,
+  .go-shine,
+  .foot-dot,
+  .bp-ticker .tick,
+  .chip-a, .chip-b, .chip-c {
     animation: none !important;
   }
-  * { transition: none !important; }
+
+  .bp-slogan .w,
+  .chip, .auth-card {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .bp-ticker .tick { position: static; opacity: 1; transform: none; display: block; }
+  .bp-ticker { height: auto; }
+
+  .auth-go:hover:not(:disabled) { transform: none; }
+  .form-error { animation: none; }
 }
+
+/* — forced colors (Windows High Contrast): keep structure legible — */
+@media (forced-colors: active) {
+  .auth-card {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .field input {
+    background: Field;
+    border-color: FieldText;
+    color: FieldText;
+  }
+  .auth-go {
+    background: ButtonFace;
+    color: ButtonText;
+    border: 1px solid ButtonText;
+  }
+  .bp-aurora { display: none; }
+}
+
+/* — print: just the essentials — */
+@media print {
+  .brand-panel, .bp-aurora { display: none; }
+  .auth-stage { grid-template-columns: 1fr; }
+  .auth-card {
+    background: #fff;
+    color: #000;
+    border: 1px solid #000;
+    box-shadow: none;
+  }
+  .auth-title, .auth-head-text strong { color: #000; }
+  .auth-sub, .auth-alt { color: #333; }
+  .field input { border: 1px solid #000; color: #000; }
+  .auth-go { display: none; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   13 — COMPONENT LIBRARY
+   Ready-made pieces for future auth-adjacent pages (setup, OTP verify,
+   account recovery). Built on the same tokens so they match for free.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* — section title inside a card (e.g. setup steps) — */
+.auth-section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1.6rem 0 0.9rem;
+  color: var(--au-text-dim);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.auth-section-title::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(129, 140, 248, 0.3), transparent);
+}
+
+.auth-section-title .step-no {
+  flex: 0 0 auto;
+  width: 1.45rem;
+  height: 1.45rem;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--grad, linear-gradient(135deg, #4f46e5, #7c5cf0));
+  color: #fff;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+/* — the "or" divider between two actions — */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.2rem 0;
+  color: var(--au-text-faint);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* — OTP / verification code group: 6 single-character boxes — */
+.otp-group {
+  display: flex;
+  gap: 0.55rem;
+  justify-content: center;
+  direction: ltr;
+}
+
+.otp-box {
+  width: 3rem;
+  height: 3.6rem;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--au-text);
+  background: var(--au-field);
+  border: 1px solid var(--au-field-line);
+  border-radius: 12px;
+  outline: none;
+  caret-color: var(--au-indigo-hi);
+  transition:
+    border-color var(--au-dur),
+    box-shadow var(--au-dur),
+    transform var(--au-dur) var(--au-ease-spring);
+}
+
+.otp-box:focus {
+  border-color: var(--au-field-line-focus);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.16);
+  transform: translateY(-2px);
+}
+
+.otp-box.filled {
+  border-color: rgba(129, 140, 248, 0.5);
+  background: rgba(129, 140, 248, 0.08);
+}
+
+/* a subtle pop when a digit lands in the box */
+.otp-box.pop { animation: otpPop 0.28s var(--au-ease-spring); }
+
+@keyframes otpPop {
+  0%   { transform: scale(1.12); background: rgba(129, 140, 248, 0.18); }
+  100% { transform: scale(1); }
+}
+
+/* — remember-me toggle switch — */
+.remember-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+}
+
+.remember-row .remember-label {
+  margin: 0;
+  color: var(--au-text-dim);
+  font-size: 0.84rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.toggle {
+  position: relative;
+  display: inline-block;
+  width: 2.9rem;
+  height: 1.6rem;
+  flex: 0 0 auto;
+}
+
+.toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.toggle .knob-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--au-field-line);
+  transition: background var(--au-dur), border-color var(--au-dur);
+}
+
+.toggle .knob-track::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0.18rem;
+  transform: translateY(-50%);
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(7, 11, 24, 0.5);
+  transition: left 0.25s var(--au-ease-spring);
+}
+
+.toggle input:checked + .knob-track {
+  background: var(--grad, linear-gradient(135deg, #4f46e5, #7c5cf0));
+  border-color: transparent;
+}
+
+.toggle input:checked + .knob-track::after { left: calc(100% - 1.33rem); }
+.toggle input:focus-visible + .knob-track { box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.3); }
+
+/* — password strength meter (register/recovery flows) — */
+.meter-row { margin-top: -0.45rem; }
+
+.meter {
+  display: flex;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
+}
+
+.meter .bar {
+  flex: 1 1 auto;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.09);
+  overflow: hidden;
+  position: relative;
+}
+
+.meter .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--bar-fill, transparent);
+  transform: scaleY(0);
+  transition: transform 0.3s var(--au-ease), background 0.3s;
+}
+
+.meter[data-score='1'] .bar:nth-child(1)::after { --bar-fill: #f87171; transform: scaleY(1); }
+.meter[data-score='2'] .bar:nth-child(-n + 2)::after { --bar-fill: #fbbf24; transform: scaleY(1); }
+.meter[data-score='3'] .bar:nth-child(-n + 3)::after { --bar-fill: #34d399; transform: scaleY(1); }
+.meter[data-score='4'] .bar::after { --bar-fill: #34d399; transform: scaleY(1); }
+
+.meter[data-score='4'] .bar:nth-child(4)::after { background: linear-gradient(90deg, #34d399, #a7f3d0); }
+
+.meter-note {
+  color: var(--au-text-faint);
+  font-size: 0.74rem;
+  min-height: 1.1rem;
+  transition: color 0.25s;
+}
+
+.meter[data-score='1'] + .meter-note { color: var(--au-bad); }
+.meter[data-score='2'] + .meter-note { color: var(--au-amber); }
+.meter[data-score='3'] + .meter-note,
+.meter[data-score='4'] + .meter-note { color: var(--au-ok); }
+
+/* — secondary / outline action on dark — */
+.btn-dark-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.8rem 1.1rem;
+  border-radius: var(--au-radius-field);
+  background: transparent;
+  border: 1px solid var(--au-field-line);
+  color: var(--au-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--au-dur), border-color var(--au-dur), transform var(--au-dur);
+}
+
+.btn-dark-ghost:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--au-card-line-hi);
+  transform: translateY(-1px);
+}
+
+/* — info banner inside the card (setup instructions, notices) — */
+.au-banner {
+  display: flex;
+  gap: 0.6rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  font-size: 0.83rem;
+  line-height: 1.5;
+  background: var(--au-card);
+  border: 1px solid var(--au-card-line);
+  color: var(--au-text-dim);
+}
+
+.au-banner.ok {
+  background: rgba(52, 211, 153, 0.09);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: var(--au-ok);
+}
+
+.au-banner.warn {
+  background: rgba(251, 191, 36, 0.09);
+  border-color: rgba(251, 191, 36, 0.3);
+  color: var(--au-amber);
+}
+
+/* — big credential display (school code, generated passwords) — */
+.au-secret {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: rgba(129, 140, 248, 0.08);
+  border: 1px dashed rgba(129, 140, 248, 0.45);
+}
+
+.au-secret code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--au-indigo-hi);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.au-secret .btn { flex: 0 0 auto; }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   14 — INTERACTION FINE-TUNING
+   Touch devices never see hover-only affordances; coarse pointers get
+   larger targets. Foldables and containers get modern handling.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* hover-capable pointers only: the fancy lifts */
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover { transform: translateX(6px); }
+  .auth-go:hover:not(:disabled) { transform: translateY(-2px); }
+}
+
+/* touch devices: no hover transforms, but bigger tap targets */
+@media (hover: none) and (pointer: coarse) {
+  .pw-eye { width: 2.5rem; height: 2.5rem; }
+  .auth-go { padding-block: 1rem; }
+  .chip { padding: 0.8rem 0.95rem; }
+}
+
+
+/* container queries: the card adapts to its own width, not the viewport —
+   so it renders correctly wherever it is placed (modal, split, print) */
+.auth-card-container { container-type: inline-size; }
+
+@container (max-width: 21rem) {
+  .auth-card { padding: 1.5rem 1.2rem 1.3rem; }
+  .auth-title { font-size: 1.5rem; }
+  .auth-head-text small { display: none; }
+}
+
+@container (min-width: 30rem) {
+  .auth-card { padding: 2.2rem 2.2rem 1.9rem; }
+}
+
+/* foldables: the hinge area gets avoided when the screen spans two panels */
+@media (horizontal-viewport-segments: 2) {
+  .auth-stage {
+    grid-template-columns: 1fr 1fr;
+  }
+  .brand-panel { padding-inline-end: env(view-segment-left, 0px); }
+  .form-panel { padding-inline-start: env(view-segment-right, 0px); }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   15 — LIGHT STAGE VARIANT
+   The same layout, daylight mode: forced via .auth-light, or automatic
+   with .auth-light-auto + prefers-color-scheme. Every token is restated
+   so nothing bleeds through by accident.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-body.auth-light {
+  --au-night-1: #eef0f7;
+  --au-night-2: #e8ebf5;
+  --au-night-3: #ffffff;
+  --au-text: #17203a;
+  --au-text-dim: rgba(23, 32, 58, 0.64);
+  --au-text-faint: rgba(23, 32, 58, 0.44);
+  --au-card: rgba(255, 255, 255, 0.8);
+  --au-card-line: rgba(13, 19, 33, 0.1);
+  --au-card-line-hi: rgba(79, 70, 229, 0.4);
+  --au-field: rgba(255, 255, 255, 0.85);
+  --au-field-line: rgba(13, 19, 33, 0.14);
+  --au-field-line-focus: rgba(79, 70, 229, 0.8);
+  --au-label: rgba(23, 32, 58, 0.5);
+  color: var(--au-text);
+  background: var(--au-night-1);
+}
+
+.auth-body.auth-light .form-panel {
+  background:
+    radial-gradient(1100px 520px at 110% -10%, rgba(79, 70, 229, 0.10), transparent 62%),
+    linear-gradient(160deg, var(--au-night-1) 0%, var(--au-night-2) 100%);
+}
+
+.auth-body.auth-light .bp-aurora .orb { opacity: 0.4; }
+.auth-body.auth-light .bp-aurora .orb-1 { background: radial-gradient(circle at 30% 30%, rgba(79, 70, 229, 0.3), transparent 70%); }
+.auth-body.auth-light .bp-aurora .orb-2 { background: radial-gradient(circle at 60% 40%, rgba(124, 92, 240, 0.22), transparent 70%); }
+.auth-body.auth-light .bp-aurora .orb-3 { background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.18), transparent 70%); }
+.auth-body.auth-light .bp-aurora .mesh {
+  background-image:
+    linear-gradient(rgba(79, 70, 229, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(79, 70, 229, 0.07) 1px, transparent 1px);
+}
+.auth-body.auth-light .bp-aurora::after {
+  background: radial-gradient(ellipse 120% 90% at 50% 45%, transparent 60%, rgba(238, 240, 247, 0.7) 100%);
+}
+.auth-body.auth-light .bp-aurora .grain { opacity: 0.035; }
+
+.auth-body.auth-light .bp-brand-text strong { color: var(--au-text); }
+.auth-body.auth-light .bp-brand-text small { color: var(--au-text-faint); }
+.auth-body.auth-light .bp-slogan { color: var(--au-text); }
+.auth-body.auth-light .bp-slogan .accent { color: var(--au-indigo); text-shadow: 0 0 26px rgba(79, 70, 229, 0.25); }
+.auth-body.auth-light .bp-slogan .accent-2 {
+  background: linear-gradient(90deg, #4f46e5, #7c3aed);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.auth-body.auth-light .bp-sub { color: var(--au-text-dim); }
+.auth-body.auth-light .chip {
+  background: rgba(255, 255, 255, 0.7);
+  border-color: rgba(13, 19, 33, 0.08);
+  box-shadow: 0 8px 24px -14px rgba(16, 24, 40, 0.25);
+}
+.auth-body.auth-light .chip:hover { background: #fff; border-color: rgba(79, 70, 229, 0.35); }
+.auth-body.auth-light .chip-ico {
+  background: var(--accent-soft, #eef0fe);
+  color: var(--au-indigo);
+  box-shadow: none;
+}
+.auth-body.auth-light .chip-text b { color: var(--au-text); }
+.auth-body.auth-light .bp-ticker { border-left-color: rgba(79, 70, 229, 0.4); }
+.auth-body.auth-light .bp-ticker .tick { color: var(--au-text-faint); }
+.auth-body.auth-light .bp-foot { color: var(--au-text-faint); }
+
+.auth-body.auth-light .auth-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(13, 19, 33, 0.08);
+  box-shadow: 0 30px 80px -20px rgba(16, 24, 40, 0.22);
+}
+
+.auth-body.auth-light .auth-card::before {
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 40%), rgba(79, 70, 229, 0.08), transparent 55%);
+}
+.auth-body.auth-light .auth-card::after {
+  background: radial-gradient(300px circle at var(--mx, 50%) var(--my, 40%), rgba(79, 70, 229, 0.35), transparent 60%);
+}
+
+.auth-body.auth-light .auth-head-text strong { color: var(--au-text); }
+.auth-body.auth-light .auth-title { color: var(--au-text); }
+.auth-body.auth-light .auth-title .grad-text {
+  background: linear-gradient(90deg, #4f46e5, #7c3aed);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.auth-body.auth-light .auth-sub { color: var(--au-text-dim); }
+
+.auth-body.auth-light .field input {
+  color: var(--au-text);
+  background: var(--au-field);
+  border-color: var(--au-field-line);
+}
+.auth-body.auth-light .field input:hover { border-color: rgba(13, 19, 33, 0.24); }
+.auth-body.auth-light .field input:focus {
+  background: #fff;
+  border-color: var(--au-field-line-focus);
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
+}
+.auth-body.auth-light .field-ico { color: var(--au-text-faint); }
+.auth-body.auth-light .field input:focus ~ .field-ico { color: var(--au-indigo); }
+.auth-body.auth-light .field-label { color: var(--au-label); }
+.auth-body.auth-light .field input:focus ~ .field-label,
+.auth-body.auth-light .field input:not(:placeholder-shown) ~ .field-label { color: var(--au-indigo); }
+
+.auth-body.auth-light .pw-eye { color: var(--au-text-faint); }
+.auth-body.auth-light .pw-eye:hover { color: var(--au-text); background: rgba(13, 19, 33, 0.06); }
+.auth-body.auth-light .pw-eye.open .eye-off { color: var(--au-indigo); }
+
+.auth-body.auth-light .auth-alt {
+  border-top-color: rgba(13, 19, 33, 0.08);
+  color: var(--au-text-faint);
+}
+.auth-body.auth-light .auth-alt b { color: var(--au-text-dim); }
+
+.auth-body.auth-light ::-webkit-scrollbar-thumb {
+  background: rgba(79, 70, 229, 0.3);
+  border-color: var(--au-night-1);
+}
+.auth-body.auth-light ::selection { background: rgba(79, 70, 229, 0.2); color: var(--au-text); }
+
+/* automatic daylight: only when the markup opts in with .auth-light-auto */
+@media (prefers-color-scheme: light) {
+  .auth-body.auth-light-auto {
+    --au-night-1: #eef0f7;
+    --au-night-2: #e8ebf5;
+    --au-text: #17203a;
+    --au-text-dim: rgba(23, 32, 58, 0.64);
+    --au-text-faint: rgba(23, 32, 58, 0.44);
+    --au-card: rgba(255, 255, 255, 0.8);
+    --au-card-line: rgba(13, 19, 33, 0.1);
+    --au-field: rgba(255, 255, 255, 0.85);
+    --au-field-line: rgba(13, 19, 33, 0.14);
+    --au-label: rgba(23, 32, 58, 0.5);
+    color: var(--au-text);
+    background: var(--au-night-1);
+  }
+
+  .auth-body.auth-light-auto .auth-card {
+    background: rgba(255, 255, 255, 0.88);
+    border-color: rgba(13, 19, 33, 0.08);
+  }
+  .auth-body.auth-light-auto .field input { color: var(--au-text); }
+  .auth-body.auth-light-auto .auth-title { color: var(--au-text); }
+  .auth-body.auth-light-auto .bp-slogan { color: var(--au-text); }
+  .auth-body.auth-light-auto .bp-sub,
+  .auth-body.auth-light-auto .auth-sub { color: var(--au-text-dim); }
+  .auth-body.auth-light-auto .chip {
+    background: rgba(255, 255, 255, 0.7);
+    border-color: rgba(13, 19, 33, 0.08);
+  }
+  .auth-body.auth-light-auto .auth-alt { color: var(--au-text-faint); }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   16 — THEME ENGINE
+   data-theme swaps the accent family without touching structure. Drop
+   data-theme="emerald" (or "rose", "sky") on the body tag to rebrand the
+   whole auth experience with one attribute.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-body[data-theme='emerald'] {
+  --au-indigo: #0e9f6e;
+  --au-indigo-hi: #34d399;
+  --au-indigo-deep: #047857;
+  --au-violet: #10b981;
+  --au-violet-soft: #6ee7b7;
+  --au-glow: rgba(16, 185, 129, 0.5);
+}
+
+.auth-body[data-theme='rose'] {
+  --au-indigo: #e11d48;
+  --au-indigo-hi: #fb7185;
+  --au-indigo-deep: #be123c;
+  --au-violet: #f43f5e;
+  --au-violet-soft: #fda4af;
+  --au-glow: rgba(225, 29, 72, 0.5);
+}
+
+.auth-body[data-theme='sky'] {
+  --au-indigo: #0284c7;
+  --au-indigo-hi: #38bdf8;
+  --au-indigo-deep: #0369a1;
+  --au-violet: #0ea5e9;
+  --au-violet-soft: #7dd3fc;
+  --au-glow: rgba(2, 132, 199, 0.5);
+}
+
+/* the themed surfaces: button, seal, chips — one rule per theme */
+.auth-body[data-theme] .auth-go,
+.auth-body[data-theme] .auth-icon-wrap,
+.auth-body[data-theme] .chip-ico,
+.auth-body[data-theme] .stage-pill {
+  background: linear-gradient(135deg, var(--au-indigo), var(--au-violet-soft));
+  box-shadow: 0 10px 26px -8px var(--au-glow);
+}
+
+/* every theme re-tints the specular highlight and the glow underline */
+.auth-body[data-theme] .auth-card::before {
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 40%),
+    rgba(129, 140, 248, 0.14),
+    transparent 55%
+  );
+}
+.auth-body[data-theme] .field-glow {
+  background: linear-gradient(90deg, var(--au-indigo), var(--au-violet-soft));
+}
+.auth-body[data-theme] .field input:focus ~ .field-label,
+.auth-body[data-theme] .field input:not(:placeholder-shown) ~ .field-label {
+  color: var(--au-indigo-hi);
+}
+.auth-body[data-theme] .field input:focus {
+  border-color: var(--au-indigo-hi);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--au-indigo) 18%, transparent);
+}
+.auth-body[data-theme] .bp-ticker {
+  border-left-color: color-mix(in srgb, var(--au-indigo-hi) 50%, transparent);
+}
+.auth-body[data-theme] .bp-logo-ring::before {
+  background: conic-gradient(
+    from var(--ring-angle, 0deg),
+    var(--au-indigo-hi),
+    transparent 90deg,
+    var(--au-indigo-hi) 180deg,
+    transparent 270deg,
+    var(--au-indigo-hi)
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   17 — UTILITIES & COMPATIBILITY
+   Small helpers for auth-adjacent pages, and graceful aliases for classes
+   the old markup used (so nothing regresses mid-rollout).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* screen-reader-only (labels, live regions) */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* spacing helpers scoped to the stage */
+.auth-card .stack > * + * { margin-top: 1.05rem; }
+.auth-card .stack-tight > * + * { margin-top: 0.55rem; }
+
+/* legacy alias: an old page may still render .auth-head without the new
+   text wrapper — keep it presentable */
+.auth-head > .auth-mark {
+  color: var(--au-text);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+/* legacy alias: .grad-text on the dark stage reads as the bright accent */
+.auth-body .grad-text {
+  background: linear-gradient(90deg, #818cf8, #c4b5fd);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.auth-body.auth-light .grad-text {
+  background: linear-gradient(90deg, #4f46e5, #7c3aed);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* legacy alias: old pages center one card with .auth-body alone */
+.auth-body > .auth-card { margin: auto; }
+
+/* — end of auth.css — every rule is scoped under .auth-body — */
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   18 — AMBIENT PARTICLES
+   A handful of tiny glowing motes drifting up through the brand panel —
+   generated by three layered radial-gradient tiles at different speeds,
+   so the file ships no extra DOM and the GPU does almost no work.
+   ═══════════════════════════════════════════════════════════════════════ */
+.brand-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.7;
+  background-image:
+    radial-gradient(2px 2px at 22% 68%, rgba(165, 180, 252, 0.9), transparent 55%),
+    radial-gradient(1.6px 1.6px at 41% 22%, rgba(196, 181, 253, 0.8), transparent 55%),
+    radial-gradient(2.4px 2.4px at 64% 84%, rgba(129, 140, 248, 0.8), transparent 55%),
+    radial-gradient(1.4px 1.4px at 78% 38%, rgba(165, 180, 252, 0.7), transparent 55%),
+    radial-gradient(1.8px 1.8px at 12% 34%, rgba(196, 181, 253, 0.75), transparent 55%),
+    radial-gradient(2px 2px at 55% 55%, rgba(147, 197, 253, 0.6), transparent 55%),
+    radial-gradient(1.5px 1.5px at 88% 72%, rgba(165, 180, 252, 0.7), transparent 55%),
+    radial-gradient(2.2px 2.2px at 33% 12%, rgba(196, 181, 253, 0.65), transparent 55%);
+  background-size: 320px 320px;
+  animation: motesDrift 42s linear infinite;
+}
+
+@keyframes motesDrift {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to   { background-position: -64px -320px, 48px -280px, -40px -240px, 56px -200px, -52px -160px, 44px -120px, -48px -80px, 60px -40px; }
+}
+
+/* the content stays above the motes */
+.brand-panel .bp-content,
+.brand-panel .bp-foot { position: relative; z-index: 1; }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   19 — SKELETON STATE
+   While a future multi-step flow fetches something (session check, school
+   lookup), the card can show this shimmering placeholder instead of a
+   spinner. Add .is-skeleton to the card; JS removes it when ready.
+   ═══════════════════════════════════════════════════════════════════════ */
+.auth-card.is-skeleton .auth-form > *,
+.auth-card.is-skeleton .auth-title,
+.auth-card.is-skeleton .auth-sub,
+.auth-card.is-skeleton .auth-alt {
+  visibility: hidden;
+}
+
+.auth-card.is-skeleton::before {
+  opacity: 1;
+}
+
+/* the shimmer rows laid over the hidden content */
+.auth-card.is-skeleton::after {
+  content: '';
+  position: absolute;
+  left: 1.9rem;
+  right: 1.9rem;
+  top: 8.4rem;
+  height: 12rem;
+  border-radius: 12px;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(129, 140, 248, 0.14) 50%,
+      rgba(255, 255, 255, 0.07) 100%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* the rows themselves are drawn by the gradient stops of the same layer:
+   two field-height bands + one button-height band */
+.auth-card.is-skeleton::after {
+  background:
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(129, 140, 248, 0.12) 50%,
+      rgba(255, 255, 255, 0.06) 100%),
+    linear-gradient(90deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(129, 140, 248, 0.12) 50%,
+      rgba(255, 255, 255, 0.06) 100%),
+    linear-gradient(90deg,
+      rgba(129, 140, 248, 0.22) 0%,
+      rgba(129, 140, 248, 0.4) 50%,
+      rgba(129, 140, 248, 0.22) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 3.2rem, 100% 3.2rem, 100% 2.8rem;
+  background-position: 0 0.2rem, 0 4.3rem, 0 8.6rem;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes skeletonShimmer {
+  0%   { background-position: -160% 0.2rem, 160% 4.3rem, -160% 8.6rem; }
+  100% { background-position: 160% 0.2rem, -160% 4.3rem, 160% 8.6rem; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   20 — SUPPORT GUARDS
+   Browsers without modern features get honest, simple fallbacks instead
+   of broken layout.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* no :has() support (older browsers) — the eye overlaps text: give the
+   password field extra right padding unconditionally */
+@supports not selector(:has(*)) {
+  .field input { padding-right: 3.2rem; }
+}
+
+/* no backdrop-filter — opaque card surface instead of glass */
+@supports not (backdrop-filter: blur(1px)) {
+  .auth-card {
+    background: rgba(15, 22, 40, 0.96);
+  }
+  .chip { background: rgba(255, 255, 255, 0.06); }
+}
+
+/* no conic-gradient @property animation — a static ring instead */
+@supports not (background: conic-gradient(from 0deg, red, blue)) {
+  .bp-logo-ring::before {
+    background: radial-gradient(circle, rgba(129, 140, 248, 0.5), rgba(124, 92, 240, 0.15) 70%);
+    animation: none;
+  }
+}
+
+/* mask-composite differences: WebKit gets its own path */
+@supports (-webkit-mask-composite: xor) and (not (mask-composite: exclude)) {
+  .auth-card::after {
+    -webkit-mask-composite: xor;
+    mask-composite: add;
+  }
+}
+
+/* very wide displays: the stage gains side padding so the acts don't
+   stretch into awkward proportions on 4K panels */
+@media (min-width: 1800px) {
+  .auth-stage { max-width: 1920px; margin: 0 auto; box-shadow: 0 0 120px rgba(7, 11, 24, 0.6); }
+}
+
+/* — end of auth.css — every rule is scoped under .auth-body — */

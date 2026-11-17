@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#2e7d32" />
+  <meta name="theme-color" content="#0d1321" />
   <title>Log in — AL Anwar Portal</title>
   <link rel="icon" href="assets/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="assets/icon-180.png" />
@@ -12,29 +12,148 @@
   <link rel="stylesheet" href="css/auth.css" />
 </head>
 <body class="auth-body">
-  <main class="auth-card">
-    <header class="auth-head">
-      <img class="auth-icon" src="assets/icon-192.png" alt="AL Anwar Portal" />
-      <span class="auth-mark">AL Anwar Portal</span>
-    </header>
-    <h1>Welcome <span class="grad-text">back</span></h1>
-    <form id="login-form">
-      <label>Member ID <input type="text" id="userId" required autocomplete="username" style="text-transform:uppercase" /></label>
-      <label>Password
-        <span class="pw-wrap">
-          <input type="password" id="password" required autocomplete="current-password" />
-          <button type="button" class="pw-eye" data-pw="password" aria-label="Show password">
-            <svg class="eye-on" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
-            <svg class="eye-off" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+  <div class="auth-stage">
+
+    <!-- ══ left: the brand showcase ══ -->
+    <section class="brand-panel" aria-hidden="true">
+      <div class="bp-aurora">
+        <span class="orb orb-1"></span>
+        <span class="orb orb-2"></span>
+        <span class="orb orb-3"></span>
+        <span class="mesh"></span>
+        <span class="grain"></span>
+      </div>
+
+      <div class="bp-content">
+        <header class="bp-brand rise-1">
+          <span class="bp-logo-ring"><img src="assets/icon-192.png" alt="" /></span>
+          <span class="bp-brand-text">
+            <strong>AL Anwar Portal</strong>
+            <small>learn better… live better</small>
+          </span>
+        </header>
+
+        <h1 class="bp-slogan">
+          <span class="w rise-2">progress</span>
+          <span class="w accent rise-3">today,</span>
+          <span class="w rise-4">points</span>
+          <span class="w accent-2 rise-5">tomorrow</span>
+        </h1>
+
+        <p class="bp-sub rise-5">One portal for your whole school — course packs with an AI tutor,
+        real exams and homework, and points you actually feel.</p>
+
+        <ul class="bp-chips">
+          <li class="chip chip-a">
+            <span class="chip-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            </span>
+            <span class="chip-text"><b>Course packs</b><small>AI tutor on every lesson</small></span>
+          </li>
+          <li class="chip chip-b">
+            <span class="chip-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </span>
+            <span class="chip-text"><b>Smart papers</b><small>10-question exams, 15-question homework</small></span>
+          </li>
+          <li class="chip chip-c">
+            <span class="chip-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+            </span>
+            <span class="chip-text"><b>Points that matter</b><small>earn on papers, spend at the market</small></span>
+          </li>
+        </ul>
+
+        <div class="bp-ticker" aria-hidden="true">
+          <span class="tick is-on">Every answer, graded fairly.</span>
+          <span class="tick">Every mistake, explained.</span>
+          <span class="tick">Every lesson, one portal.</span>
+        </div>
+      </div>
+
+      <footer class="bp-foot">
+        <span class="foot-dot"></span> AL Anwaar Schools — student portal
+      </footer>
+    </section>
+
+    <!-- ══ right: the form ══ -->
+    <section class="form-panel">
+      <div class="auth-card">
+        <header class="auth-head">
+          <span class="auth-icon-wrap"><img class="auth-icon" src="assets/icon-192.png" alt="" /></span>
+          <div class="auth-head-text">
+            <strong>AL Anwar Portal</strong>
+            <small>sign in to continue</small>
+          </div>
+        </header>
+
+        <h1 class="auth-title">Welcome <span class="grad-text">back</span></h1>
+        <p class="auth-sub">Enter your member ID and password — the school admin gave you both.</p>
+
+        <form id="login-form" class="auth-form" novalidate="">
+          <div class="field">
+            <input type="text" id="userId" placeholder=" " required autocomplete="username" spellcheck="false" />
+            <label class="field-label" for="userId">Member ID</label>
+            <span class="field-glow"></span>
+            <span class="field-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </span>
+          </div>
+
+          <div class="field">
+            <input type="password" id="password" placeholder=" " required autocomplete="current-password" />
+            <label class="field-label" for="password">Password</label>
+            <span class="field-glow"></span>
+            <span class="field-ico">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            </span>
+            <button type="button" class="pw-eye" data-pw="password" aria-label="Show password">
+              <svg class="eye-on" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="eye-off" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+
+          <p id="error" class="form-error" hidden></p>
+
+          <button class="btn btn-primary btn-block auth-go" type="submit" id="login-go">
+            <span class="go-label">Log in</span>
+            <span class="go-shine"></span>
+            <span class="go-spinner"></span>
+            <svg class="go-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </button>
-        </span>
-      </label>
-      <p id="error" class="form-error" hidden></p>
-      <button class="btn btn-primary btn-block" type="submit" id="login-go">Log in</button>
-    </form>
-    <p class="auth-alt">No account yet? The school admin creates every account — ask them for your ID and password.</p>
-  </main>
+        </form>
+
+        <p class="auth-alt">No account yet? The school admin creates every account —
+        ask them for your <b>ID and password</b>.</p>
+
+        <div class="auth-caps" id="caps-hint" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
+          Caps Lock is on
+        </div>
+      </div>
+    </section>
+  </div>
+
   <script src="js/api.js"></script>
   <script src="js/auth.js"></script>
+  <script>
+    // pointer-tracking glow on the card + caps-lock hint — tiny touches, big feel
+    (function () {
+      const card = document.querySelector('.auth-card');
+      if (card && matchMedia('(pointer:fine)').matches) {
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+          card.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+        });
+      }
+      const pw = document.getElementById('password');
+      const hint = document.getElementById('caps-hint');
+      if (pw && hint) {
+        pw.addEventListener('keydown', (e) => { if (e.getModifierState) hint.hidden = !e.getModifierState('CapsLock'); });
+        pw.addEventListener('blur', () => { hint.hidden = true; });
+      }
+    })();
+  </script>
 </body>
 </html>
