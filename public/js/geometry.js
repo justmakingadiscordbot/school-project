@@ -350,7 +350,7 @@
       }
       if (spec.line) {
         const m = num(spec.line.slope) ?? 1, b = num(spec.line.intercept) || 0;
-        els.push({ t: 'line', from: [xr[0], m * xr[0] + b], to: [xr[1], m * xr[1] + b], color: '#4f46e5' });
+        els.push({ t: 'line', from: [xr[0], m * xr[0] + b], to: [xr[1], m * xr[1] + b], color: '#c9961c' });
       }
       for (const pt of (Array.isArray(spec.points) ? spec.points : [])) {
         els.push({ t: 'point', at: [num(pt[0]) || 0, num(pt[1]) || 0], label: pt[2] || `(${pt[0]}, ${pt[1]})`, dy: 0.18 });
@@ -488,7 +488,7 @@
       const els = [
         { t: 'line', from: [-0.6, 0], to: [d + 0.6, 0], color: '#0d1321' }, // ground
         { t: 'line', from: O, to: base, dash: true }, // dashed horizontal reference
-        { t: 'line', from: O, to: top, color: '#4f46e5' }, // line of sight
+        { t: 'line', from: O, to: top, color: '#c9961c' }, // line of sight
         { t: 'line', from: base, to: top, color: '#0d1321' }, // the object (tower/pole)
         { t: 'point', at: O, label: spec.observerLabel || 'O', dx: -14, dy: -8 },
         angleElement(O, base, top, spec.labels?.angle || (th + '°'), { color: '#d97706' }),
@@ -496,7 +496,7 @@
       ];
       if (spec.labels?.distance) els.push({ t: 'label', x: d / 2, y: 0, ldx: 0, ldy: 16, text: spec.labels.distance });
       if (spec.labels?.height) els.push({ t: 'label', x: d, y: h / 2, ldx: 20, ldy: 0, text: spec.labels.height, color: String(spec.labels.height).includes('?') ? '#b8860b' : null });
-      if (spec.labels?.sight) els.push({ t: 'label', x: O[0] + d * 0.5, y: O[1] + h * 0.62, ldx: -18, ldy: 0, text: spec.labels.sight, color: '#4f46e5' });
+      if (spec.labels?.sight) els.push({ t: 'label', x: O[0] + d * 0.5, y: O[1] + h * 0.62, ldx: -18, ldy: 0, text: spec.labels.sight, color: '#c9961c' });
       return { pts: [[-0.8, -0.8], [d + 1, h + 0.8]], els };
     },
 
@@ -522,10 +522,10 @@
       els.push({ t: 'polygon', pts: corners, fill: true });
       const arm = 1.35;
       els.push({ t: 'ray', from: c, to: sub(c, [0, arm]), arrow: 'end', color: '#6c7689' }); // weight: straight down
-      els.push({ t: 'ray', from: c, to: add(c, mul(n, arm)), arrow: 'end', color: '#6366f1' }); // normal
+      els.push({ t: 'ray', from: c, to: add(c, mul(n, arm)), arrow: 'end', color: '#d4a017' }); // normal
       els.push({ t: 'ray', from: c, to: add(c, mul(slopeDir, -arm * 0.75)), arrow: 'end', color: '#b91c1c' }); // friction: UP-slope (opposes sliding)
       els.push({ t: 'label', x: sub(c, [0, arm])[0], y: sub(c, [0, arm])[1], ldx: 0, ldy: 17, text: spec.labels?.weight || 'W', color: '#6c7689' });
-      els.push({ t: 'label', x: add(c, mul(n, arm))[0], y: add(c, mul(n, arm))[1], ldx: 17, ldy: -9, text: spec.labels?.normal || 'N', color: '#6366f1' });
+      els.push({ t: 'label', x: add(c, mul(n, arm))[0], y: add(c, mul(n, arm))[1], ldx: 17, ldy: -9, text: spec.labels?.normal || 'N', color: '#d4a017' });
       els.push({ t: 'label', x: add(c, mul(slopeDir, -arm * 0.75))[0], y: add(c, mul(slopeDir, -arm * 0.75))[1], ldx: -14, ldy: -11, text: spec.labels?.friction || 'f', color: '#b91c1c' });
       // angle text placed along the interior bisector of the slope corner, clear of the edges
       const bis = unit(add(unit(sub([0, 0], [L, 0])), unit(sub([0, h], [L, 0]))));
@@ -586,10 +586,10 @@
       }
       // curves as dense polylines (exact samples → exact slope/shape)
       fns.forEach((f, i) => {
-        els.push({ t: 'polyline', pts: samples[i], color: f.color || (i ? '#6366f1' : '#4f46e5'), dash: f.dash || false });
+        els.push({ t: 'polyline', pts: samples[i], color: f.color || (i ? '#d4a017' : '#c9961c'), dash: f.dash || false });
         if (f.label) {
           const end = samples[i][samples[i].length - 1] || [xr[1], 0];
-          els.push({ t: 'label', x: end[0], y: end[1], ldx: f.labelDx ?? 24, ldy: -8, text: f.label, color: f.color || (i ? '#6366f1' : '#4f46e5') });
+          els.push({ t: 'label', x: end[0], y: end[1], ldx: f.labelDx ?? 24, ldy: -8, text: f.label, color: f.color || (i ? '#d4a017' : '#c9961c') });
         }
       });
       // exact intersections (line/line and line/parabola solved algebraically)
@@ -621,8 +621,8 @@
       for (const ray of (Array.isArray(spec.rays) ? spec.rays : [{ bearing: num(spec.bearing) || 45, label: spec.label || '' }])) {
         const b = num(ray.bearing) || 0;
         const tip = [Math.sin(b * DEG) * L * 1.25, Math.cos(b * DEG) * L * 1.25];
-        els.push({ t: 'ray', from: O, to: tip, arrow: 'end', color: ray.color || '#4f46e5' });
-        els.push({ t: 'label', x: tip[0], y: tip[1], ldx: 14, ldy: -4, text: ray.label || (b + '°'), color: ray.color || '#4f46e5' });
+        els.push({ t: 'ray', from: O, to: tip, arrow: 'end', color: ray.color || '#c9961c' });
+        els.push({ t: 'label', x: tip[0], y: tip[1], ldx: 14, ldy: -4, text: ray.label || (b + '°'), color: ray.color || '#c9961c' });
       }
       els.push({ t: 'point', at: O });
       return { pts: [[-L - 0.4, -L - 0.4], [L + 0.4, L + 0.4]], els };

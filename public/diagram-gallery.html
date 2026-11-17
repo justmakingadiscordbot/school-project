@@ -31,7 +31,7 @@
       if (!els) return '<p style="color:#b91c1c">failed to build</p>';
       const uid = 'g' + Math.random().toString(36).slice(2, 8);
       const num = (v) => (Array.isArray(v) ? v.map(Number) : [Number(v?.x) || 0, Number(v?.y) || 0]);
-      const SHAPE = 'stroke="#4f46e5" fill="#eef0fe" stroke-width="2.5" stroke-linejoin="round"';
+      const SHAPE = 'stroke="#c9961c" fill="#fbf3dd" stroke-width="2.5" stroke-linejoin="round"';
       const LINE = 'stroke="#0d1321" stroke-width="2"';
       const sub = (p, q) => [p[0] - q[0], p[1] - q[1]];
       const unit = (p) => { const l = Math.hypot(p[0], p[1]) || 1; return [p[0] / l, p[1] / l]; };
@@ -56,20 +56,20 @@
         const color = el.color || null;
         const dash = el.dash ? 'stroke-dasharray="6 4"' : '';
         if (el.t === 'polygon') {
-          inner += `<polygon points="${el.pts.map((p) => num(p).join(',')).join(' ')}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
+          inner += `<polygon points="${el.pts.map((p) => num(p).join(',')).join(' ')}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5"` : SHAPE}/>`;
         } else if (el.t === 'line' || el.t === 'ray') {
           const f = num(el.from), t = num(el.to);
           const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
           inner += `<line x1="${f[0]}" y1="${f[1]}" x2="${t[0]}" y2="${t[1]}" ${LINE} ${color ? `stroke="${color}"` : ''} ${dash} ${arrow}/>`;
         } else if (el.t === 'polyline') {
           const d = el.pts.map((p, i) => `${i ? 'L' : 'M'} ${num(p)[0].toFixed(1)} ${num(p)[1].toFixed(1)}`).join(' ');
-          inner += `<path d="${d}" fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
+          inner += `<path d="${d}" fill="none" stroke="${color || '#c9961c'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
         } else if (el.t === 'circle') {
           const c = num(el.c);
-          inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${el.r}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
+          inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${el.r}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5"` : SHAPE}/>`;
         } else if (el.t === 'rect') {
           const f = num(el.from), t = num(el.to);
-          inner += `<rect x="${Math.min(f[0], t[0])}" y="${Math.min(f[1], t[1])}" width="${Math.abs(t[0] - f[0])}" height="${Math.abs(t[1] - f[1])}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
+          inner += `<rect x="${Math.min(f[0], t[0])}" y="${Math.min(f[1], t[1])}" width="${Math.abs(t[0] - f[0])}" height="${Math.abs(t[1] - f[1])}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5"` : SHAPE}/>`;
         } else if (el.t === 'angle') {
           const v = num(el.at), b1 = num(el.b1), b2 = num(el.b2);
           const u1 = unit(sub(b1, v)), u2 = unit(sub(b2, v));
@@ -89,7 +89,7 @@
       }
       return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
         <defs><marker id="${uid}" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3 L0,6 Z" fill="#0d1321"/></marker></defs>
-        <pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="0.9" fill="#4f46e5" opacity="0.14"/></pattern>
+        <pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="0.9" fill="#c9961c" opacity="0.14"/></pattern>
         <rect width="${W}" height="${H}" fill="url(#${uid}-grid)"/>${inner}</svg>`;
     }
 
@@ -108,15 +108,15 @@
       ['Circle — radius 10', { figure: 'circle', radius: 10, labels: { radius: 'r = 10 cm' } }],
       ['Circle + chord + distance', { figure: 'circle', radius: 10, chord: 16, distanceMark: true, labels: { radius: 'r = 10 cm', chord: '16 cm', distance: '?' } }],
       ['Sector — r 5, 72°', { figure: 'sector', radius: 5, angle: 72, labels: { radius: '5 cm', arc: '? cm', angle: '72°' } }],
-      ['Four-force diagram', { figure: 'forces', block: [2.4, 1.6], forces: [ { angle: 0, size: 30, label: 'P = 30 N' }, { angle: 180, size: 12, label: 'f = 12 N', color: '#b91c1c' }, { angle: 90, size: 20, label: 'N = 20 N', color: '#6366f1' }, { angle: 270, size: 20, label: 'W = 20 N', color: '#6c7689' } ] }],
+      ['Four-force diagram', { figure: 'forces', block: [2.4, 1.6], forces: [ { angle: 0, size: 30, label: 'P = 30 N' }, { angle: 180, size: 12, label: 'f = 12 N', color: '#b91c1c' }, { angle: 90, size: 20, label: 'N = 20 N', color: '#d4a017' }, { angle: 270, size: 20, label: 'W = 20 N', color: '#6c7689' } ] }],
       ['Inclined plane — 30°', { figure: 'incline', angle: 30, w: 330, h: 240, labels: { weight: 'W', normal: 'N', friction: 'f', base: '5 m' } }],
       ['Angle — 65°', { figure: 'angle', angle: 65, label: '65°', vertexLabel: 'B' }],
       ['Right angle — 90°', { figure: 'angle', angle: 90, label: '90°', vertexLabel: 'C' }],
       ['Angle of elevation — 32°', { figure: 'elevation', angle: 32, distance: 8, labels: { angle: '32°', distance: '50 m', height: '? m', sight: 'line of sight' } }],
-      ['Compass bearings', { figure: 'bearing', rays: [ { bearing: 40, label: 'N 40° E' }, { bearing: 130, label: '130°', color: '#6366f1' } ] }],
+      ['Compass bearings', { figure: 'bearing', rays: [ { bearing: 40, label: 'N 40° E' }, { bearing: 130, label: '130°', color: '#d4a017' } ] }],
       ['Axes — y = 2x + 1', { figure: 'axes', xRange: [-1, 5], yRange: [-1, 11], line: { slope: 2, intercept: 1 }, points: [[2, 5, 'P(2, 5)']] }],
       ['Graph — parabola y = x² − 4', { figure: 'graph', xRange: [-4, 4], functions: [ { type: 'parabola', a: 1, b: 0, c: -4, label: 'y = x² − 4' } ], points: [[-2, 0, '(−2, 0)', -14, 12], [2, 0, '(2, 0)', 14, 12]] }],
-      ['Graph — two lines intersecting', { figure: 'graph', xRange: [-1, 5], functions: [ { slope: 2, intercept: 1, label: 'y = 2x + 1' }, { slope: -1, intercept: 7, label: 'y = −x + 7', color: '#6366f1' } ], intersections: true }],
+      ['Graph — two lines intersecting', { figure: 'graph', xRange: [-1, 5], functions: [ { slope: 2, intercept: 1, label: 'y = 2x + 1' }, { slope: -1, intercept: 7, label: 'y = −x + 7', color: '#d4a017' } ], intersections: true }],
       ['Graph — shaded area under y = x', { figure: 'graph', xRange: [0, 3], yRange: [-1, 4], functions: [ { slope: 1, intercept: 0, label: 'y = x' } ], shade: [0, 2], shadeColor: '#f9a825' }],
       ['Graph — absolute value', { figure: 'graph', xRange: [-5, 5], functions: [ { type: 'abs', b: 1, c: -2, label: 'y = |x − 1| − 2' } ] }],
       ['Regular pentagon — side 4', { figure: 'polygon', sides: 5, side: 4, labels: { side: '4 cm' } }],

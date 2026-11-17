@@ -380,7 +380,7 @@
   function renderElementsSVG(spec, elements, W, H) {
     const uid = 'a' + Math.random().toString(36).slice(2, 8);
     const num = (v) => (Array.isArray(v) ? v.map((n) => Number(n) || 0) : [Number(v?.x) || 0, Number(v?.y) || 0]);
-    const SHAPE = 'stroke="#4f46e5" fill="#eef0fe" stroke-width="2.5" stroke-linejoin="round"';
+    const SHAPE = 'stroke="#c9961c" fill="#fbf3dd" stroke-width="2.5" stroke-linejoin="round"';
     const LINE = 'stroke="#0d1321" stroke-width="2"';
 
     // angle arc between two arms at a vertex — the interior (smaller) angle
@@ -416,7 +416,7 @@
       const dash = el.dash ? 'stroke-dasharray="6 4"' : '';
       if (el.t === 'polygon' && Array.isArray(el.pts) && el.pts.length >= 3) {
         const pts = el.pts.map((p) => num(p, true).join(',')).join(' ');
-        inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
+        inner += `<polygon points="${pts}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5" stroke-linejoin="round"` : SHAPE}/>`;
       } else if ((el.t === 'line' || el.t === 'ray') && el.from && el.to) {
         const f = num(el.from, true), t = num(el.to, true);
         const arrow = el.arrow === 'end' ? `marker-end="url(#${uid})"` : el.arrow === 'start' ? `marker-start="url(#${uid})"` : '';
@@ -425,15 +425,15 @@
       } else if (el.t === 'polyline' && Array.isArray(el.pts) && el.pts.length > 1) {
         // dense sampled curve (function graphs) — exact samples joined as a path
         const d = el.pts.map((p, i) => `${i ? 'L' : 'M'} ${num(p)[0].toFixed(1)} ${num(p)[1].toFixed(1)}`).join(' ');
-        inner += `<path d="${d}" fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
+        inner += `<path d="${d}" fill="none" stroke="${color || '#c9961c'}" stroke-width="2.2" ${dash} stroke-linejoin="round"/>`;
       } else if (el.t === 'circle' && el.c && el.r) {
         const c = num(el.c, true);
-        inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
+        inner += `<circle cx="${c[0]}" cy="${c[1]}" r="${Number(el.r)}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5"` : SHAPE}/>`;
       } else if (el.t === 'rect' && el.from && el.to) {
         const f = num(el.from, true), t = num(el.to, true);
         const x = Math.min(f[0], t[0]), y = Math.min(f[1], t[1]);
         const w = Math.abs(t[0] - f[0]), h = Math.abs(t[1] - f[1]);
-        inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#4f46e5'}" stroke-width="2.5"` : SHAPE}/>`;
+        inner += `<rect x="${x}" y="${y}" width="${w}" height="${h}" ${el.fill === false ? `fill="none" stroke="${color || '#c9961c'}" stroke-width="2.5"` : SHAPE}/>`;
       } else if (el.t === 'angle' && el.at && el.b1 && el.b2) {
         const v = num(el.at, true), b1 = num(el.b1, true), b2 = num(el.b2, true);
         const { path } = angleArc(v, b1, b2, 14);
@@ -462,7 +462,7 @@
 
     // faint blueprint dot grid behind the figure — technical-drawing feel
     const grid = spec.grid === false ? '' : `<pattern id="${uid}-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-      <circle cx="8" cy="8" r="0.9" fill="#4f46e5" opacity="0.14"/>
+      <circle cx="8" cy="8" r="0.9" fill="#c9961c" opacity="0.14"/>
     </pattern><rect width="${W}" height="${H}" fill="url(#${uid}-grid)"/>`;
 
     return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
@@ -485,7 +485,7 @@
     if (!vertices || vertices.length < 3) return '';
     const points = vertices.map((v) => `${v.x},${v.y}`).join(' ');
     let svg = `<svg viewBox="0 0 240 180" xmlns="http://www.w3.org/2000/svg">`;
-    svg += `<polygon points="${points}" fill="#eef0fe" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round"/>`;
+    svg += `<polygon points="${points}" fill="#fbf3dd" stroke="#c9961c" stroke-width="2.5" stroke-linejoin="round"/>`;
     const cx = vertices.reduce((s, v) => s + v.x, 0) / vertices.length;
     const cy = vertices.reduce((s, v) => s + v.y, 0) / vertices.length;
     vertices.forEach((v) => {
@@ -504,7 +504,7 @@
       svg += `<circle cx="${v.x}" cy="${v.y}" r="4" fill="none" stroke="#d97706" stroke-width="1.2"/>`;
     });
     (sideLabels || []).forEach((sl) => {
-      svg += `<text x="${sl.x}" y="${sl.y}" font-family="Segoe UI" font-size="11" fill="#6366f1" font-weight="700" text-anchor="middle">${esc(sl.text)}</text>`;
+      svg += `<text x="${sl.x}" y="${sl.y}" font-family="Segoe UI" font-size="11" fill="#d4a017" font-weight="700" text-anchor="middle">${esc(sl.text)}</text>`;
     });
     svg += '</svg>';
     return svg;

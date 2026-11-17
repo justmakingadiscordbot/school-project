@@ -18,7 +18,7 @@
   transition: background var(--speed), color var(--speed);
 }
 .conv-item:hover { background: var(--surface-2); }
-.conv-item.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(79, 70, 229, 0.4); }
+.conv-item.active { background: var(--accent-soft); color: var(--accent); border-color: rgba(201, 150, 28, 0.4); }
 .conv-item.active .meta, .conv-item.active .msg-preview { color: rgba(255, 255, 255, 0.65); }
 .conv-item .meta { flex: 0 0 auto; margin-left: auto; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.07em; font-weight: 700; white-space: nowrap; }
 .conv-item .chat-head { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
@@ -49,7 +49,7 @@
 /* entrance animation plays only for the newest bubble — re-rendering the flow
    (the 3s poll) must never re-animate the whole conversation (that was the flicker) */
 .chat-row:last-child .chat-bubble { animation: fadeUp 0.25s ease-out backwards; }
-.chat-bubble.mine { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.25); }
+.chat-bubble.mine { background: var(--grad); border-color: transparent; color: #fff; box-shadow: 0 4px 14px rgba(201, 150, 28, 0.25); }
 .chat-bubble.grouped { margin-top: -0.1rem; }
 .chat-who { display: block; font-size: 0.62rem; color: var(--muted); margin-bottom: 0.2rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .chat-bubble.mine .chat-who { color: rgba(255, 255, 255, 0.72); }
@@ -165,7 +165,7 @@ details > summary { cursor: pointer; }
 .practice-feedback.correct { background: #e6f7f1; border: 1px solid #0e9f6e; }
 .practice-feedback.wrong { background: #fef1f1; border: 1px solid #e02424; }
 .practice-feedback .fb-head { font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
-.practice-feedback.correct .fb-head { color: #4338ca; }
+.practice-feedback.correct .fb-head { color: #a67f1d; }
 .practice-feedback.wrong .fb-head { color: #b91c1c; }
 .practice-feedback .fb-body { font-size: .92rem; margin-top: .4rem; color: var(--text); }
 .practice-feedback .fb-explanation { font-size: .86rem; margin-top: .5rem; color: var(--muted); }
@@ -192,7 +192,7 @@ details > summary { cursor: pointer; }
 /* practice choice highlighting — wrong pick red, correct pick green */
 .pc-choice.picked-wrong { border-color: #e02424 !important; background: #fef1f1 !important; }
 .pc-choice.picked-correct { border-color: #0e9f6e !important; background: #e6f7f1 !important; }
-.pc-choice.picked-correct::after { content: ' ✓'; color: #4338ca; font-weight: 700; float: right; }
+.pc-choice.picked-correct::after { content: ' ✓'; color: #a67f1d; font-weight: 700; float: right; }
 .pc-choice.picked-wrong::after { content: ' ✗'; color: #b91c1c; font-weight: 700; float: right; }
 .practice-create-exam {
   margin-top: 1rem; padding: .8rem 1.2rem; text-align: center;
@@ -217,10 +217,10 @@ details > summary { cursor: pointer; }
 .analysis-item .ai-line { font-size: .86rem; margin-top: .25rem; display: flex; gap: .45rem; align-items: baseline; flex-wrap: wrap; }
 .ai-badge {
   font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700;
-  padding: .12rem .45rem; border-radius: 999px; background: var(--accent-soft, #f0f1f7); color: var(--text);
+  padding: .12rem .45rem; border-radius: 999px; background: var(--accent-soft, #fbf3dd); color: var(--text);
   flex: 0 0 auto;
 }
-.ai-badge.ok { background: #e6f7f1; color: #4338ca; }
+.ai-badge.ok { background: #e6f7f1; color: #a67f1d; }
 .ai-why { font-size: .88rem; margin-top: .5rem; color: #b45309; }
 .ai-steps {
   margin-top: .5rem; font-size: .87rem; white-space: pre-wrap;
