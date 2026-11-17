@@ -13,6 +13,7 @@
     "node": ">=20"
   },
   "dependencies": {
+    "arabic-persian-reshaper": "^1.0.1",
     "bcryptjs": "^3.0.2",
     "better-sqlite3": "^12.4.1",
     "dotenv": "^17.2.3",

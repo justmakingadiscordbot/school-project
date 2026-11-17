@@ -25,3 +25,6 @@ public/assets/logo-watermark.jpg
 /mobile-app/
 /tools/
 /alb/
+
+# arabic font (copied from the local Windows system fonts — do not redistribute)
+src/utils/fonts/
