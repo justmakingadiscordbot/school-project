@@ -20,3 +20,8 @@ desktop.ini
 training material/
 public/assets/app-logo-b64.txt
 public/assets/logo-watermark.jpg
+
+# mobile app experiment (parked Nov 2026)
+/mobile-app/
+/tools/
+/alb/
