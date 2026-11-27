@@ -35,10 +35,11 @@
       const stats = await API.get('/dashboard/stats');
       document.getElementById('stat-grid').hidden = false;
 
+      const average = Number.isFinite(Number(stats.averageGrade)) ? Math.max(0, Number(stats.averageGrade)) : 0;
       API.countUp(document.getElementById('stat-students'), stats.students);
       API.countUp(document.getElementById('stat-teachers'), stats.teachers);
       API.countUp(document.getElementById('stat-courses'), stats.courses);
-      API.countUp(document.getElementById('stat-avg'), stats.averageGrade ?? 0, { suffix: '%' });
+      API.countUp(document.getElementById('stat-avg'), average, { suffix: '%' });
 
       API.reveal('#stat-grid .stat-card', 0.1, 0.12);
     } catch (err) {

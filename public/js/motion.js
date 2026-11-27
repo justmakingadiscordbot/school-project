@@ -146,6 +146,9 @@
 
   // ---------- animated stat counters ----------
   function setupCounters() {
+    // The dashboard owns its counters through API.countUp. A second counter
+    // here raced the first one and made the numbers flicker back through 0.
+    if (document.body.classList.contains('dashboard-page')) return;
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
