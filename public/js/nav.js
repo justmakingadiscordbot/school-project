@@ -9,29 +9,39 @@
     document.head.appendChild(ms);
   }
 
-  // prerender portal pages when the pointer hovers a rail link — tab switches
-  // then land instantly instead of waiting on the server (Chromium only;
-  // other browsers ignore Speculation Rules and just navigate normally)
+  // Instant tab switches: the 10 main rail pages are PRERENDERED in the
+  // background as soon as the portal loads (Chrome's limit for immediate is
+  // 10 prerenders), so a click swaps in a fully rendered page — no waiting.
+  // The rest are prefetched eagerly as a cheap warm-up.
   if (!document.querySelector('script[data-speculation]')) {
+    const railPages = [
+      '/dashboard.html', '/subjects.html', '/chats.html',
+      '/teacher.html', '/students.html', '/admin.html',
+      '/wallet.html', '/market.html', '/assistant.html', '/reports.html',
+    ];
     const sr = document.createElement('script');
     sr.type = 'speculationrules';
     sr.dataset.speculation = '1';
     sr.textContent = JSON.stringify({
-      prerender: [{
+      prefetch: [{
         where: {
-          href_matches: [
-            '/dashboard.html', '/subjects.html', '/chats.html',
-            '/teacher.html', '/students.html', '/admin.html',
-            '/wallet.html', '/market.html', '/assistant.html',
-            '/reports.html', '/hr.html', '/grades.html',
-            '/course.html*', '/subject.html*',
-          ],
+          href_matches: [...railPages, '/hr.html', '/grades.html', '/course.html*', '/subject.html*'],
         },
-        eagerness: 'moderate',
+        eagerness: 'eager',
       }],
+      prerender: [{ where: { href_matches: railPages }, eagerness: 'immediate' }],
     });
     document.head.appendChild(sr);
   }
+
+  // acknowledge the tab press instantly — the active pill moves on pointerdown,
+  // before the browser has even started the navigation
+  document.addEventListener('pointerdown', (e) => {
+    const link = e.target.closest && e.target.closest('.rail-links a');
+    if (!link) return;
+    document.querySelectorAll('.rail-links a.active').forEach((a) => a.classList.remove('active'));
+    link.classList.add('active');
+  }, { passive: true });
 
   const host = document.getElementById('navbar');
   if (!host) return;

@@ -662,18 +662,17 @@ label:focus-within { color: var(--accent); }
 .card > *, .panel-card > * { position: relative; z-index: 1; }
 
 /* ---------- smooth cross-page navigation (rail tabs) ----------
-   Chromium's cross-document View Transitions: switching pages cross-fades
-   instead of flashing white. Browsers without support simply navigate
-   instantly, so nothing breaks. */
+   The rail pages are prerendered, so a tab click swaps instantly. The
+   transition is a ~90ms micro-fade that just masks the repaint — long
+   fades are what made navigation feel slow. */
 @view-transition { navigation: auto; }
 ::view-transition-old(root) {
-  animation: vtLeave 0.16s ease-out both;
+  animation: none;
 }
 ::view-transition-new(root) {
-  animation: vtEnter 0.22s ease-out both;
+  animation: vtEnter 0.09s linear both;
 }
-@keyframes vtLeave { to { opacity: 0; } }
-@keyframes vtEnter { from { opacity: 0; } }
+@keyframes vtEnter { from { opacity: 0.72; } to { opacity: 1; } }
 
 /* the rail is part of the shell — keep it steady while the page body fades */
 ::view-transition-old(rail),

@@ -41,10 +41,11 @@ const publicDir = path.join(__dirname, '..', 'public');
 app.get('/presentation', (_req, res) => {
   res.sendFile(path.join(publicDir, 'presentation.html'));
 });
-// no-cache: browsers must revalidate scripts/styles — stale cached JS after an
-// update made pages half-break for users returning to the site
+// short cache (60s): repeat tab switches reuse HTML/CSS/JS instantly instead of
+// revalidating every file (that round trip was the visible pause), while edits
+// still reach users within a minute
 app.use(express.static(publicDir, {
-  setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache'),
+  setHeaders: (res) => res.setHeader('Cache-Control', 'public, max-age=60'),
 }));
 
 // 404 + errors (must be after all routes)
