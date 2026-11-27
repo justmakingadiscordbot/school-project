@@ -7,7 +7,14 @@
   const STATE = 'sp_tour_state';
   const seenKey = (role) => `sp_tour_seen_${role}`;
   const here = () => (location.pathname.split('/').pop() || 'dashboard.html').toLowerCase();
-  const S = (page, sel, title, text, action, hint) => ({ page, sel, title, text, action, hint });
+  const pageOf = (p) => String(p || '').split('#')[0];
+  // the rail turns into a drawer at this width — the tour must open it to point at links
+  const isPhone = () => window.matchMedia('(max-width: 960px)').matches;
+  const S = (page, sel, title, text, action, hint, opts = {}) => ({ page, sel, title, text, action, hint, ...opts });
+  // a step can be phone-only, or need a real lesson pack (fetched at tour start)
+  const stepsFor = (st) => (TOURS[st.role] || []).filter(
+    (s) => (!s.phoneOnly || isPhone()) && (!s.pack || !!st.packId)
+  );
 
   const TOURS = {
     student: [
@@ -15,19 +22,71 @@
         'Your name, your tier and your signed <b>member number</b> live here. Everything you do is tied to this account.',
         null,
         'Look under your name — the SP number is your signed member ID.'),
+      S('dashboard.html', '.rail-links', 'Your whole school in one rail',
+        'Every section is here: Dashboard, Subjects, AI Assistant, Chats, Wallet, Market and Reports. The rail stays put while the page changes.',
+        null,
+        'On a phone the rail hides behind the menu button — tap it any time.'),
       S('dashboard.html', '.rail-links a[href="subjects.html"]', 'Subjects hold your lessons',
         'Every course pack — explanation, AI tutor, exam and homework — sits inside a subject. No catalog, no clutter.',
         null,
-        'Open Subjects from the rail; every card there is a complete lesson pack.'),
-      S('dashboard.html', '#recent-lessons', 'Your latest packs',
-        'The newest courses for your group appear here. Open one to study, ask the tutor, or sit the exam.',
+        'Open Subjects from the rail; each card is a subject your school teaches.'),
+      S('dashboard.html', '#recent-lessons', 'Your latest lessons',
+        'The newest packs for your group appear here. Open one to study, ask the tutor, or sit the exam.',
         null,
         'If this list is empty, your teacher has not published a pack for your group yet.'),
-      S('dashboard.html', '.rail-links a[href="wallet.html"]', 'Points you actually feel',
-        'Full marks on a paper earn points. Your wallet shows every gain and spend, with the reason written down.',
+      S('subjects.html', '#subjects-grid', 'Pick a subject',
+        'Each card is one subject, its teacher and how many lessons are inside. Subjects are shared by the whole school.',
         null,
-        'Points come from graded papers — full marks on homework is the fastest start.'),
-      S('dashboard.html', '.rail-links a[href="market.html"]', 'Spend them in the market',
+        'Tap a subject card to open its lessons.'),
+      S('subjects.html', '.pack-card', 'Inside a subject',
+        'Lessons show as <b>solved</b> when you answer them and <b>completed</b> once you finish BOTH the homework and the exam.',
+        null,
+        'A lesson is complete only when homework and exam are both done.'),
+      S('course.html#m={pack}', '#ctabs', 'The lesson pack',
+        'Every lesson opens as a pack with three tabs: <b>Explanation</b>, <b>Practice</b> (exam + homework) and the <b>AI assistant</b>.',
+        null,
+        'Use the tabs to move between reading, practice and asking.',
+        { pack: true }),
+      S('course.html#m={pack}', '#cpanel', 'Explanation',
+        'The lesson summary plus a printable study-notes PDF your teacher generated — read it before practice.',
+        null,
+        'The PDF is made for printing; it works on a phone too.',
+        { pack: true }),
+      S('course.html#m={pack}', '.ctab[data-tab="practice"]', 'Exam and homework',
+        'The <b>exam</b> is 10 questions with a 20-minute timer and your own shuffled paper. <b>Homework</b> is 15 questions, due on a date, and full marks earn points.',
+        null,
+        'Exams pass at 80%. Homework is blocked after its due date.',
+        { pack: true }),
+      S('course.html#m={pack}', '.ctab[data-tab="ai"]', 'The lesson tutor',
+        'Ask about this lesson only — it knows the material and your answers. Stuck on paper? Photograph your handwriting and it reads it.',
+        null,
+        'The tutor is locked while an exam is open.',
+        { pack: true }),
+      S('assistant.html', '#chat-panel', 'Your study coach',
+        'A cross-course AI that knows your weak topics from past papers. Ask “what should I study?” and it starts with your weakest area.',
+        null,
+        'The coach gets sharper every time you take a paper.'),
+      S('assistant.html', '#coach-form', 'Ask anything — or send a photo',
+        'Type a question, or attach a photo of a lesson page or your handwritten work and it will read and explain it.',
+        null,
+        'Photos of messy handwriting are fine — it transcribes them.'),
+      S('chats.html', '#room-list', 'School rooms',
+        'Your school makes every room: each group gets an announcement room and each class gets its own chat. Students cannot create rooms.',
+        null,
+        'Announcements live inside the group room — there is no separate News tab.'),
+      S('chats.html', '#chat-panel', 'Talk it out',
+        'Open a room and send a message. Announcements from staff, class chat and questions to classmates all happen here.',
+        null,
+        'Rooms are read by everyone in that group or class — keep it school-friendly.'),
+      S('wallet.html', '.stat-grid', 'Your points',
+        'Points are earned on papers — full marks on homework is the fastest start. This is your running balance.',
+        null,
+        'Points are for students only; staff do not earn them.'),
+      S('wallet.html', '#ledger', 'Every point tracked',
+        'Each gain and spend is listed with the reason and date. Nothing moves silently.',
+        null,
+        'Check the reason column if a balance looks wrong.'),
+      S('market.html', '#market-grid', 'Spend them in the market',
         'Snacks, supplies and better notes. Prices are in points, so studying is the only way to shop.',
         null,
         'The market prices everything in points; cash is never used.'),
@@ -35,6 +94,15 @@
         'Account trouble, a safety worry, an unfair grade — send it privately. HR reads your exact words and replies in the same thread.',
         { label: 'Open the report form', href: 'reports.html' },
         'Write the exact details — HR sees your words, not an AI summary.'),
+      S('dashboard.html', '#rail-logout', 'Log out safely',
+        'Use Log out on a shared phone. <b>Replay tutorial</b> sits right above it whenever you want this walkthrough again.',
+        null,
+        'Logging out clears the session on this device.'),
+      S('dashboard.html', '#rail-fab', 'Menu on your phone',
+        'On a phone the rail hides behind this button. Tap it to open the menu, tap outside to close it.',
+        null,
+        'The menu button is always top-left on a phone.',
+        { phoneOnly: true }),
     ],
     teacher: [
       S('dashboard.html', '.rail-user', 'Your staff account',
@@ -262,6 +330,13 @@
     localStorage.setItem(seenKey(st.role), '1');
     const role = st.role;
     stop(true);
+    // leave the phone drawer as we found it
+    if (isPhone()) {
+      const railEl = document.getElementById('rail');
+      const scrimEl = document.getElementById('rail-scrim');
+      if (railEl) railEl.classList.remove('open');
+      if (scrimEl) scrimEl.classList.remove('show');
+    }
     if (typeof API !== 'undefined' && API.toast) API.toast(`${ROLE_LABEL[role] || 'Tutorial'} complete`, 'ok');
   }
 
@@ -273,22 +348,24 @@
     if (e.key === 'ArrowLeft') { e.preventDefault(); back(st); }
   }
 
+  const stepHref = (step, st) => String(step.page || '').replace('{pack}', st.packId || '');
+
   function next(st) {
-    const steps = TOURS[st.role];
+    const steps = stepsFor(st);
     if (st.idx >= steps.length - 1) return finish(st);
-    const nextState = { role: st.role, idx: st.idx + 1 };
+    const nextState = { ...st, idx: st.idx + 1 };
     saveState(nextState);
     const step = steps[nextState.idx];
-    if (step.page !== here()) location.href = step.page;
+    if (pageOf(stepHref(step, nextState)) !== here()) location.href = stepHref(step, nextState);
     else render(nextState);
   }
 
   function back(st) {
     if (st.idx <= 0) return;
-    const nextState = { role: st.role, idx: st.idx - 1 };
+    const nextState = { ...st, idx: st.idx - 1 };
     saveState(nextState);
-    const step = TOURS[nextState.role][nextState.idx];
-    if (step.page !== here()) location.href = step.page;
+    const step = stepsFor(nextState)[nextState.idx];
+    if (pageOf(stepHref(step, nextState)) !== here()) location.href = stepHref(step, nextState);
     else render(nextState);
   }
 
@@ -393,7 +470,7 @@
   }
 
   function render(st) {
-    const steps = TOURS[st.role];
+    const steps = stepsFor(st);
     const step = steps[st.idx];
     if (!step) return finish(st);
 
@@ -478,6 +555,14 @@
     document.addEventListener('keydown', onKey);
 
     activeTarget = document.querySelector(step.sel);
+    // on a phone the rail is a drawer — open it when the step points inside it
+    if (isPhone()) {
+      const railEl = document.getElementById('rail');
+      const scrimEl = document.getElementById('rail-scrim');
+      const insideRail = !!(activeTarget && activeTarget.closest && activeTarget.closest('.rail'));
+      if (railEl) railEl.classList.toggle('open', insideRail);
+      if (scrimEl) scrimEl.classList.toggle('show', insideRail);
+    }
     if (activeTarget) {
       activeTarget.scrollIntoView({ block: 'center', inline: 'nearest' });
       requestAnimationFrame(() => requestAnimationFrame(place));
@@ -494,18 +579,26 @@
   function resume() {
     const st = loadState();
     if (!st || !TOURS[st.role]) return;
-    const step = TOURS[st.role][st.idx];
+    const steps = stepsFor(st);
+    const step = steps[st.idx];
     if (!step) return stop(true);
-    if (step.page !== here()) return stop(true); // the member left the tour route
+    if (pageOf(stepHref(step, st)) !== here()) return stop(true); // the member left the tour route
     render(st);
   }
 
-  function start(role, replay = false) {
+  async function start(role, replay = false) {
     const me = typeof API !== 'undefined' ? API.user() : null;
     const r = TOURS[role] ? role : me?.role;
     if (!TOURS[r]) return;
     if (replay) localStorage.removeItem(seenKey(r));
-    const st = { role: r, idx: 0 };
+    const st = { role: r, idx: 0, packId: null };
+    // students get a real lesson opened in the walkthrough — pick their first pack
+    if (r === 'student' && typeof API !== 'undefined') {
+      try {
+        const packs = await API.get('/ai/course-packs');
+        st.packId = Array.isArray(packs) && packs[0] ? packs[0].id : null;
+      } catch { st.packId = null; }
+    }
     saveState(st);
     if (here() === 'dashboard.html') render(st);
     else location.href = 'dashboard.html';

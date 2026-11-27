@@ -9,7 +9,7 @@ const { requireFields } = require('../utils/validators');
 const config = require('../config');
 
 const USER_FIELDS = `
-  u.id, u.name, u.role, u.member_no, u.login_id, u.school_id,
+  u.id, u.name, u.role, u.member_no, u.login_id, u.school_id, u.child_id,
   s.name AS school_name
 `;
 

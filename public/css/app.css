@@ -69,7 +69,9 @@ details > summary { cursor: pointer; }
    PHONE — rail tucks away (slides from the LEFT); ≤640px tightens
    ===================================================================== */
 @media (max-width: 960px) {
-  .chat-layout { grid-template-columns: 1fr; }
+  .chat-layout { grid-template-columns: minmax(0, 1fr); }
+  /* long room names must never widen the column past the phone screen */
+  .chat-layout > *, .chat-list, .msg-list, .chat-panel-head { min-width: 0; }
   #chat-panel { min-height: 55vh; }
   .rail {
     transform: translateX(-104%);
@@ -276,6 +278,10 @@ details > summary { cursor: pointer; }
 [dir="rtl"] .practice-bottombar { direction: rtl; }
 [dir="rtl"] .practice-photo-row { flex-direction: row-reverse; }
 [dir="rtl"] .q-bookmark { letter-spacing: 0; text-transform: none; font-size: .74rem; }
+@media (max-width: 640px) {
+  /* the lesson language pill is a real tap target on a phone, not a 24px sliver */
+  .lang-switch button { min-height: 38px; padding: .42rem .8rem; }
+}
 @media (max-width: 480px) {
   .course-head-actions { width: 100%; }
   .lang-switch { margin-inline-start: auto; }

@@ -148,6 +148,29 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 }
 .rail-fab img { width: 100%; height: 100%; display: block; }
 .rail-fab:active { transform: scale(0.94); }
+
+/* notch / home-indicator safe areas (installed PWA and the APK WebView) */
+@supports (padding: env(safe-area-inset-top)) {
+  .nav {
+    padding-top: calc(0.7rem + env(safe-area-inset-top));
+    padding-left: calc(1.4rem + env(safe-area-inset-left));
+    padding-right: calc(1.4rem + env(safe-area-inset-right));
+  }
+  .rail {
+    padding-top: calc(1.15rem + env(safe-area-inset-top));
+    padding-bottom: calc(1.15rem + env(safe-area-inset-bottom));
+    padding-left: calc(0.85rem + env(safe-area-inset-left));
+  }
+  .rail-fab {
+    top: calc(12px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+  }
+  .container {
+    padding-left: calc(1.2rem + env(safe-area-inset-left));
+    padding-right: calc(1.2rem + env(safe-area-inset-right));
+  }
+  #toast-root { top: env(safe-area-inset-top); }
+}
 .rail-user .avi {
   width: 42px; height: 42px; border-radius: 13px; flex: 0 0 auto;
   background: var(--grad); color: #fff;
