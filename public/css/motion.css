@@ -32,8 +32,8 @@
   from { opacity: 0; transform: translateY(26px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-.motion-on .m-reveal { opacity: 0; }
-.motion-on .m-reveal.m-in { animation: mFadeUp 0.62s var(--m-ease) both; animation-delay: var(--m-delay, 0s); }
+.motion-on .m-reveal { opacity: 1; }
+.motion-on .m-reveal.m-in { animation: none; }
 .motion-on .m-reveal.m-in.is-left  { animation-name: mFadeLeft; }
 .motion-on .m-reveal.m-in.is-right { animation-name: mFadeRight; }
 @keyframes mFadeLeft  { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
@@ -44,7 +44,8 @@
   from { opacity: 0; transform: translateY(20px) scale(0.985); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
-.motion-on .m-stagger > * { animation: mCardIn 0.55s var(--m-ease) both; animation-delay: calc(var(--m-i, 0) * 0.06s); }
+/* cards render instantly — staggering them caused visible pop-in on each page */
+.motion-on .m-stagger > * { animation: none; }
 
 /* ---------- hover lift + pointer tilt ---------- */
 .motion-on .card,

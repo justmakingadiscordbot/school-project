@@ -113,11 +113,16 @@ function UI() {
     setTimeout(() => el.remove(), 4000);
   }
 
-  // Animated number counter for stat displays
-  function countUp(el, target, { suffix = '', duration = 900 } = {}) {
-    const from = 0;
+  // Animated number counter for stat displays. The real number is always the
+  // final value on screen — animation is a bonus, never a blocker.
+  function countUp(el, target, { suffix = '', duration = 700 } = {}) {
     const to = Number(target);
     if (Number.isNaN(to)) { el.textContent = target ?? '—'; return; }
+    const final = `${Math.round(to)}${suffix}`;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // hidden tab or reduced motion: paint the real number immediately
+    if (document.hidden || reduce) { el.textContent = final; return; }
+    const from = 0;
     const start = performance.now();
     let done = false;
     function frame(now) {
@@ -125,13 +130,13 @@ function UI() {
       const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
       el.textContent = `${Math.round(from + (to - from) * eased)}${suffix}`;
       if (p < 1) requestAnimationFrame(frame);
-      else done = true;
+      else { el.textContent = final; done = true; }
     }
     requestAnimationFrame(frame);
-    // rAF is suspended in hidden/background tabs — never leave the counter at 0
+    // rAF is suspended in hidden/background tabs — never leave the counter mid-way
     setTimeout(() => {
-      if (!done) el.textContent = `${Math.round(to)}${suffix}`;
-    }, duration + 80);
+      if (!done) el.textContent = final;
+    }, duration + 120);
   }
 
   // Staggered reveal for children (adds .reveal with incremental delays)

@@ -16,7 +16,6 @@
     setupStagger();
     setupTilt();
     setupRipple();
-    setupCounters();
     setupProgressBars();
   }
 
@@ -142,59 +141,6 @@
       el.appendChild(ink);
       setTimeout(() => ink.remove(), 640);
     }, { passive: true });
-  }
-
-  // ---------- animated stat counters ----------
-  function setupCounters() {
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        animate(e.target);
-        io.unobserve(e.target);
-      }
-    }, { threshold: 0.4 });
-
-    const seen = new WeakSet();
-    const register = () => {
-      document.querySelectorAll('.stat-num').forEach((el) => {
-        if (seen.has(el)) return;
-        seen.add(el);
-        io.observe(el);
-        // numbers can arrive after the API call — replay once when they change
-        let last = el.textContent;
-        new MutationObserver(() => {
-          if (el.textContent !== last) {
-            last = el.textContent;
-            animate(el);
-          }
-        }).observe(el, { childList: true, characterData: true, subtree: true });
-      });
-    };
-
-    function animate(el) {
-      const raw = String(el.textContent || '').trim();
-      const m = raw.match(/^(-?[\d,]+(?:\.\d+)?)(.*)$/);
-      if (!m) return;
-      const target = Number(m[1].replace(/,/g, ''));
-      const suffix = m[2] || '';
-      if (!Number.isFinite(target) || target === 0) return;
-      const decimals = (m[1].split('.')[1] || '').length;
-      const start = performance.now();
-      const dur = 950;
-      el.classList.add('m-counting');
-      const step = (now) => {
-        const t = Math.min(1, (now - start) / dur);
-        const eased = 1 - Math.pow(1 - t, 3);
-        const val = target * eased;
-        el.textContent = (decimals ? val.toFixed(decimals) : Math.round(val).toLocaleString()) + suffix;
-        if (t < 1) requestAnimationFrame(step);
-        else { el.textContent = m[1] + suffix; el.classList.remove('m-counting'); }
-      };
-      requestAnimationFrame(step);
-    }
-
-    register();
-    new MutationObserver(register).observe(document.body, { childList: true, subtree: true });
   }
 
   // ---------- striped progress fills ----------

@@ -32,8 +32,10 @@
       document.getElementById('welcome').textContent = 'HR overview — accounts, reports and school health.';
     }
     try {
-      const stats = await API.get('/dashboard/stats');
+      // show the stats row immediately (with placeholders) so the page never
+      // jumps when the numbers arrive
       document.getElementById('stat-grid').hidden = false;
+      const stats = await API.get('/dashboard/stats');
 
       API.countUp(document.getElementById('stat-students'), stats.students);
       API.countUp(document.getElementById('stat-teachers'), stats.teachers);

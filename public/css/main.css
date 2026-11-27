@@ -76,8 +76,9 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
 
 .container { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 3rem; }
 
-/* entrance */
-.reveal { opacity: 0; transform: translateY(6px); animation: fadeUp 0.35s ease-out forwards; animation-delay: var(--d, 0s); }
+/* entrance: content paints immediately — no opacity flash on every navigation.
+   Motion comes from hover/press transitions, not from hiding the page first. */
+.reveal { opacity: 1; transform: none; }
 @keyframes fadeUp { to { opacity: 1; transform: translateY(0); } }
 
 @media (prefers-reduced-motion: reduce) {
