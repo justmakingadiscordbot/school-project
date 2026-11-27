@@ -95,6 +95,9 @@
 
   // ---------- pointer tilt + gold glow ----------
   function setupTilt() {
+    // The dashboard keeps its original, calmer card lift. The 3D tilt made
+    // the stat cards feel unstable, so opt this page out of the pointer effect.
+    if (document.body.classList.contains('dashboard-page')) return;
     if (!canHover) return;
     const targets = '.pack-card, .stat-card, .item-card, .review-card';
     document.querySelectorAll(targets).forEach((el) => el.classList.add('m-tilt'));
