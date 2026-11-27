@@ -37,6 +37,10 @@ app.use('/api', apiRoutes);
 
 // Website (public folder)
 const publicDir = path.join(__dirname, '..', 'public');
+// the project presentation is its own standalone site — clean URL, no portal chrome
+app.get('/presentation', (_req, res) => {
+  res.sendFile(path.join(publicDir, 'presentation.html'));
+});
 // no-cache: browsers must revalidate scripts/styles — stale cached JS after an
 // update made pages half-break for users returning to the site
 app.use(express.static(publicDir, {

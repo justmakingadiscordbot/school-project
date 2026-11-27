@@ -1000,21 +1000,6 @@
 
 .auth-alt b { color: var(--au-text-dim); font-weight: 650; }
 
-.auth-alt .auth-present {
-  display: inline-block;
-  margin-top: 0.55rem;
-  color: var(--au-indigo-hi);
-  font-weight: 650;
-  text-decoration: none;
-  transition: color var(--au-dur) var(--au-ease), transform var(--au-dur) var(--au-ease);
-}
-.auth-alt .auth-present:hover {
-  color: #ffe09a;
-  transform: translateY(-1px);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .auth-caps {
   display: flex;
   align-items: center;
