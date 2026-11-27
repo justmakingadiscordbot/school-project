@@ -9,6 +9,30 @@
     document.head.appendChild(ms);
   }
 
+  // prerender portal pages when the pointer hovers a rail link — tab switches
+  // then land instantly instead of waiting on the server (Chromium only;
+  // other browsers ignore Speculation Rules and just navigate normally)
+  if (!document.querySelector('script[data-speculation]')) {
+    const sr = document.createElement('script');
+    sr.type = 'speculationrules';
+    sr.dataset.speculation = '1';
+    sr.textContent = JSON.stringify({
+      prerender: [{
+        where: {
+          href_matches: [
+            '/dashboard.html', '/subjects.html', '/chats.html',
+            '/teacher.html', '/students.html', '/admin.html',
+            '/wallet.html', '/market.html', '/assistant.html',
+            '/reports.html', '/hr.html', '/grades.html',
+            '/course.html*', '/subject.html*',
+          ],
+        },
+        eagerness: 'moderate',
+      }],
+    });
+    document.head.appendChild(sr);
+  }
+
   const host = document.getElementById('navbar');
   if (!host) return;
 

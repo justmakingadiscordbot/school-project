@@ -126,6 +126,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 1.1rem 0; }
   padding: 1.15rem 0.85rem; overflow-y: auto; z-index: 30;
   transition: transform 0.25s ease;
   scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  /* steady rail across page transitions — only the page body cross-fades */
+  view-transition-name: rail;
 }
 .rail-user { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.15rem 0.85rem; border-bottom: 1px solid rgba(255, 255, 255, 0.09); }
 .rail-brand {
@@ -658,3 +660,25 @@ label:focus-within { color: var(--accent); }
   z-index: 0;
 }
 .card > *, .panel-card > * { position: relative; z-index: 1; }
+
+/* ---------- smooth cross-page navigation (rail tabs) ----------
+   Chromium's cross-document View Transitions: switching pages cross-fades
+   instead of flashing white. Browsers without support simply navigate
+   instantly, so nothing breaks. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) {
+  animation: vtLeave 0.16s ease-out both;
+}
+::view-transition-new(root) {
+  animation: vtEnter 0.22s ease-out both;
+}
+@keyframes vtLeave { to { opacity: 0; } }
+@keyframes vtEnter { from { opacity: 0; } }
+
+/* the rail is part of the shell — keep it steady while the page body fades */
+::view-transition-old(rail),
+::view-transition-new(rail) { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
