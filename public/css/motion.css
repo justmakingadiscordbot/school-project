@@ -162,17 +162,10 @@
 .motion-on tbody tr:nth-child(4) { animation-delay: 0.09s; }
 .motion-on tbody tr:nth-child(5) { animation-delay: 0.12s; }
 
-/* ---------- rail links slide in ---------- */
-@keyframes mRailIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
-.motion-on .rail-links > * { animation: mRailIn 0.4s var(--m-ease) both; }
-.motion-on .rail-links > *:nth-child(1) { animation-delay: 0.04s; }
-.motion-on .rail-links > *:nth-child(2) { animation-delay: 0.08s; }
-.motion-on .rail-links > *:nth-child(3) { animation-delay: 0.12s; }
-.motion-on .rail-links > *:nth-child(4) { animation-delay: 0.16s; }
-.motion-on .rail-links > *:nth-child(5) { animation-delay: 0.20s; }
-.motion-on .rail-links > *:nth-child(6) { animation-delay: 0.24s; }
-.motion-on .rail-links > *:nth-child(7) { animation-delay: 0.28s; }
-.motion-on .rail-links > *:nth-child(8) { animation-delay: 0.32s; }
+/* ---------- rail links ----------
+   No entrance animation: the rail is part of the shell and must stay put
+   when switching tabs — re-animating it on every page load made navigation
+   feel rough. */
 
 /* ---------- brand + avatar life ---------- */
 @keyframes mBrandPulse {
