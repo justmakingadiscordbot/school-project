@@ -207,14 +207,18 @@ async function analyzePdf(teacher, subjectId, {
     .filter(Boolean)
     .join(' · ') || 'the selected pages';
 
-  const { pageCount, pageFrom, pageTo, text, truncated } = await readPdf(buffer, {
+  const { pageCount, pageFrom, pageTo, text, truncated, ocrUsed, ocrPages } = await readPdf(buffer, {
     pageFrom: fromPage || 1,
     pageTo: toPage || null,
   });
 
   const readable = text.replace(/\[Page \d+\]/g, '').replace(/\s+/g, ' ').trim();
   if (readable.length < 60) {
-    throw new ApiError(422, 'This PDF has no readable text layer (it may be scanned images). Upload page photos instead.');
+    throw new ApiError(
+      422,
+      'This PDF could not be read — even after OCR the pages are blank or too blurry. ' +
+        'Try a sharper scan, or select a smaller page range.'
+    );
   }
 
   // persist the source PDF for audit / re-runs
@@ -228,6 +232,10 @@ async function analyzePdf(teacher, subjectId, {
     `The teacher uploaded a PDF and named the exact lesson to summarize: ${scopeLabel} (pages ${pageFrom}-${pageTo}).\n` +
     'Summarize ONLY that lesson — do not summarize the rest of the book.\n' +
     (teacherNotes ? `Teacher instructions: ${teacherNotes}\n` : '') +
+    (ocrUsed
+      ? `Pages ${ocrPages.join(', ')} were scanned images, so they were read with OCR. ` +
+        'The text may contain small OCR slips — repair obvious spelling errors and mention in "description" that these pages were scanned.\n'
+      : '') +
     (truncated ? 'The selected text was very long and was trimmed at the end — mention this limit in "description".\n' : '') +
     'Read every bit of the extracted text below. Return STRICT JSON with exactly this shape:\n' +
     '{"title":"short lesson title",\n' +
@@ -254,7 +262,8 @@ async function analyzePdf(teacher, subjectId, {
   const title = String(out.title || '').trim() || scopeLabel;
   const titleAr = String(out.title_ar || '').trim();
   const description = String(out.description || '').trim()
-    || `I read ${scopeLabel} (pages ${pageFrom}-${pageTo}) and built a full summary with 30 draft questions.`;
+    || `I read ${scopeLabel} (pages ${pageFrom}-${pageTo}) and built a full summary with 30 draft questions.` +
+      (ocrUsed ? ` Pages ${ocrPages.join(', ')} were scanned images, so I read them with OCR.` : '');
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.map((t) => String(t).trim()).filter(Boolean).slice(0, 12) : [];
 
   const questions = (Array.isArray(out.questions) ? out.questions : [])
@@ -276,7 +285,18 @@ async function analyzePdf(teacher, subjectId, {
       };
     });
 
-  const extracted = { summary, summary_ar: summaryAr, description, keyTopics, questions, source: 'pdf', scope: scopeLabel, pages: `${pageFrom}-${pageTo}` };
+  const extracted = {
+    summary,
+    summary_ar: summaryAr,
+    description,
+    keyTopics,
+    questions,
+    source: 'pdf',
+    scope: scopeLabel,
+    pages: `${pageFrom}-${pageTo}`,
+    ocr_used: ocrUsed,
+    ocr_pages: ocrPages,
+  };
   const info = db
     .prepare(
       `INSERT INTO ai_materials
@@ -318,6 +338,8 @@ async function analyzePdf(teacher, subjectId, {
     pageCount,
     pageFrom,
     pageTo,
+    ocrUsed,
+    ocrPages,
     questions: questions.map((q, i) => ({ id: qIds[i], ...q, status: 'pending' })),
   };
 }
