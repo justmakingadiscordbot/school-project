@@ -113,30 +113,49 @@ function UI() {
     setTimeout(() => el.remove(), 4000);
   }
 
-  // Animated number counter for stat displays. The real number is always the
-  // final value on screen — animation is a bonus, never a blocker.
-  function countUp(el, target, { suffix = '', duration = 700 } = {}) {
+  // Animated number counter for stat displays
+  const countRuns = new WeakMap();
+  function countUp(el, target, { suffix = '', duration = 900 } = {}) {
     const to = Number(target);
-    if (Number.isNaN(to)) { el.textContent = target ?? '—'; return; }
-    const final = `${Math.round(to)}${suffix}`;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // hidden tab or reduced motion: paint the real number immediately
-    if (document.hidden || reduce) { el.textContent = final; return; }
-    const from = 0;
+    if (!Number.isFinite(to)) { el.textContent = target ?? '—'; return; }
+
+    // One counter per element: a second call must replace the first, never race it.
+    const previous = countRuns.get(el);
+    if (previous) {
+      cancelAnimationFrame(previous.frame);
+      clearTimeout(previous.timer);
+      countRuns.delete(el);
+    }
+
+    // Never animate a negative value (an empty average used to flash as -1).
+    const end = Math.max(0, to);
+    if (end === 0 || duration <= 0) {
+      el.textContent = `${Math.round(end)}${suffix}`;
+      return;
+    }
+
+    const state = { frame: 0, timer: 0 };
+    countRuns.set(el, state);
     const start = performance.now();
-    let done = false;
     function frame(now) {
+      if (countRuns.get(el) !== state) return;
       const p = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3); // ease-out cubic
-      el.textContent = `${Math.round(from + (to - from) * eased)}${suffix}`;
-      if (p < 1) requestAnimationFrame(frame);
-      else { el.textContent = final; done = true; }
+      el.textContent = `${Math.round(end * eased)}${suffix}`;
+      if (p < 1) state.frame = requestAnimationFrame(frame);
+      else {
+        el.textContent = `${Math.round(end)}${suffix}`;
+        countRuns.delete(el);
+      }
     }
-    requestAnimationFrame(frame);
-    // rAF is suspended in hidden/background tabs — never leave the counter mid-way
-    setTimeout(() => {
-      if (!done) el.textContent = final;
-    }, duration + 120);
+    state.frame = requestAnimationFrame(frame);
+    // rAF is suspended in hidden/background tabs — never leave the counter at 0
+    state.timer = setTimeout(() => {
+      if (countRuns.get(el) === state) {
+        el.textContent = `${Math.round(end)}${suffix}`;
+        countRuns.delete(el);
+      }
+    }, duration + 80);
   }
 
   // Staggered reveal for children (adds .reveal with incremental delays)
