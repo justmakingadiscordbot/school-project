@@ -1,5 +1,14 @@
 // side nav (the design sheet's blue rail), phone drawer, login guard, logout.
 (() => {
+  // every signed-in page gets the shared animation layer
+  if (!document.querySelector('script[data-motion]')) {
+    const ms = document.createElement('script');
+    ms.src = 'js/motion.js';
+    ms.defer = true;
+    ms.dataset.motion = '1';
+    document.head.appendChild(ms);
+  }
+
   const host = document.getElementById('navbar');
   if (!host) return;
 
@@ -28,6 +37,17 @@
     links.push(['students.html', 'Students']);
   }
   if (user?.role === 'admin') links.push(['admin.html', 'Admin']);
+  // HR owns the reports desk and the account directory instead of teaching sections
+  if (user?.role === 'hr') {
+    links.splice(0, links.length,
+      ['dashboard.html', 'Dashboard'],
+      ['reports.html', 'Reports desk'],
+      ['hr.html', 'Accounts'],
+      ['chats.html', 'Chats']
+    );
+  } else {
+    links.push(['reports.html', 'Report a problem']);
+  }
 
   const initials = (user?.name || '?')
     .split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
@@ -56,6 +76,7 @@
           .join('')}
       </nav>
       <div class="rail-foot">
+        <button class="btn btn-ghost btn-block" id="rail-tour">Replay tutorial</button>
         <button class="btn btn-ghost btn-block" id="rail-logout">Log out</button>
       </div>
     </aside>
@@ -89,4 +110,19 @@
     setTimeout(() => (location.href = 'login.html'), 350);
   };
   host.querySelector('#rail-logout').addEventListener('click', logout);
+
+  // first-run walkthrough, one tour per tier (replayable from the rail)
+  const startTour = () => window.SPTour && window.SPTour.start(user?.role, true);
+  host.querySelector('#rail-tour').addEventListener('click', () => {
+    if (window.SPTour) return startTour();
+    // the tour script is appended below — start as soon as it lands
+    const existing = document.querySelector('script[data-sp-tour]');
+    if (existing) existing.addEventListener('load', startTour, { once: true });
+  });
+  if (!document.querySelector('script[data-sp-tour]')) {
+    const s = document.createElement('script');
+    s.src = 'js/tour.js';
+    s.dataset.spTour = '1';
+    document.body.appendChild(s);
+  }
 })();

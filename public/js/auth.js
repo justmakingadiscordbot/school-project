@@ -35,6 +35,8 @@ document.querySelectorAll('.pw-eye').forEach((btn) => {
     input.type = show ? 'text' : 'password';
     btn.classList.toggle('open', show);
     btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    // the eye above looks away while the password is visible
+    if (window.spMascot) window.spMascot.setPasswordVisible(show);
   });
 });
 
@@ -85,11 +87,36 @@ if (loginForm) {
         });
         API.saveSession(data);
         API.toast(`Welcome back, ${data.user.name}!`, 'gold');
+        // let the book open before the page changes
+        if (window.spMascot) await window.spMascot.success();
         redirectFor(data.user);
       } catch (err) {
+        if (window.spMascot) window.spMascot.wrong();
         showError(err.message);
       }
     });
+  });
+}
+
+// one-click test accounts: a single toggle reveals one button per tier.
+// Clicking a tier fills the real form and submits it, so the normal login path
+// (API.post + saveSession + redirect) runs unchanged.
+const taToggle = document.getElementById('ta-toggle');
+if (taToggle && loginForm) {
+  const taList = document.getElementById('ta-list');
+  taToggle.addEventListener('click', () => {
+    const open = taList.hidden;
+    taList.hidden = !open;
+    taToggle.classList.toggle('is-open', open);
+    taToggle.setAttribute('aria-expanded', String(open));
+  });
+
+  taList.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-user]');
+    if (!btn) return;
+    document.getElementById('userId').value = btn.dataset.user;
+    document.getElementById('password').value = btn.dataset.pass;
+    loginForm.requestSubmit();
   });
 }
 

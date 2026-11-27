@@ -26,8 +26,11 @@
     return;
   }
 
-  // Whole-school stats are a teachers & admins view only
-  if (['teacher', 'admin'].includes(me.role)) {
+  // Whole-school stats are a staff view
+  if (['teacher', 'admin', 'hr'].includes(me.role)) {
+    if (me.role === 'hr') {
+      document.getElementById('welcome').textContent = 'HR overview — accounts, reports and school health.';
+    }
     try {
       const stats = await API.get('/dashboard/stats');
       document.getElementById('stat-grid').hidden = false;

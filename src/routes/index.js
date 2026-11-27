@@ -15,6 +15,8 @@ const marketRoutes = require('./market.routes');
 const messagesRoutes = require('./messages.routes');
 const adminRoutes = require('./admin.routes');
 const aiRoutes = require('./ai.routes');
+const reportsRoutes = require('./reports.routes');
+const hrRoutes = require('./hr.routes');
 
 const router = express.Router();
 
@@ -32,5 +34,7 @@ router.use('/market', marketRoutes);
 router.use('/messages', messagesRoutes);
 router.use('/admin', adminRoutes);
 router.use('/ai', aiRoutes);
+router.use('/reports', reportsRoutes);
+router.use('/hr', hrRoutes);
 
 module.exports = router;

@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS users (
   name          TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'student'
-                CHECK (role IN ('admin', 'teacher', 'student', 'parent')),
+                CHECK (role IN ('admin', 'teacher', 'student', 'parent', 'hr')),
   -- single-school portal: every account belongs to the one school
   school_id     INTEGER REFERENCES schools(id) ON DELETE SET NULL,
   -- the handle the member types to log in ("admin", "SP-0004"…)
@@ -136,7 +136,12 @@ CREATE TABLE IF NOT EXISTS quiz_questions (
   points   INTEGER NOT NULL DEFAULT 1,
   -- diagram data as JSON: { elements: [polygon/line/circle/rect/ray/angle/label/point…] }
   -- (legacy triangles keep the old { shape, vertices[], angleLabels[], sideLabels[] } form)
-  diagram  TEXT
+  diagram  TEXT,
+  -- 1 = the question (or a close paraphrase) comes straight from the school book
+  from_book INTEGER NOT NULL DEFAULT 0,
+  book_ref  TEXT,                    -- where it appears, e.g. "Unit 1, Lesson 1, page 12"
+  prompt_ar TEXT,                    -- Arabic rendering of the question
+  options_ar TEXT NOT NULL DEFAULT '' -- Arabic multiple-choice options as a JSON array
 );
 
 CREATE TABLE IF NOT EXISTS quiz_attempts (
@@ -236,6 +241,14 @@ CREATE TABLE IF NOT EXISTS ai_materials (
   summary     TEXT NOT NULL DEFAULT '',   -- Gemini's full explanation
   is_course   INTEGER NOT NULL DEFAULT 0, -- 1 = published as a course pack
   title       TEXT,                       -- pack title once published
+  title_ar    TEXT,                       -- Arabic pack title (language toggle)
+  summary_ar  TEXT NOT NULL DEFAULT '',   -- Arabic explanation (language toggle)
+  source_kind TEXT NOT NULL DEFAULT 'photos', -- photos | pdf
+  lesson_scope TEXT,                      -- e.g. "Unit 1 · Lesson 1"
+  source_pages TEXT,                      -- e.g. "11-17"
+  page_count  INTEGER NOT NULL DEFAULT 0, -- pages in the uploaded PDF
+  pdf_file    TEXT,                       -- stored PDF filename (Teacher Zone upload)
+  ai_description TEXT NOT NULL DEFAULT '',-- plain-language note on what the AI built
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -250,6 +263,10 @@ CREATE TABLE IF NOT EXISTS ai_questions (
   type       TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation')),
   points     INTEGER NOT NULL DEFAULT 1,
   diagram    TEXT,                           -- diagram JSON for diagram questions
+  from_book  INTEGER NOT NULL DEFAULT 0,     -- 1 = taken from the school book
+  book_ref   TEXT,                           -- e.g. "Unit 1, Lesson 1, page 12"
+  prompt_ar  TEXT,                           -- Arabic rendering of the question
+  options_ar TEXT NOT NULL DEFAULT '',       -- Arabic options as a JSON array
   status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'published')),
   created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
 );
@@ -281,3 +298,38 @@ CREATE TABLE IF NOT EXISTS ai_docs (
   file       TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- ===================== HR: report-a-problem inbox =====================
+-- Anyone in the school can raise a problem for the HR desk. The raw message is
+-- always kept intact; the AI only fills in a cleaned summary + severity so HR
+-- can sort the queue. HR gets two views: AI-picked and the full unfiltered list.
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  school_id   INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+  author_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  category    TEXT NOT NULL DEFAULT 'other',      -- safety / account / grades / payments / technical / other
+  severity    INTEGER NOT NULL DEFAULT 3,         -- 1 mild … 5 critical (AI, may be retried)
+  ai_summary  TEXT NOT NULL DEFAULT '',           -- cleaned neutral restatement (never replaces body)
+  ai_status   TEXT NOT NULL DEFAULT 'pending'     -- pending | triaged | failed
+              CHECK (ai_status IN ('pending', 'triaged', 'failed')),
+  ai_pick     INTEGER NOT NULL DEFAULT 1,         -- 1 = AI would put it in the prioritized queue
+  status      TEXT NOT NULL DEFAULT 'open'        -- open | in_review | resolved
+              CHECK (status IN ('open', 'in_review', 'resolved')),
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_reports_author ON reports(author_id);
+CREATE INDEX IF NOT EXISTS idx_reports_school ON reports(school_id);
+
+CREATE TABLE IF NOT EXISTS report_replies (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  report_id  INTEGER NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  author_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_report_replies ON report_replies(report_id);

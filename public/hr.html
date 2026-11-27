@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1321" />
+  <title>Accounts — HR desk — AL Anwar Portal</title>
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/hr.css" />
+</head>
+<body>
+  <div class="aurora"><span></span><span></span><span></span></div>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head reveal">
+      <h1>HR desk — <span class="grad-text">accounts</span></h1>
+      <p>Every member of the school, one directory. Reset a locked-out password and hand the new one over — nothing else on the account changes.</p>
+    </header>
+
+    <section class="stat-grid rp-stats" id="hr-stats">
+      <div class="stat-card"><span class="stat-num" id="hr-stat-all">0</span><span class="stat-label">Accounts</span></div>
+      <div class="stat-card"><span class="stat-num" id="hr-stat-students">0</span><span class="stat-label">Students</span></div>
+      <div class="stat-card"><span class="stat-num" id="hr-stat-teachers">0</span><span class="stat-label">Teachers</span></div>
+      <div class="stat-card"><span class="stat-num" id="hr-stat-open">0</span><span class="stat-label">Open reports</span></div>
+    </section>
+
+    <section class="card hr-card" id="accounts-card">
+      <div class="hr-toolbar">
+        <div class="hr-field">
+          <label for="hr-search">Search</label>
+          <input id="hr-search" type="search" placeholder="Name, member ID or login" autocomplete="off" />
+        </div>
+        <div class="hr-field hr-field-narrow">
+          <label for="hr-role">Role</label>
+          <select id="hr-role">
+            <option value="">Everyone</option>
+            <option value="student">Students</option>
+            <option value="teacher">Teachers</option>
+            <option value="parent">Parents</option>
+            <option value="hr">HR</option>
+            <option value="admin">Admins</option>
+          </select>
+        </div>
+        <a class="btn btn-ghost" href="reports.html" id="hr-open-reports">Open reports desk</a>
+      </div>
+
+      <div id="hr-reset-out" class="hr-reset" hidden>
+        <div>
+          <strong>New password for <span id="hr-reset-name"></span></strong>
+          <p class="muted">Copy it now — it is shown once. Login ID: <code id="hr-reset-login"></code></p>
+        </div>
+        <div class="hr-reset-right">
+          <code class="hr-pw" id="hr-reset-pw"></code>
+          <button class="btn btn-primary btn-sm" id="hr-reset-copy" type="button">Copy</button>
+          <button class="btn btn-ghost btn-sm" id="hr-reset-close" type="button">Dismiss</button>
+        </div>
+      </div>
+
+      <div class="hr-table-wrap">
+        <table class="hr-table" id="hr-accounts">
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Role</th>
+              <th>Login ID</th>
+              <th>Group / class</th>
+              <th>Joined</th>
+              <th class="hr-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <p class="rp-note">HR can see every account and issue a fresh password. Grades, points and teaching material stay with teachers and admins.</p>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/hr.js"></script>
+</body>
+</html>

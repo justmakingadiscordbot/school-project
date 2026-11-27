@@ -56,6 +56,24 @@ ensureColumn('users', 'initial_password', 'initial_password TEXT');
 ensureColumn('users', 'child_id', 'child_id INTEGER REFERENCES users(id) ON DELETE CASCADE');
 ensureColumn('quiz_questions', 'diagram', 'diagram TEXT');
 ensureColumn('ai_questions', 'diagram', 'diagram TEXT');
+// book-sourced markers + Arabic content (lesson language toggle)
+ensureColumn('quiz_questions', 'from_book', 'from_book INTEGER NOT NULL DEFAULT 0');
+ensureColumn('quiz_questions', 'book_ref', 'book_ref TEXT');
+ensureColumn('quiz_questions', 'prompt_ar', 'prompt_ar TEXT');
+ensureColumn('quiz_questions', 'options_ar', "options_ar TEXT NOT NULL DEFAULT ''");
+ensureColumn('ai_questions', 'from_book', 'from_book INTEGER NOT NULL DEFAULT 0');
+ensureColumn('ai_questions', 'book_ref', 'book_ref TEXT');
+ensureColumn('ai_questions', 'prompt_ar', 'prompt_ar TEXT');
+ensureColumn('ai_questions', 'options_ar', "options_ar TEXT NOT NULL DEFAULT ''");
+ensureColumn('ai_materials', 'title_ar', 'title_ar TEXT');
+ensureColumn('ai_materials', 'summary_ar', "summary_ar TEXT NOT NULL DEFAULT ''");
+// large-PDF → lesson summary (Teacher Zone): scope, page metadata and the AI's own note
+ensureColumn('ai_materials', 'source_kind', "source_kind TEXT NOT NULL DEFAULT 'photos'");
+ensureColumn('ai_materials', 'lesson_scope', 'lesson_scope TEXT');
+ensureColumn('ai_materials', 'source_pages', 'source_pages TEXT');
+ensureColumn('ai_materials', 'page_count', 'page_count INTEGER NOT NULL DEFAULT 0');
+ensureColumn('ai_materials', 'pdf_file', 'pdf_file TEXT');
+ensureColumn('ai_materials', 'ai_description', "ai_description TEXT NOT NULL DEFAULT ''");
 ensureColumn('groups', 'school_id', 'school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE');
 ensureColumn('subjects', 'teacher_id', 'teacher_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
 ensureColumn('subjects', 'group_id', 'group_id INTEGER REFERENCES groups(id) ON DELETE CASCADE');
@@ -76,6 +94,38 @@ ensureColumn('quiz_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK
 ensureColumn('quiz_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
 ensureColumn('ai_questions', 'type', "type TEXT NOT NULL DEFAULT 'short' CHECK (type IN ('short', 'true_false', 'multiple_choice', 'complete'))");
 ensureColumn('ai_questions', 'options', "options TEXT NOT NULL DEFAULT ''");
+
+// The HR tier arrived after the first databases existed, and SQLite cannot widen
+// a CHECK constraint in place. Rebuild `users` from the current schema.sql
+// definition, copying every row (and any legacy-only column, like the old
+// `email`) so nothing is lost.
+function ensureRoleCheck() {
+  const sql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() || {}).sql || '';
+  if (!/CHECK\s*\(role IN/.test(sql)) return;
+  if (sql.includes("'hr'") && sql.includes("'parent'")) return; // already current
+  const match = schema.match(/CREATE TABLE IF NOT EXISTS users \([\s\S]*?\n\);/);
+  if (!match) return;
+  const fresh = match[0].replace('CREATE TABLE IF NOT EXISTS users', 'CREATE TABLE users_new');
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec('DROP TABLE IF EXISTS users_new');
+      db.exec(fresh);
+      const oldCols = db.pragma('table_info(users)');
+      const newCols = new Set(db.pragma('table_info(users_new)').map((c) => c.name));
+      for (const c of oldCols) {
+        if (!newCols.has(c.name)) db.exec(`ALTER TABLE users_new ADD COLUMN ${c.name} ${c.type || 'TEXT'}`);
+      }
+      const cols = oldCols.map((c) => c.name).join(', ');
+      db.exec(`INSERT INTO users_new (${cols}) SELECT ${cols} FROM users`);
+      db.exec('DROP TABLE users');
+      db.exec('ALTER TABLE users_new RENAME TO users');
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+}
+ensureRoleCheck();
 
 // The 'equation' and 'diagram' question types need their CHECK constraints widened.
 // SQLite can't ALTER a CHECK — rebuild the tables when the old constraint remains.

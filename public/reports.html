@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1321" />
+  <title>Report a problem — AL Anwar Portal</title>
+  <link rel="icon" href="assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/hr.css" />
+</head>
+<body>
+  <div class="aurora"><span></span><span></span><span></span></div>
+  <nav id="navbar"></nav>
+
+  <main class="container page">
+    <header class="page-head reveal">
+      <h1 id="rp-title">Report a problem</h1>
+      <p id="rp-sub">A private line to the HR desk — for account trouble, safety worries, unfair grades, payments or anything else.</p>
+    </header>
+
+    <!-- ── writer view (students, teachers, parents) ── -->
+    <section class="rp-grid" id="writer-view">
+      <section class="card rp-compose" id="report-form-card">
+        <h2>New report</h2>
+        <p class="muted rp-lead">Write exactly what happened. The HR desk reads your words; the AI only cleans the summary and sets a priority so urgent problems rise to the top.</p>
+        <form id="report-form" novalidate>
+          <label class="rp-label">Title
+            <input id="rp-new-title" type="text" maxlength="140" placeholder="A short line about the problem" autocomplete="off" />
+          </label>
+          <label class="rp-label">Category
+            <select id="rp-new-category">
+              <option value="other">Other</option>
+              <option value="account">Account or login</option>
+              <option value="grades">Grades, exams or fairness</option>
+              <option value="safety">Safety or behaviour</option>
+              <option value="payments">Payments or money</option>
+              <option value="technical">Technical problem</option>
+            </select>
+          </label>
+          <label class="rp-label">What happened?
+            <textarea id="rp-new-body" rows="7" maxlength="4000" placeholder="Add the details HR needs: when it happened, who is involved, and what you would like fixed."></textarea>
+          </label>
+          <div class="rp-actions">
+            <button class="btn btn-primary" type="submit" id="rp-send">Send to HR</button>
+            <span class="rp-hint" id="rp-form-hint">Only you and the HR desk can read a report.</span>
+          </div>
+        </form>
+      </section>
+
+      <section class="rp-list-wrap" aria-labelledby="rp-mine-head">
+        <div class="rp-list-head">
+          <h2 id="rp-mine-head">My reports</h2>
+          <button class="btn btn-ghost btn-sm" id="rp-refresh" type="button">Refresh</button>
+        </div>
+        <div id="rp-mine" class="rp-list"><p class="muted">Loading…</p></div>
+      </section>
+    </section>
+
+    <!-- ── HR desk view ── -->
+    <section id="desk-view" hidden>
+      <section class="stat-grid rp-stats" id="rp-stats">
+        <div class="stat-card"><span class="stat-num" id="rp-stat-open">0</span><span class="stat-label">Open reports</span></div>
+        <div class="stat-card"><span class="stat-num" id="rp-stat-critical">0</span><span class="stat-label">Serious</span></div>
+        <div class="stat-card"><span class="stat-num" id="rp-stat-all">0</span><span class="stat-label">All messages</span></div>
+        <div class="stat-card"><span class="stat-num" id="rp-stat-ai">0</span><span class="stat-label">AI picked</span></div>
+      </section>
+
+      <div class="rp-tabs-wrap">
+        <div class="rp-tabs" id="hr-tabs" role="tablist" aria-label="Report views">
+          <button class="rp-tab is-on" data-view="ai" role="tab" aria-selected="true">Prioritised</button>
+        </div>
+      </div>
+
+      <p class="rp-note" id="rp-desk-note">
+        AI triage is sorted by seriousness after a cleaned summary. It can be wrong — the
+        <b>All messages</b> tab is the unfiltered truth, so check it too.
+      </p>
+
+      <div class="rp-grid rp-desk-grid">
+        <section class="rp-list-wrap">
+          <div class="rp-list-head">
+            <h2 id="rp-desk-head">Prioritised queue</h2>
+            <button class="btn btn-ghost btn-sm" id="rp-desk-refresh" type="button">Refresh</button>
+          </div>
+          <div id="rp-desk-list" class="rp-list"><p class="muted">Loading…</p></div>
+        </section>
+        <section class="card rp-thread" id="rp-detail">
+          <p class="muted">Pick a report to read the thread.</p>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/nav.js"></script>
+  <script src="js/reports.js"></script>
+</body>
+</html>

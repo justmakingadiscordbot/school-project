@@ -90,6 +90,82 @@
         <h1 class="auth-title">Welcome <span class="grad-text">back</span></h1>
         <p class="auth-sub">Enter your member ID and password — the school admin gave you both.</p>
 
+        <!-- the reading eye: watches the typing, follows the pointer, blinks, and
+             opens the book on a successful sign-in. Pure SVG + CSS, no image frames. -->
+        <div class="mascot" id="mascot" title="Poke the eye if you dare">
+          <div class="mascot-stage">
+            <span class="mascot-bang" aria-hidden="true">!</span>
+            <svg class="mascot-eye" viewBox="0 0 160 96" aria-hidden="true">
+              <defs>
+                <radialGradient id="m-iris" cx="40%" cy="34%" r="72%">
+                  <stop offset="0%" stop-color="#ffe9a8" />
+                  <stop offset="24%" stop-color="#f4cf68" />
+                  <stop offset="52%" stop-color="#d9a62a" />
+                  <stop offset="78%" stop-color="#a87a12" />
+                  <stop offset="100%" stop-color="#6f4f08" />
+                </radialGradient>
+                <radialGradient id="m-sclera" cx="50%" cy="42%" r="78%">
+                  <stop offset="0%" stop-color="#fffdf6" />
+                  <stop offset="58%" stop-color="#f8f2e1" />
+                  <stop offset="100%" stop-color="#ded2b7" />
+                </radialGradient>
+                <linearGradient id="m-lid" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#111a33" stop-opacity=".62" />
+                  <stop offset="100%" stop-color="#111a33" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path class="m-eye-brow" d="M24 18 Q78 4 138 18" />
+              <path class="m-eye-crease" d="M16 37 Q74 12 146 36" />
+              <g class="m-eye-open">
+                <path class="m-eye-white" d="M8 52 C24 28 54 16 82 18 C110 20 138 34 152 52 C138 74 112 85 84 85 C54 85 26 74 8 52 Z" fill="url(#m-sclera)" />
+                <path class="m-eye-lower" d="M18 62 C40 78 68 86 96 82 C118 79 136 69 148 56" />
+                <g class="m-eye-iris">
+                  <circle cx="84" cy="52" r="27" fill="url(#m-iris)" />
+                  <g class="m-iris-striae" stroke="#5c430a" stroke-width="1" opacity=".28">
+                    <path d="M84 27 L84 77" />
+                    <path d="M63 36 L105 68" />
+                    <path d="M59 52 L109 52" />
+                    <path d="M63 68 L105 36" />
+                    <path d="M70 29 L98 75" />
+                    <path d="M98 29 L70 75" />
+                  </g>
+                  <circle class="m-eye-pupil" cx="84" cy="52" r="11.5" fill="#0b1021" />
+                  <circle cx="77.5" cy="44" r="4.6" fill="#ffffff" opacity=".92" />
+                  <circle cx="91.5" cy="59" r="2.2" fill="#ffffff" opacity=".55" />
+                  <path d="M68 38 Q84 28 100 38" fill="none" stroke="#ffffff" stroke-width="2.2" opacity=".22" stroke-linecap="round" />
+                </g>
+                <path class="m-eye-lid" d="M8 52 C24 28 54 16 82 18 C110 20 138 34 152 52 C130 43 106 39 82 40 C56 41 30 44 8 52 Z" />
+                <path class="m-eye-lashline" d="M8 52 C24 28 54 16 82 18 C110 20 138 34 152 52" />
+                <path class="m-eye-tear" d="M8 52 Q14 47 20 52 Q14 57 8 52 Z" />
+              </g>
+              <path class="m-eye-closed" d="M12 54 Q80 70 148 54" />
+              <g class="m-eye-lashes">
+                <path d="M14 44 L6 37" /><path d="M22 33 L15 25" />
+                <path d="M32 24 L28 16" /><path d="M128 24 L132 16" />
+                <path d="M138 33 L145 25" /><path d="M146 44 L154 37" />
+              </g>
+            </svg>
+            <svg class="mascot-book" viewBox="0 0 180 90" aria-hidden="true">
+              <path class="m-book-shadow" d="M16 80 Q90 90 164 80" />
+              <g class="m-book-left">
+                <path class="m-book-page" d="M8 14 Q48 6 88 19 L88 74 Q48 62 8 70 Z" />
+                <path class="m-book-line" d="M20 28 Q46 23 72 30" />
+                <path class="m-book-line" d="M20 38 Q46 33 72 40" />
+                <path class="m-book-line" d="M20 48 Q46 43 72 50" />
+              </g>
+              <g class="m-book-right">
+                <path class="m-book-page" d="M172 14 Q132 6 92 19 L92 74 Q132 62 172 70 Z" />
+                <path class="m-book-line" d="M160 28 Q134 23 108 30" />
+                <path class="m-book-line" d="M160 38 Q134 33 108 40" />
+                <path class="m-book-line" d="M160 48 Q134 43 108 50" />
+              </g>
+              <path class="m-book-spine" d="M90 18 L90 75" />
+              <path class="m-book-ribbon" d="M96 18 L96 46 L102 41 L108 46 L108 18" />
+            </svg>
+          </div>
+          <p class="mascot-note" id="mascot-note" aria-live="polite">Type your member ID and password. I’ll keep an eye out.</p>
+        </div>
+
         <form id="login-form" class="auth-form" novalidate="">
           <div class="field">
             <input type="text" id="userId" placeholder=" " required autocomplete="username" spellcheck="false" />
@@ -124,7 +200,38 @@
         </form>
 
         <p class="auth-alt">No account yet? The school admin creates every account —
-        ask them for your <b>ID and password</b>.</p>
+        ask them for your <b>ID and password</b>.<br />
+        <a class="auth-present" href="presentation.html">View the AL Anwar Portal presentation →</a></p>
+
+        <!-- one-click test accounts — a single button opens the whole tier list.
+             Delete this block (and its auth.js handler) before a real launch. -->
+        <div class="test-accounts" id="test-accounts">
+          <button type="button" class="ta-toggle" id="ta-toggle" aria-expanded="false" aria-controls="ta-list">
+            <span class="ta-toggle-dot" aria-hidden="true"></span>
+            <span class="ta-toggle-label">Test accounts</span>
+            <svg class="ta-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="ta-list" id="ta-list" hidden>
+            <p class="ta-note">One click signs you in. Each button fills the form and submits it.</p>
+            <div class="ta-grid">
+              <button type="button" class="ta-btn" data-user="admin" data-pass="admin123">
+                <span class="ta-role ta-admin">Admin</span><b>admin</b><small>admin123</small>
+              </button>
+              <button type="button" class="ta-btn" data-user="hr" data-pass="hr123">
+                <span class="ta-role ta-hr">HR</span><b>hr</b><small>hr123</small>
+              </button>
+              <button type="button" class="ta-btn" data-user="teacher1" data-pass="teacher123">
+                <span class="ta-role ta-teacher">Teacher</span><b>teacher1</b><small>teacher123</small>
+              </button>
+              <button type="button" class="ta-btn" data-user="student1" data-pass="student123">
+                <span class="ta-role ta-student">Student</span><b>student1</b><small>student123</small>
+              </button>
+              <button type="button" class="ta-btn" data-user="parent1" data-pass="parent123">
+                <span class="ta-role ta-parent">Parent</span><b>parent1</b><small>parent123</small>
+              </button>
+            </div>
+          </div>
+        </div>
 
         <div class="auth-caps" id="caps-hint" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>
@@ -135,6 +242,8 @@
   </div>
 
   <script src="js/api.js"></script>
+  <script src="js/motion.js"></script>
+  <script src="js/mascot.js"></script>
   <script src="js/auth.js"></script>
   <script>
     // pointer-tracking glow on the card + caps-lock hint — tiny touches, big feel

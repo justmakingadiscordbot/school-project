@@ -18,7 +18,7 @@
   <main class="container page">
     <header class="page-head reveal">
       <h1>Teacher Zone</h1>
-      <p>Snap your teaching material — it becomes a lesson in your subject with a PDF explainer, an AI assistant, an exam and homework. No typing questions by hand.</p>
+      <p>Snap photos or upload a whole PDF book — it becomes a lesson in your subject with a full bilingual summary, a PDF explainer, an AI assistant, an exam and homework. You approve and edit every word.</p>
     </header>
 
     <section class="card reveal">
@@ -45,6 +45,45 @@
           <div id="tz-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .4s ease"></div>
         </div>
         <p class="muted" style="font-size:.78rem;margin-top:.4rem">The AI reads every photo and writes 20 draft questions — this can take up to a minute.</p>
+      </div>
+    </section>
+
+    <section class="card reveal" style="--d:.12s">
+      <h2>2b · Or upload a PDF book <span class="muted" style="font-size:.72rem;font-weight:600">up to 5,000 pages</span></h2>
+      <p class="muted" style="font-size:.86rem;margin-bottom:.6rem">Upload a whole book or a chapter. Tell the AI <b>exactly which lesson</b> to summarize — it reads only that slice, writes a full bilingual summary, and explains what it built. You can change every word afterwards, by hand or with AI.</p>
+      <div class="review-actions">
+        <label class="btn btn-primary" id="tz-pdf-add">Choose PDF
+          <input id="tz-pdf-file" type="file" accept="application/pdf,.pdf" hidden />
+        </label>
+        <span id="tz-pdf-name" class="muted" style="font-size:.82rem">No PDF chosen</span>
+        <button class="btn btn-ghost" id="tz-pdf-analyze" disabled>Summarize this lesson</button>
+      </div>
+      <div class="review-actions" style="margin-top:.6rem;align-items:flex-end">
+        <label style="flex:1 1 8rem">Unit
+          <input id="tz-pdf-unit" placeholder="e.g. 1" />
+        </label>
+        <label style="flex:1 1 9rem">Lesson
+          <input id="tz-pdf-lesson" placeholder="e.g. 1 — Egypt's Heritage" />
+        </label>
+        <label style="flex:0 0 6.5rem">From page
+          <input id="tz-pdf-from" type="number" min="1" placeholder="11" />
+        </label>
+        <label style="flex:0 0 6.5rem">To page
+          <input id="tz-pdf-to" type="number" min="1" placeholder="17" />
+        </label>
+      </div>
+      <label style="margin-top:.5rem">Extra instructions for the AI <span class="muted">(optional)</span>
+        <textarea id="tz-pdf-notes" rows="2" placeholder="e.g. Focus on the reading passage and the past simple; keep the summary simple."></textarea>
+      </label>
+      <div id="tz-pdf-progress" class="card" hidden style="margin-top:.8rem;padding:.9rem 1rem">
+        <div class="review-actions" style="justify-content:space-between;align-items:baseline">
+          <strong id="tz-pdf-progress-label">Reading the PDF…</strong>
+          <span class="stat-num" id="tz-pdf-progress-num" style="font-size:1.1rem">0%</span>
+        </div>
+        <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:.5rem;border:1.5px solid var(--border-strong)">
+          <div id="tz-pdf-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .4s ease"></div>
+        </div>
+        <p class="muted" style="font-size:.78rem;margin-top:.4rem">The AI extracts only the pages you named, then writes the summary and 30 drafts. A large book can take a minute.</p>
       </div>
     </section>
 

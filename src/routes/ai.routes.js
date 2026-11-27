@@ -14,6 +14,22 @@ router.post('/materials/analyze', ...staffOnly, (req, res, next) => {
     .catch(next);
 });
 
+// Large PDF → one named lesson: up to 5,000 pages, teacher must give the scope.
+router.post('/materials/analyze-pdf', ...staffOnly, (req, res, next) => {
+  service
+    .analyzePdf(req.user, Number(req.body.subject_id), req.body)
+    .then((r) => res.status(201).json(r))
+    .catch(next);
+});
+
+// Teacher rewrites the summary in natural language; manual edits stay available.
+router.post('/materials/:id/summary-ai', ...staffOnly, (req, res, next) => {
+  service
+    .reviseSummaryWithAi(req.user, Number(req.params.id), req.body)
+    .then((r) => res.json(r))
+    .catch(next);
+});
+
 router.get('/materials/:id', authRequired, requireRole('teacher', 'admin'), (req, res, next) => {
   try {
     res.json(service.materialForTeacher(Number(req.params.id)));

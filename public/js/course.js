@@ -30,9 +30,42 @@
   const { pack, homework, exam, docs } = data;
   const isOwner = data.isOwner;
 
-  document.getElementById('c-title').textContent = pack.title || 'Lesson';
-  document.getElementById('c-meta').textContent =
-    `${pack.subject_name ? 'subject: ' + pack.subject_name + ' · ' : ''}teacher: ${pack.teacher_name}`;
+  // ---- lesson language (English / العربية) ----
+  // The switch only changes lesson CONTENT (title, explanation, questions,
+  // options); the portal chrome stays as the student set it in the rail.
+  let lang = localStorage.getItem('sp_course_lang') === 'ar' ? 'ar' : 'en';
+  const isAr = () => lang === 'ar';
+  const T = (en, ar) => (isAr() && ar ? ar : en);
+  const qPrompt = (q) => T(q.prompt, q.prompt_ar);
+  // Arabic options stay index-aligned with the English list, so the radio VALUE
+  // is always the English option (what the server grades) and only the label flips.
+  const qOptions = (q) => {
+    const en = Array.isArray(q.options) ? q.options : [];
+    return isAr() && Array.isArray(q.options_ar) && q.options_ar.length === en.length ? q.options_ar : en;
+  };
+  const qOptionValue = (q, i) => (Array.isArray(q.options) ? q.options[i] : '');
+
+  function applyLanguage() {
+    document.getElementById('c-title').textContent = T(pack.title, pack.title_ar) || 'Lesson';
+    document.getElementById('c-meta').textContent = isAr()
+      ? `${pack.subject_name ? 'المادة: ' + pack.subject_name + ' · ' : ''}المعلّم: ${pack.teacher_name}`
+      : `${pack.subject_name ? 'subject: ' + pack.subject_name + ' · ' : ''}teacher: ${pack.teacher_name}`;
+    panel.dir = isAr() ? 'rtl' : 'ltr';
+    document.querySelectorAll('#lang-switch [data-lang]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.lang === lang);
+    });
+  }
+
+  document.querySelectorAll('#lang-switch [data-lang]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.lang === lang) return;
+      lang = b.dataset.lang;
+      localStorage.setItem('sp_course_lang', lang);
+      applyLanguage();
+      render();
+    });
+  });
+  applyLanguage();
 
   tabsNav.hidden = false;
 
@@ -79,17 +112,17 @@
       .map((t) => `<span class="tag blue">${esc(t)}</span>`)
       .join(' ');
     const docLinks = (docs || []).length
-      ? `<a class="btn btn-primary btn-sm" href="${API.authedUrl(`/api/ai/docs/${docs[docs.length - 1].id}/download`)}" target="_blank" rel="noopener">Open the explainer PDF</a>`
+      ? `<a class="btn btn-primary btn-sm" href="${API.authedUrl(`/api/ai/docs/${docs[docs.length - 1].id}/download`)}" target="_blank" rel="noopener">${T('Open the explainer PDF', 'افتح ملف الشرح PDF')}</a>`
       : '';
     return `
       <div class="panel-card">
-        <h2>Explained</h2>
-        <p class="muted" style="margin:.35rem 0 .8rem">Read the summary first, then open the PDF for the full lesson.</p>
-        <div style="white-space:pre-wrap">${esc(pack.summary || 'The explainer text comes with the next publish.')}</div>
+        <h2>${T('Explained', 'الشرح')}</h2>
+        <p class="muted" style="margin:.35rem 0 .8rem">${T('Read the summary first, then open the PDF for the full lesson.', 'اقرأ الملخّص أولًا، ثم افتح ملف الـ PDF للدرس الكامل.')}</p>
+        <div class="lesson-summary" style="white-space:pre-wrap">${esc(T(pack.summary, pack.summary_ar) || T('The explainer text comes with the next publish.', 'سيظهر شرح الدرس بعد النشر.'))}</div>
         ${topics ? `<div style="margin-top:.7rem">${topics}</div>` : ''}
         ${docLinks ? `<div style="margin-top:.9rem">${docLinks}</div>` : ''}
         ${isOwner && !(docs || []).length
-          ? `<button class="btn btn-ghost" id="gen-pdf" style="margin-top:.9rem">Generate the explainer PDF</button>`
+          ? `<button class="btn btn-ghost" id="gen-pdf" style="margin-top:.9rem">${T('Generate the explainer PDF', 'أنشئ ملف الشرح PDF')}</button>`
           : ''}
       </div>`;
   }
@@ -245,6 +278,14 @@
     multiple_choice: 'Multiple choice',
     complete: 'Complete the sentence',
   };
+  const AR_TYPE_TAG = {
+    diagram: 'هندسة / رسم',
+    equation: 'معادلة رياضية',
+    short: 'إجابة قصيرة',
+    true_false: 'صح أم خطأ',
+    multiple_choice: 'اختيار من متعدد',
+    complete: 'أكمل الجملة',
+  };
   // typed questions can be answered from pen and paper — a photo is read by the AI
   const PHOTO_TYPES = ['short', 'complete', 'diagram', 'equation'];
 
@@ -252,24 +293,29 @@
     const n = idx + 1;
     if (q.type === 'true_false') {
       return `<div class="practice-choices">
-        <label class="pc-choice"><input type="radio" name="p${n}" value="True" /><span>True</span></label>
-        <label class="pc-choice"><input type="radio" name="p${n}" value="False" /><span>False</span></label>
+        <label class="pc-choice"><input type="radio" name="p${n}" value="True" /><span>${T('True', 'صح')}</span></label>
+        <label class="pc-choice"><input type="radio" name="p${n}" value="False" /><span>${T('False', 'خطأ')}</span></label>
       </div>`;
     }
     if (q.type === 'multiple_choice') {
-      const opts = Array.isArray(q.options) ? q.options : [];
+      const labels = qOptions(q);
       return `<div class="practice-choices">
-        ${opts.map((o) => `<label class="pc-choice"><input type="radio" name="p${n}" value="${esc(o)}" /><span>${esc(o)}</span></label>`).join('')}
+        ${labels.map((o, i) => `<label class="pc-choice"><input type="radio" name="p${n}" value="${esc(qOptionValue(q, i))}" /><span>${esc(o)}</span></label>`).join('')}
       </div>`;
     }
+    const placeholder = q.type === 'complete'
+      ? T('Fill in the blank…', 'أكمل الفراغ…')
+      : q.type === 'equation'
+        ? T('Your answer (a number or value)…', 'إجابتك (رقم أو قيمة)…')
+        : T('Type your answer…', 'اكتب إجابتك…');
     const photo = PHOTO_TYPES.includes(q.type)
       ? `<div class="practice-photo-row">
-          <input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : q.type === 'equation' ? 'Your answer (a number or value)…' : 'Type your answer…'}" autocomplete="off" />
-          <button type="button" class="btn btn-ghost btn-sm" id="practice-photo-btn" title="Answer on paper">Photo answer</button>
+          <input type="text" class="practice-answer-input" name="p${n}" placeholder="${placeholder}" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-sm" id="practice-photo-btn" title="${T('Answer on paper', 'أجب على ورقة')}">${T('Photo answer', 'إجابة بصورة')}</button>
           <input type="file" id="practice-photo-file" accept="image/*" hidden />
         </div>
-        <p class="practice-hint">Wrote it on paper? Press Photo answer and the AI reads your handwriting.</p>`
-      : `<input type="text" class="practice-answer-input" name="p${n}" placeholder="${q.type === 'complete' ? 'Fill in the blank…' : 'Type your answer…'}" autocomplete="off" />`;
+        <p class="practice-hint">${T('Wrote it on paper? Press Photo answer and the AI reads your handwriting.', 'كتبتها على ورقة؟ اضغط «إجابة بصورة» وسيقرأ الذكاء الاصطناعي خطّك.')}</p>`
+      : `<input type="text" class="practice-answer-input" name="p${n}" placeholder="${placeholder}" autocomplete="off" />`;
     return photo;
   }
 
@@ -290,28 +336,28 @@
   function practiceStart(p) {
     const bothDone = p.hwDone && p.exDone;
     const rows = [];
-    if (p.hw) rows.push(`<div class="info-row"><span class="label">Homework</span><span class="value">${p.hwTotal} questions${p.hwDone ? ' ✓' : ''}</span></div>`);
-    if (p.ex) rows.push(`<div class="info-row"><span class="label">Exam</span><span class="value">${p.exTotal} questions · ${EXAM_MINUTES} min${p.exDone ? ' ✓' : ''}</span></div>`);
-    if (!p.hw && !p.ex) rows.push('<div class="info-row"><span class="label">No practice available yet</span><span class="value"></span></div>');
+    if (p.hw) rows.push(`<div class="info-row"><span class="label">${T('Homework', 'الواجب')}</span><span class="value">${p.hwTotal} ${T('questions', 'سؤالًا')}${p.hwDone ? ' ✓' : ''}</span></div>`);
+    if (p.ex) rows.push(`<div class="info-row"><span class="label">${T('Exam', 'الامتحان')}</span><span class="value">${p.exTotal} ${T('questions', 'سؤالًا')} · ${EXAM_MINUTES} ${T('min', 'دقيقة')}${p.exDone ? ' ✓' : ''}</span></div>`);
+    if (!p.hw && !p.ex) rows.push(`<div class="info-row"><span class="label">${T('No practice available yet', 'لا يوجد تدريب متاح بعد')}</span><span class="value"></span></div>`);
 
-    const hwBtn = p.hw && !p.hwDone ? `<button class="btn btn-primary big-btn" id="start-hw">Start homework — ${p.hwTotal} questions</button>` : '';
-    const exBtn = p.ex && !p.exDone ? `<button class="btn btn-blue big-btn" id="start-ex" style="margin-top:.6rem">Start exam — ${p.exTotal} questions · ${EXAM_MINUTES} min</button>` : '';
-    const doneMsg = bothDone ? '<div class="badge-pass" style="margin-top:1rem;display:inline-block">Lesson completed</div>' : '';
+    const hwBtn = p.hw && !p.hwDone ? `<button class="btn btn-primary big-btn" id="start-hw">${T(`Start homework — ${p.hwTotal} questions`, `ابدأ الواجب — ${p.hwTotal} سؤالًا`)}</button>` : '';
+    const exBtn = p.ex && !p.exDone ? `<button class="btn btn-blue big-btn" id="start-ex" style="margin-top:.6rem">${T(`Start exam — ${p.exTotal} questions · ${EXAM_MINUTES} min`, `ابدأ الامتحان — ${p.exTotal} سؤالًا · ${EXAM_MINUTES} دقيقة`)}</button>` : '';
+    const doneMsg = bothDone ? `<div class="badge-pass" style="margin-top:1rem;display:inline-block">${T('Lesson completed', 'اكتمل الدرس')}</div>` : '';
     const practiceExamBtn = bothDone ? `<div class="practice-create-exam">
-      <p>Want to test yourself again? Create a practice run — it won’t affect your gradebook or points.</p>
-      <button class="btn btn-blue" id="create-practice-exam">Create a practice exam</button>
+      <p>${T('Want to test yourself again? Create a practice run — it won’t affect your gradebook or points.', 'تريد اختبار نفسك مرة أخرى؟ ابدأ تدريبًا حرًا — لن يؤثر على درجاتك أو نقاطك.')}</p>
+      <button class="btn btn-blue" id="create-practice-exam">${T('Create a practice exam', 'أنشئ امتحانًا تدريبيًا')}</button>
     </div>` : '';
 
     return `<div class="panel-card practice-card">
       <div class="practice-start">
-        <h2>Practice this lesson</h2>
+        <h2>${T('Practice this lesson', 'تدرّب على هذا الدرس')}</h2>
         <div style="margin-top:1rem;text-align:left">${rows.join('')}</div>
         ${doneMsg}
         ${practiceExamBtn || ''}
         ${hwBtn}
         ${exBtn}
-        ${bothDone ? '<p class="muted" style="margin-top:1rem">You\u2019ve completed everything for this lesson.</p>' : ''}
-        ${!p.hw && !p.ex ? '<p class="muted" style="margin-top:1rem">The teacher hasn\u2019t published practice for this lesson yet.</p>' : ''}
+        ${bothDone ? `<p class="muted" style="margin-top:1rem">${T('You’ve completed everything for this lesson.', 'أكملت كل شيء في هذا الدرس.')}</p>` : ''}
+        ${!p.hw && !p.ex ? `<p class="muted" style="margin-top:1rem">${T('The teacher hasn’t published practice for this lesson yet.', 'لم ينشر المعلّم تدريبات هذا الدرس بعد.')}</p>` : ''}
       </div>
     </div>`;
   }
@@ -321,41 +367,53 @@
     const q = quiz.questions[p.index];
     const total = quiz.questions.length;
     const pct = Math.round((p.index / total) * 100);
-    const label = p.current === 'hw' ? 'Homework' : `Exam paper ${quiz.variant || 'A'}`;
+    const label = p.current === 'hw' ? T('Homework', 'الواجب') : T(`Exam paper ${quiz.variant || 'A'}`, `ورقة الامتحان ${quiz.variant || 'A'}`);
 
     const fb = p.feedback;
     // the AI meaning pass can take a little while — show it, never a frozen screen
     const fbHtml = p.checking
-      ? `<div class="practice-feedback show pending"><div class="fb-head">Checking your answer…</div><div class="fb-body muted">Reading your answer fairly — this can take a few seconds.</div></div>`
+      ? `<div class="practice-feedback show pending"><div class="fb-head">${T('Checking your answer…', 'جارٍ تصحيح إجابتك…')}</div><div class="fb-body muted">${T('Reading your answer fairly — this can take a few seconds.', 'نقرأ إجابتك بإنصاف — قد يستغرق ذلك ثوانٍ.')}</div></div>`
       : fb ? `<div class="practice-feedback show ${fb.correct ? 'correct' : 'wrong'}">
-      <div class="fb-head">${fb.correct ? '✓ Correct!' : '✗ Not quite'}</div>
-      ${fb.read ? `<div class="fb-body">We read from your paper: <strong>${esc(fb.read)}</strong></div>` : ''}
-      ${!fb.correct ? `<div class="fb-body">Correct answer: <strong>${esc(String(fb.key || '').split('|').join('  or  '))}</strong></div>` : ''}
+      <div class="fb-head">${fb.correct ? T('✓ Correct!', '✓ إجابة صحيحة!') : T('✗ Not quite', '✗ ليست صحيحة تمامًا')}</div>
+      ${fb.read ? `<div class="fb-body">${T('We read from your paper:', 'قرأنا من ورقتك:')} <strong>${esc(fb.read)}</strong></div>` : ''}
+      ${!fb.correct ? `<div class="fb-body">${T('Correct answer:', 'الإجابة الصحيحة:')} <strong>${esc(String(fb.key || '').split('|').join(T('  or  ', '  أو  ')))}</strong></div>` : ''}
       ${fb.explanation ? `<div class="fb-explanation">${esc(fb.explanation)}</div>` : ''}
     </div>` : '';
 
     const bottomBtn = p.checking
-      ? `<button class="btn btn-primary" disabled>Checking…</button>`
+      ? `<button class="btn btn-primary" disabled>${T('Checking…', 'جارٍ التصحيح…')}</button>`
       : fb
-      ? `<button class="btn btn-primary" id="practice-continue">Continue</button>`
-      : `<button class="btn btn-primary" id="practice-check" disabled>Check</button>`;
+      ? `<button class="btn btn-primary" id="practice-continue">${T('Continue', 'متابعة')}</button>`
+      : `<button class="btn btn-primary" id="practice-check" disabled>${T('Check', 'تحقّق')}</button>`;
 
     // render the diagram if the question has one
     const diagramHtml = q.diagram ? `<div class="diagram-container">${renderDiagramSVG(q.diagram)}</div>` : '';
 
+    // book-sourced questions carry a small gold bookmark ribbon on their header,
+    // with the exact unit/lesson/page reference in the tooltip
+    const bookChip = q.from_book
+      ? `<span class="q-bookmark" title="${esc(q.book_ref || T('From the school book', 'من كتاب المدرسة'))}">
+           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 2h12a1 1 0 0 1 1 1v18l-7-4.2L5 21V3a1 1 0 0 1 1-1z"/></svg>
+           <span>${T('From the book', 'من الكتاب')}</span>
+         </span>`
+      : '';
+
     return `<div class="panel-card practice-card">
       <div class="practice-topbar">
-        <button class="close" id="practice-close" title="Exit practice">✕</button>
+        <button class="close" id="practice-close" title="${T('Exit practice', 'إنهاء التدريب')}">✕</button>
         <div class="practice-progress"><div class="fill" style="width:${pct}%"></div></div>
         <span style="font-size:.82rem;color:var(--muted);font-weight:600;white-space:nowrap">${p.index + 1} / ${total}</span>
       </div>
-      <div class="practice-type-tag">${label} · ${TYPE_TAG[q.type] || 'Question'}</div>
-      <div class="practice-question">${esc(q.prompt)}</div>
+      <div class="practice-qhead">
+        <div class="practice-type-tag">${label} · ${T(TYPE_TAG[q.type] || 'Question', AR_TYPE_TAG[q.type] || 'سؤال')}</div>
+        ${bookChip}
+      </div>
+      <div class="practice-question">${esc(qPrompt(q))}</div>
       ${diagramHtml}
       ${inputHTML(q, p.index)}
       ${fbHtml}
       <div class="practice-bottombar">${bottomBtn}</div>
-      <p class="practice-hint">${fb ? 'Press Continue to go to the next question.' : 'Answer the question, then press Check.'}</p>
+      <p class="practice-hint">${fb ? T('Press Continue to go to the next question.', 'اضغط «متابعة» للانتقال إلى السؤال التالي.') : T('Answer the question, then press Check.', 'أجب عن السؤال ثم اضغط «تحقّق».')}</p>
     </div>`;
   }
 
@@ -512,7 +570,7 @@
 
   function practiceQuizResult(p) {
     const quiz = p.current === 'hw' ? p.hw : p.ex;
-    const label = p.current === 'hw' ? 'Homework' : 'Exam';
+    const label = p.current === 'hw' ? T('Homework', 'الواجب') : T('Exam', 'الامتحان');
     const result = p.current === 'hw' ? p.hwResult : p.exResult;
     const pct = result.percent;
     const passed = p.current === 'hw' ? result.fullMarks : result.passed;
@@ -520,18 +578,18 @@
 
     return `<div class="panel-card practice-card">
       <div class="practice-done">
-        <h2>${label} — ${passed ? 'Passed!' : 'Result'}</h2>
+        <h2>${label} — ${passed ? T('Passed!', 'ناجح!') : T('Result', 'النتيجة')}</h2>
         <div class="score" id="practice-score">${result.score}/${result.maxScore} (${pct}%)</div>
-        <p class="sub" id="practice-points">${result.earnedPoints > 0 ? `+${result.earnedPoints} points earned` : 'No points this time'}</p>
-        ${p.current === 'ex' ? '<p class="muted">The grade is recorded in your gradebook.</p>' : ''}
-        ${result.learningTip ? `<p class="muted" style="margin-top:.5rem">Teacher tip: ${result.learningTip}</p>` : ''}
+        <p class="sub" id="practice-points">${result.earnedPoints > 0 ? T(`+${result.earnedPoints} points earned`, `+${result.earnedPoints} نقطة`): T('No points this time', 'لا نقاط هذه المرة')}</p>
+        ${p.current === 'ex' ? `<p class="muted">${T('The grade is recorded in your gradebook.', 'تم تسجيل الدرجة في سجل الدرجات.')}</p>` : ''}
+        ${result.learningTip ? `<p class="muted" style="margin-top:.5rem">${T('Teacher tip:', 'ملاحظة المعلّم:')} ${result.learningTip}</p>` : ''}
       </div>
       <div class="practice-analysis" id="practice-analysis">
         ${wrongCount
-          ? `<h3>Why your answers were wrong</h3>
-             <p class="muted">The AI tutor looked at every miss — here is what likely went wrong and the correct way to solve it.</p>
-             <div id="analysis-list"><p class="muted">Analyzing your mistakes…</p></div>`
-          : '<p class="muted">Perfect paper — nothing to review!</p>'}
+          ? `<h3>${T('Why your answers were wrong', 'لماذا كانت إجاباتك خاطئة')}</h3>
+             <p class="muted">${T('The AI tutor looked at every miss — here is what likely went wrong and the correct way to solve it.', 'راجع المدرّس الذكي كل خطأ — إليك السبب المحتمل والطريقة الصحيحة للحل.')}</p>
+             <div id="analysis-list"><p class="muted">${T('Analyzing your mistakes…', 'جارٍ تحليل أخطائك…')}</p></div>`
+          : `<p class="muted">${T('Perfect paper — nothing to review!', 'ورقة كاملة — لا شيء لمراجعته!')}</p>`}
       </div>
       <div class="practice-bottombar" style="justify-content:center">
         ${nextActionButton(p)}
@@ -556,8 +614,9 @@
       list.innerHTML = items.map((it) => {
         const r = result.results[it.index] || {};
         const done = p.rethought[result.attemptId]?.includes(it.index);
+        const shownPrompt = isAr() ? (r.prompt_ar || r.prompt || '') : (r.prompt || '');
         return `<div class="analysis-item ${done ? 'rethought' : ''}" data-idx="${it.index}">
-          <div class="ai-q"><strong>Q${it.index + 1}.</strong> ${esc((r.prompt || '').slice(0, 140))}</div>
+          <div class="ai-q"><strong>Q${it.index + 1}.</strong> ${esc(shownPrompt.slice(0, 140))}</div>
           <div class="ai-line"><span class="ai-badge">Your answer</span> ${esc(r.given || '(blank)')}</div>
           <div class="ai-line"><span class="ai-badge ok">Correct</span> ${esc(r.key || '')}</div>
           ${it.why ? `<div class="ai-why"><strong>What went wrong:</strong> ${esc(it.why)}</div>` : ''}
@@ -662,21 +721,21 @@
 
   function nextActionButton(p) {
     if (p.current === 'hw' && p.ex && !p.exDone) {
-      return `<button class="btn btn-blue" id="practice-next">Start the exam →</button>`;
+      return `<button class="btn btn-blue" id="practice-next">${T('Start the exam →', 'ابدأ الامتحان ←')}</button>`;
     }
-    return `<button class="btn btn-primary" id="practice-done-btn">Back to the lesson</button>`;
+    return `<button class="btn btn-primary" id="practice-done-btn">${T('Back to the lesson', 'العودة إلى الدرس')}</button>`;
   }
 
   function practiceDone(p) {
     return `<div class="panel-card practice-card">
       <div class="practice-done">
-        <h2>Lesson complete! 🎉</h2>
-        <p class="sub">You finished all the practice for this lesson.</p>
-        ${p.hwResult ? `<p class="sub">Homework: ${p.hwResult.score}/${p.hwResult.maxScore}</p>` : ''}
-        ${p.exResult ? `<p class="sub">Exam: ${p.exResult.score}/${p.exResult.maxScore} (${p.exResult.percent}%)</p>` : ''}
+        <h2>${T('Lesson complete!', 'اكتمل الدرس!')}</h2>
+        <p class="sub">${T('You finished all the practice for this lesson.', 'أكملت كل تدريبات هذا الدرس.')}</p>
+        ${p.hwResult ? `<p class="sub">${T('Homework', 'الواجب')}: ${p.hwResult.score}/${p.hwResult.maxScore}</p>` : ''}
+        ${p.exResult ? `<p class="sub">${T('Exam', 'الامتحان')}: ${p.exResult.score}/${p.exResult.maxScore} (${p.exResult.percent}%)</p>` : ''}
       </div>
       <div class="practice-bottombar" style="justify-content:center">
-        <a class="btn btn-primary" href="subjects.html">Back to subjects</a>
+        <a class="btn btn-primary" href="subjects.html">${T('Back to subjects', 'العودة إلى المواد')}</a>
       </div>
     </div>`;
   }

@@ -1,0 +1,208 @@
+/* motion.css — the portal-wide animation layer.
+   Adds page transitions, scroll reveals, staggered grids, pointer tilt,
+   button ripples, animated counters and a scroll-progress hairline.
+   Everything is additive and switches off under prefers-reduced-motion. */
+
+:root {
+  --m-speed: 0.42s;
+  --m-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+
+/* ---------- page entrance + scroll progress ---------- */
+@keyframes mPageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mPageOut {
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.motion-on .container.page { animation: mPageIn 0.5s var(--m-ease) both; }
+.motion-on.motion-leaving .container.page { animation: mPageOut 0.18s ease-in both; }
+
+.m-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999;
+  pointer-events: none; transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg, #a67f1d, #e9b949, #f6d789);
+  box-shadow: 0 0 12px rgba(201, 150, 28, 0.55);
+  transition: transform 0.08s linear;
+}
+
+/* ---------- scroll reveal ---------- */
+@keyframes mFadeUp {
+  from { opacity: 0; transform: translateY(26px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.motion-on .m-reveal { opacity: 0; }
+.motion-on .m-reveal.m-in { animation: mFadeUp 0.62s var(--m-ease) both; animation-delay: var(--m-delay, 0s); }
+.motion-on .m-reveal.m-in.is-left  { animation-name: mFadeLeft; }
+.motion-on .m-reveal.m-in.is-right { animation-name: mFadeRight; }
+@keyframes mFadeLeft  { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes mFadeRight { from { opacity: 0; transform: translateX(28px); }  to { opacity: 1; transform: none; } }
+
+/* ---------- staggered cards ---------- */
+@keyframes mCardIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.motion-on .m-stagger > * { animation: mCardIn 0.55s var(--m-ease) both; animation-delay: calc(var(--m-i, 0) * 0.06s); }
+
+/* ---------- hover lift + pointer tilt ---------- */
+.motion-on .card,
+.motion-on .stat-card,
+.motion-on .pack-card,
+.motion-on .item-card,
+.motion-on .review-card,
+.motion-on .panel-card {
+  transition: transform 0.28s var(--m-ease), box-shadow 0.28s var(--m-ease),
+              border-color 0.28s var(--m-ease);
+  will-change: transform;
+}
+.motion-on .card:hover,
+.motion-on .review-card:hover,
+.motion-on .panel-card:hover {
+  box-shadow: 0 18px 42px -14px rgba(16, 24, 40, 0.24);
+  border-color: var(--border-strong);
+}
+/* gold corner glow that follows the pointer (JS sets --mx / --my) */
+.motion-on .m-tilt { position: relative; }
+.motion-on .m-tilt::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 0%),
+              rgba(233, 185, 73, 0.18), transparent 62%);
+  opacity: 0; transition: opacity 0.3s ease; z-index: 0;
+}
+.motion-on .m-tilt:hover::after { opacity: 1; }
+.motion-on .m-tilt > * { position: relative; z-index: 1; }
+
+/* ---------- buttons: shimmer + ripple ---------- */
+@keyframes mShimmer {
+  0%   { transform: translateX(-120%) skewX(-18deg); }
+  60%, 100% { transform: translateX(220%) skewX(-18deg); }
+}
+.motion-on .btn-primary::before,
+.motion-on .btn-gold::before,
+.motion-on .btn-cta::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 42%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: translateX(-140%) skewX(-18deg); pointer-events: none;
+}
+.motion-on .btn-primary:hover::before,
+.motion-on .btn-gold:hover::before,
+.motion-on .btn-cta:hover::before {
+  animation: mShimmer 0.9s ease;
+}
+
+.m-ripple {
+  position: absolute; border-radius: 50%; transform: scale(0); pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+  animation: mRipple 0.6s ease-out forwards; z-index: 2;
+}
+@keyframes mRipple { to { transform: scale(1); opacity: 0; } }
+
+/* ---------- tags + inputs ---------- */
+.motion-on .tag { transition: transform 0.2s var(--m-ease), box-shadow 0.2s; }
+.motion-on .tag:hover { transform: translateY(-2px) scale(1.04); box-shadow: var(--shadow-md); }
+.motion-on input:focus,
+.motion-on select:focus,
+.motion-on textarea:focus {
+  animation: mFocusPulse 0.5s ease;
+}
+@keyframes mFocusPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(201, 150, 28, 0.32); }
+  100% { box-shadow: 0 0 0 5px rgba(201, 150, 28, 0); }
+}
+
+/* ---------- counters ---------- */
+.motion-on .stat-num.m-counting { font-variant-numeric: tabular-nums; }
+
+/* ---------- floating accents behind page heads ---------- */
+@keyframes mFloatA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(14px, -18px, 0) scale(1.06); }
+}
+@keyframes mFloatB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50%      { transform: translate3d(-16px, 12px, 0) scale(1.04); }
+}
+.motion-on .page-head { position: relative; }
+.motion-on .page-head::before,
+.motion-on .page-head::after {
+  content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none;
+  filter: blur(34px); opacity: 0.5;
+}
+.motion-on .page-head::before {
+  width: 180px; height: 180px; top: -70px; right: 4%;
+  background: radial-gradient(circle, rgba(233, 185, 73, 0.28), transparent 70%);
+  animation: mFloatA 11s ease-in-out infinite;
+}
+.motion-on .page-head::after {
+  width: 140px; height: 140px; bottom: -50px; left: 2%;
+  background: radial-gradient(circle, rgba(166, 127, 29, 0.16), transparent 70%);
+  animation: mFloatB 13s ease-in-out infinite;
+}
+
+/* ---------- progress bars ---------- */
+@keyframes mBarShine {
+  from { background-position: 0 0; }
+  to   { background-position: 40px 0; }
+}
+.motion-on .m-bar {
+  background-image: linear-gradient(45deg, rgba(255,255,255,.22) 25%, transparent 25%,
+    transparent 50%, rgba(255,255,255,.22) 50%, rgba(255,255,255,.22) 75%, transparent 75%, transparent);
+  background-size: 40px 40px;
+  animation: mBarShine 0.9s linear infinite;
+}
+
+/* ---------- tables + lists ---------- */
+@keyframes mRowIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+.motion-on tbody tr { animation: mRowIn 0.4s var(--m-ease) both; }
+.motion-on tbody tr:nth-child(2) { animation-delay: 0.03s; }
+.motion-on tbody tr:nth-child(3) { animation-delay: 0.06s; }
+.motion-on tbody tr:nth-child(4) { animation-delay: 0.09s; }
+.motion-on tbody tr:nth-child(5) { animation-delay: 0.12s; }
+
+/* ---------- rail links slide in ---------- */
+@keyframes mRailIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
+.motion-on .rail-links > * { animation: mRailIn 0.4s var(--m-ease) both; }
+.motion-on .rail-links > *:nth-child(1) { animation-delay: 0.04s; }
+.motion-on .rail-links > *:nth-child(2) { animation-delay: 0.08s; }
+.motion-on .rail-links > *:nth-child(3) { animation-delay: 0.12s; }
+.motion-on .rail-links > *:nth-child(4) { animation-delay: 0.16s; }
+.motion-on .rail-links > *:nth-child(5) { animation-delay: 0.20s; }
+.motion-on .rail-links > *:nth-child(6) { animation-delay: 0.24s; }
+.motion-on .rail-links > *:nth-child(7) { animation-delay: 0.28s; }
+.motion-on .rail-links > *:nth-child(8) { animation-delay: 0.32s; }
+
+/* ---------- brand + avatar life ---------- */
+@keyframes mBrandPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(233, 185, 73, 0); }
+  50%      { box-shadow: 0 0 0 6px rgba(233, 185, 73, 0.12); }
+}
+.motion-on .rail-brand img { animation: mBrandPulse 4.5s ease-in-out infinite; }
+@keyframes mAviFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-2px); }
+}
+.motion-on .rail-user .avi { animation: mAviFloat 5s ease-in-out infinite; }
+
+/* ---------- heading underline sweep ---------- */
+.motion-on .page-head h1 { position: relative; display: inline-block; }
+.motion-on .page-head h1::after {
+  content: ""; position: absolute; left: 0; bottom: -6px; height: 2px; width: 0;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  animation: mHeadSweep 1.1s var(--m-ease) 0.25s forwards;
+}
+@keyframes mHeadSweep { to { width: 100%; } }
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .motion-on *,
+  .motion-on *::before,
+  .motion-on *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .motion-on .m-reveal { opacity: 1 !important; }
+  .m-progress { display: none; }
+}

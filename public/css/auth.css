@@ -1000,6 +1000,21 @@
 
 .auth-alt b { color: var(--au-text-dim); font-weight: 650; }
 
+.auth-alt .auth-present {
+  display: inline-block;
+  margin-top: 0.55rem;
+  color: var(--au-indigo-hi);
+  font-weight: 650;
+  text-decoration: none;
+  transition: color var(--au-dur) var(--au-ease), transform var(--au-dur) var(--au-ease);
+}
+.auth-alt .auth-present:hover {
+  color: #ffe09a;
+  transform: translateY(-1px);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .auth-caps {
   display: flex;
   align-items: center;
@@ -2007,6 +2022,382 @@
    stretch into awkward proportions on 4K panels */
 @media (min-width: 1800px) {
   .auth-stage { max-width: 1920px; margin: 0 auto; box-shadow: 0 0 120px rgba(7, 11, 24, 0.6); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   13 — TEST ACCOUNT PANEL
+   A single toggle under the form opens one button per tier. Each button
+   signs in through the normal form, so this block is safe to delete.
+   ═══════════════════════════════════════════════════════════════════════ */
+.test-accounts { margin-top: 1.15rem; }
+
+.ta-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.62rem 0.8rem;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--au-text-dim);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color var(--au-dur), color var(--au-dur), background var(--au-dur);
+}
+.ta-toggle:hover { border-color: var(--au-card-line-hi); color: var(--au-text); background: rgba(255, 255, 255, 0.06); }
+.ta-toggle:focus-visible { outline: 2px solid var(--au-indigo-hi); outline-offset: 2px; }
+
+.ta-toggle-dot {
+  width: 7px; height: 7px; flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--au-indigo-hi);
+  box-shadow: 0 0 0 4px rgba(240, 194, 74, 0.15);
+}
+.ta-toggle-label { flex: 1; text-align: left; }
+.ta-caret { width: 15px; height: 15px; flex: 0 0 auto; transition: transform var(--au-dur); }
+.ta-toggle.is-open .ta-caret { transform: rotate(180deg); }
+
+.ta-list {
+  margin-top: 0.6rem;
+  padding: 0.7rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  animation: taIn 0.24s var(--au-ease-out) both;
+}
+@keyframes taIn { from { opacity: 0; transform: translateY(-4px); } }
+
+.ta-note { margin: 0 0 0.55rem; font-size: 0.72rem; line-height: 1.5; color: var(--au-text-faint); }
+
+.ta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.ta-btn {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.55rem 0.62rem;
+  text-align: left;
+  font: inherit;
+  color: var(--au-text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color var(--au-dur), transform var(--au-dur), background var(--au-dur);
+}
+.ta-btn:hover { border-color: var(--au-card-line-hi); background: rgba(255, 255, 255, 0.08); transform: translateY(-1px); }
+.ta-btn:active { transform: translateY(0); }
+.ta-btn:focus-visible { outline: 2px solid var(--au-indigo-hi); outline-offset: 2px; }
+.ta-btn b { font-size: 0.82rem; font-weight: 700; }
+.ta-btn small { font-size: 0.7rem; letter-spacing: 0.03em; color: var(--au-text-faint); }
+
+.ta-role {
+  justify-self: start;
+  padding: 0.08rem 0.4rem;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 999px;
+}
+.ta-role.ta-admin   { background: rgba(240, 194, 74, 0.16); color: var(--au-indigo-hi); }
+.ta-role.ta-hr      { background: rgba(167, 139, 250, 0.16); color: #c4b5fd; }
+.ta-role.ta-teacher { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }
+.ta-role.ta-student { background: rgba(96, 165, 250, 0.16); color: #93c5fd; }
+.ta-role.ta-parent  { background: rgba(251, 146, 60, 0.16); color: #fdba74; }
+
+@media (max-width: 420px) {
+  .ta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ta-list { animation: none; }
+  .ta-caret, .ta-btn { transition: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   THE READING EYE — login mascot (inline SVG, CSS-only animation)
+   A gold eye above an open book. It watches the fields, follows the pointer,
+   blinks, looks away from a revealed password, shakes "no" on a bad sign-in,
+   snaps shut with a red "!" when poked, and opens the book on success.
+   ══════════════════════════════════════════════════════════════════════════ */
+.auth-body .mascot {
+  position: relative;
+  width: min(13.5rem, 100%);
+  margin: -0.15rem auto 1rem;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.auth-body .mascot:focus-visible {
+  border-radius: 18px;
+  box-shadow: 0 0 0 3px rgba(240, 194, 74, 0.35);
+}
+.auth-body .mascot-stage {
+  position: relative;
+  height: 10.2rem;
+}
+
+/* ---- the eye ---- */
+.auth-body .mascot-eye {
+  position: absolute;
+  top: -0.12rem;
+  left: 50%;
+  width: 10.4rem;
+  height: 6.24rem;
+  transform: translateX(-50%);
+  overflow: visible;
+  filter: drop-shadow(0 7px 16px rgba(0, 0, 0, 0.38));
+  z-index: 1;
+}
+.auth-body .m-eye-open {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.16s var(--au-ease);
+}
+.auth-body .m-eye-iris {
+  transform: translate(var(--eye-x, 0px), var(--eye-y, 0px));
+  transition: transform 0.24s var(--au-ease-out);
+}
+.auth-body .m-eye-white {
+  stroke: var(--au-indigo);
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+}
+.auth-body .m-eye-lid { fill: url(#m-lid); stroke: none; }
+.auth-body .m-eye-closed,
+.auth-body .m-eye-brow,
+.auth-body .m-eye-lashline,
+.auth-body .m-eye-crease,
+.auth-body .m-eye-lower,
+.auth-body .m-eye-lashes path {
+  fill: none;
+  stroke: var(--au-indigo);
+  stroke-linecap: round;
+}
+.auth-body .m-eye-lashline { stroke-width: 2.9; }
+.auth-body .m-eye-closed { stroke-width: 2.5; }
+.auth-body .m-eye-brow { stroke-width: 2.5; }
+.auth-body .m-eye-crease { stroke-width: 1.5; opacity: 0.34; }
+.auth-body .m-eye-lower { stroke-width: 1.4; opacity: 0.42; }
+.auth-body .m-eye-brow {
+  opacity: 0.6;
+  transform-box: view-box;
+  transform-origin: 80px 18px;
+  transition: transform 0.2s var(--au-ease), opacity 0.2s;
+}
+.auth-body .m-eye-closed { opacity: 0; transition: opacity 0.12s linear; }
+.auth-body .m-eye-lashes { opacity: 0.62; transition: opacity 0.12s linear; }
+.auth-body .m-eye-lashes path { stroke-width: 2.5; }
+.auth-body .m-eye-tear { fill: #d98f8f; opacity: 0.62; }
+.auth-body .m-eye-pupil {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.22s var(--au-ease);
+}
+.auth-body .mascot:hover .m-eye-pupil { transform: scale(1.07); }
+.auth-body .m-eye-iris circle:first-child {
+  filter: drop-shadow(0 0 7px rgba(240, 194, 74, 0.38));
+}
+
+/* a typing beat: the iris gives a tiny nudge */
+.auth-body .mascot-eye.is-typing .m-eye-iris {
+  animation: mascotTyping 0.2s var(--au-ease) both;
+}
+
+/* blinking, shy (password revealed) and angry all close the same lid */
+.auth-body .mascot.is-blinking .m-eye-open,
+.auth-body .mascot.is-shy .m-eye-open,
+.auth-body .mascot.is-angry .m-eye-open {
+  transform: scaleY(0.045);
+}
+.auth-body .mascot.is-blinking .m-eye-closed,
+.auth-body .mascot.is-shy .m-eye-closed,
+.auth-body .mascot.is-angry .m-eye-closed { opacity: 1; }
+.auth-body .mascot.is-blinking .m-eye-lashes,
+.auth-body .mascot.is-shy .m-eye-lashes,
+.auth-body .mascot.is-angry .m-eye-lashes { opacity: 0; }
+.auth-body .mascot.is-angry .m-eye-brow {
+  opacity: 0.95;
+  transform: rotate(-9deg);
+}
+
+/* ---- the book ---- */
+.auth-body .mascot-book {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 10.6rem;
+  height: 5.2rem;
+  transform: translateX(-50%);
+  overflow: visible;
+  filter: drop-shadow(0 11px 20px rgba(0, 0, 0, 0.42));
+  z-index: 2;
+  transition: transform 0.25s var(--au-ease);
+}
+.auth-body .m-book-page { fill: #f7f2e2; stroke: var(--au-indigo); stroke-width: 1.5; }
+.auth-body .m-book-left .m-book-page { fill: #f1e9d4; }
+.auth-body .m-book-line { fill: none; stroke: #b98f28; stroke-width: 1.2; opacity: 0.5; }
+.auth-body .m-book-spine { stroke: var(--au-indigo); stroke-width: 2; }
+.auth-body .m-book-ribbon { fill: var(--au-indigo); }
+.auth-body .m-book-shadow { fill: rgba(0, 0, 0, 0.3); }
+.auth-body .m-book-right {
+  transform-box: view-box;
+  transform-origin: 92px 46px;
+  transition: transform 0.3s var(--au-ease);
+  backface-visibility: hidden;
+}
+.auth-body .mascot.is-shy .mascot-book { transform: translateX(-50%) translateY(2px) rotate(-2deg); }
+.auth-body .mascot.is-angry .mascot-book { transform: translateX(-50%) translateY(3px) rotate(1.5deg); }
+
+/* ---- the red "!" ---- */
+.auth-body .mascot-bang {
+  position: absolute;
+  top: -0.35rem;
+  right: 0.85rem;
+  z-index: 4;
+  font-family: var(--serif, Georgia, serif);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #e15b5b;
+  text-shadow: 0 0 14px rgba(225, 91, 91, 0.6), 0 2px 0 rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: scale(0.3) rotate(10deg);
+  pointer-events: none;
+}
+.auth-body .mascot.is-angry .mascot-bang {
+  animation: mascotBang 0.95s var(--au-ease-spring) both;
+}
+
+/* ---- the caption ---- */
+.auth-body .mascot-note {
+  margin: 0.45rem 0 0;
+  min-height: 2.1em;
+  text-align: center;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: 0.015em;
+  color: var(--au-text-faint);
+  transition: color 0.2s ease;
+}
+.auth-body .mascot.is-angry .mascot-note { color: #e79a9a; }
+.auth-body .mascot.is-no .mascot-note { color: #e7b3b3; }
+.auth-body .mascot.is-success .mascot-note { color: var(--au-indigo-hi); }
+
+/* ---- wrong sign-in: a clear "no" sway ---- */
+.auth-body .mascot.is-no .mascot-stage {
+  animation: mascotNo 0.52s var(--au-ease) 2;
+}
+.auth-body .mascot.is-no .m-eye-brow { opacity: 0.9; }
+
+/* ---- success: the book opens and its pages flip ---- */
+.auth-body .mascot.is-success .mascot-stage {
+  animation: mascotLift 1s var(--au-ease) both;
+}
+.auth-body .mascot.is-success .mascot-stage::after {
+  content: '';
+  position: absolute;
+  inset: -18% -12% -8%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 194, 74, 0.34), rgba(240, 194, 74, 0) 66%);
+  animation: mascotGlow 1s ease-out both;
+  pointer-events: none;
+  z-index: 0;
+}
+.auth-body .mascot.is-success .m-book-right {
+  animation: mascotPageFlip 0.52s var(--au-ease) 0.08s 2 both;
+}
+.auth-body .mascot.is-success .m-book-left {
+  transform-box: view-box;
+  transform-origin: 90px 46px;
+  animation: mascotCoverOpen 0.9s var(--au-ease) both;
+}
+.auth-body .mascot.is-success .m-eye-brow { opacity: 1; transform: translateY(-1.5px); }
+
+/* the whole form says goodbye instead of snapping */
+.auth-body.auth-success .auth-card {
+  animation: mascotCardOut 0.85s var(--au-ease) 0.12s both;
+}
+.auth-body.auth-success .brand-panel {
+  animation: mascotPanelOut 0.85s var(--au-ease) 0.12s both;
+}
+
+/* ---- keyframes ---- */
+@keyframes mascotTyping {
+  0% { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)) scale(1); }
+  45% { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)) scale(0.92); }
+  100% { transform: translate(var(--eye-x, 0px), var(--eye-y, 0px)) scale(1); }
+}
+@keyframes mascotBang {
+  0% { opacity: 0; transform: scale(0.25) rotate(12deg); }
+  28% { opacity: 1; transform: scale(1.18) rotate(-7deg); }
+  48% { opacity: 1; transform: scale(0.96) rotate(3deg); }
+  68% { opacity: 1; transform: scale(1.04) rotate(-2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+@keyframes mascotNo {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  18% { transform: translateX(-7px) rotate(-1.6deg); }
+  38% { transform: translateX(7px) rotate(1.6deg); }
+  58% { transform: translateX(-5px) rotate(-1.1deg); }
+  78% { transform: translateX(4px) rotate(0.8deg); }
+}
+@keyframes mascotLift {
+  0% { transform: translateY(0) scale(1); }
+  55% { transform: translateY(-6px) scale(1.035); }
+  100% { transform: translateY(-3px) scale(1.02); }
+}
+@keyframes mascotGlow {
+  0% { opacity: 0; transform: scale(0.72); }
+  45% { opacity: 1; }
+  100% { opacity: 0.55; transform: scale(1.08); }
+}
+@keyframes mascotPageFlip {
+  0% { transform: rotateY(0deg); }
+  55% { transform: rotateY(-42deg); }
+  100% { transform: rotateY(0deg); }
+}
+@keyframes mascotCoverOpen {
+  0% { transform: rotateY(0deg); }
+  100% { transform: rotateY(10deg); }
+}
+@keyframes mascotCardOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-10px) scale(0.975); }
+}
+@keyframes mascotPanelOut {
+  0% { opacity: 1; }
+  100% { opacity: 0.35; }
+}
+
+/* ---- small phones ---- */
+@media (max-width: 380px) {
+  .auth-body .mascot { width: 12rem; margin-bottom: 0.85rem; }
+  .auth-body .mascot-stage { height: 8.9rem; }
+  .auth-body .mascot-eye { width: 9.2rem; height: 5.52rem; top: -0.08rem; }
+  .auth-body .mascot-book { width: 9.5rem; height: 4.75rem; }
+}
+
+/* ---- reduced motion: keep the states, drop the theatrics ---- */
+@media (prefers-reduced-motion: reduce) {
+  .auth-body .mascot,
+  .auth-body .mascot *,
+  .auth-body .mascot-stage::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .auth-body.auth-success .auth-card,
+  .auth-body.auth-success .brand-panel { animation-duration: 0.01ms !important; }
 }
 
 /* — end of auth.css — every rule is scoped under .auth-body — */

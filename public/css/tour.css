@@ -1,0 +1,197 @@
+/* tour.css — the first-run walkthrough: a spotlight cut-out + a floating card. */
+.tour-root { position: fixed; inset: 0; z-index: 220; pointer-events: none; }
+.tour-hole {
+  position: fixed;
+  border: 2px solid var(--mint);
+  border-radius: 14px;
+  box-shadow: 0 0 0 9999px rgba(7, 12, 28, 0.74);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+  pointer-events: none;
+}
+.tour-hole.is-hidden { border-color: transparent; box-shadow: 0 0 0 9999px rgba(7, 12, 28, 0.74); }
+
+.tour-tip {
+  position: fixed;
+  z-index: 221;
+  width: min(22rem, calc(100vw - 1.6rem));
+  padding: 1rem 1.05rem 0.95rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px rgba(6, 12, 30, 0.35);
+  pointer-events: auto;
+  animation: tourIn 0.28s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+}
+@keyframes tourIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* ---- Cody & Rick, the two guides ---- */
+.tour-guides {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.35rem;
+  margin: -0.1rem 0 0.65rem;
+}
+.tour-guide {
+  position: relative;
+  width: 3.1rem;
+  height: 3.1rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  filter: drop-shadow(0 5px 9px rgba(6, 12, 30, 0.16));
+  transition: transform 0.2s ease, filter 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tour-guide svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tour-guide:hover { transform: translateY(-2px) scale(1.04); }
+.tour-guide:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+.tour-guide.is-active {
+  filter: drop-shadow(0 0 0.5rem rgba(201, 150, 28, 0.42)) drop-shadow(0 5px 9px rgba(6, 12, 30, 0.16));
+}
+.tour-guide.is-talking { animation: tourGuideTalk 0.55s ease; }
+.tour-guide.is-cheering { animation: tourGuideCheer 0.65s ease; }
+.tour-guide .guide-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tourBlink 6.2s infinite;
+}
+.tour-guide[data-guide="rick"] .guide-eyes { animation-delay: 1.6s; }
+.tour-guide .guide-pupils {
+  transform: translate(var(--gx, 0px), var(--gy, 0px));
+  transition: transform 0.2s ease-out;
+}
+
+.tour-bubble {
+  position: relative;
+  min-height: 2.7rem;
+  padding: 0.42rem 0.55rem 0.48rem;
+  color: var(--ink);
+  background: #fbf7ea;
+  border: 1.5px solid var(--accent);
+  border-radius: 12px 12px 12px 5px;
+  box-shadow: 0 5px 14px rgba(6, 12, 30, 0.12);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+.tour-bubble b {
+  display: block;
+  margin-bottom: 0.08rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.tour-bubble span { display: block; }
+.tour-bubble::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  bottom: 8px;
+  border: 6px solid transparent;
+  border-right-color: var(--accent);
+}
+.tour-bubble.is-rick {
+  border-radius: 12px 12px 5px 12px;
+}
+.tour-bubble.is-rick::after {
+  left: auto;
+  right: -7px;
+  border-right-color: transparent;
+  border-left-color: var(--accent);
+}
+.tour-bubble.is-hint {
+  background: #fff4d6;
+  border-style: dashed;
+}
+
+.tour-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 0.55rem;
+  padding: 0.18rem 0.52rem;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(201, 150, 28, 0.08);
+  border: 1px dashed rgba(201, 150, 28, 0.5);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.tour-hint:hover { background: rgba(201, 150, 28, 0.15); border-color: var(--accent); }
+.tour-hint.is-open { background: rgba(201, 150, 28, 0.16); border-style: solid; }
+.tour-hint:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@keyframes tourGuideTalk {
+  0%, 100% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(-3px) scale(1.06); }
+  70% { transform: translateY(0) scale(1.02); }
+}
+@keyframes tourGuideCheer {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-4px) rotate(-5deg); }
+  60% { transform: translateY(-2px) rotate(4deg); }
+}
+@keyframes tourBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  93%, 95% { transform: scaleY(0.08); }
+}
+
+.tour-kicker {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  margin-bottom: 0.45rem;
+  font-size: 0.69rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--muted);
+}
+.tour-kicker b { color: var(--accent); }
+.tour-tip h3 { margin: 0 0 0.4rem; font-size: 1.02rem; line-height: 1.3; color: var(--heading); }
+.tour-tip p { margin: 0 0 0.85rem; font-size: 0.88rem; line-height: 1.5; color: var(--text); }
+.tour-tip p b { color: var(--heading); }
+
+.tour-dots { display: flex; gap: 0.28rem; margin: 0 0 0.8rem; }
+.tour-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); }
+.tour-dot.is-on { background: var(--accent); transform: scale(1.25); }
+.tour-dot.is-done { background: var(--mint); }
+
+.tour-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; }
+.tour-actions .btn { padding: 0.44rem 0.8rem; font-size: 0.82rem; }
+.tour-actions .tour-skip { margin-left: auto; }
+.tour-action { width: 100%; margin-bottom: 0.5rem; }
+
+@media (max-width: 640px) {
+  .tour-tip {
+    left: 0.7rem !important;
+    right: 0.7rem !important;
+    top: auto !important;
+    bottom: 0.7rem !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 66vh;
+    overflow-y: auto;
+  }
+  .tour-tip h3 { font-size: 0.98rem; }
+  .tour-guide { width: 2.85rem; height: 2.85rem; }
+}
+
+@media (max-width: 380px) {
+  .tour-guide { width: 2.55rem; height: 2.55rem; }
+  .tour-bubble { font-size: 0.72rem; padding: 0.38rem 0.45rem 0.42rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-hole { transition: none; }
+  .tour-tip { animation: none; }
+  .tour-guide,
+  .tour-guide *,
+  .tour-bubble { animation: none !important; transition: none !important; }
+}

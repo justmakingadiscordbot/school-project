@@ -238,3 +238,60 @@ details > summary { cursor: pointer; }
 .rethink-file { font-size: .8rem; }
 .practice-feedback.pending { background: #f7f8fb; border: 1.5px dashed var(--border, #d8dbe6); }
 .practice-feedback.pending .fb-head { color: var(--text); }
+
+/* ---- lesson language switch + book-sourced question bookmark ---- */
+.course-head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.lang-switch {
+  display: inline-flex; align-items: center; gap: .15rem; padding: .18rem;
+  background: var(--surface-2, #eef0f5); border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.lang-switch button {
+  border: 0; background: transparent; cursor: pointer; font: inherit;
+  font-size: .8rem; font-weight: 650; color: var(--muted);
+  padding: .32rem .7rem; border-radius: 999px; line-height: 1.1;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.lang-switch button:hover { color: var(--heading); }
+.lang-switch button.active {
+  background: linear-gradient(135deg, #d8ab34, #c9961c);
+  color: #1b1505;
+  box-shadow: 0 2px 8px rgba(201, 150, 28, .28);
+}
+.practice-qhead {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .6rem; flex-wrap: wrap; margin-bottom: .45rem;
+}
+.practice-qhead .practice-type-tag { margin-bottom: 0; }
+.q-bookmark {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  color: #8a6510; background: #fbf3dd; border: 1px solid #ecd9a4;
+  padding: .22rem .55rem .22rem .42rem; border-radius: 999px;
+  white-space: nowrap; cursor: help;
+}
+.q-bookmark svg { width: 12px; height: 12px; color: #c9961c; flex: 0 0 auto; }
+[dir="rtl"] .practice-analysis, [dir="rtl"] .practice-start { text-align: right; }
+[dir="rtl"] .practice-start > div { text-align: right !important; }
+[dir="rtl"] .practice-bottombar { direction: rtl; }
+[dir="rtl"] .practice-photo-row { flex-direction: row-reverse; }
+[dir="rtl"] .q-bookmark { letter-spacing: 0; text-transform: none; font-size: .74rem; }
+@media (max-width: 480px) {
+  .course-head-actions { width: 100%; }
+  .lang-switch { margin-inline-start: auto; }
+}
+
+/* Teacher Zone · large-PDF lesson summary */
+.ai-note {
+  margin: .55rem 0 .15rem;
+  padding: .55rem .7rem;
+  font-size: .82rem;
+  line-height: 1.5;
+  color: #6b5312;
+  background: #fbf3dd;
+  border: 1px solid #ecd9a4;
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+}
+.ai-note b { color: #5a4409; }
+[dir="rtl"] .ai-note { border-left: 0; border-right: 3px solid var(--accent); text-align: right; }

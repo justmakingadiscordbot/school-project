@@ -27,6 +27,18 @@ function cleanOptions(type, options) {
   return JSON.stringify(list);
 }
 
+// Arabic options mirror the English list; store as JSON text when supplied.
+function cleanOptionsAr(optionsAr) {
+  if (!optionsAr) return '';
+  let list = optionsAr;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch { return ''; }
+  }
+  if (!Array.isArray(list)) return '';
+  const clean = list.map((o) => String(o).trim()).filter(Boolean);
+  return clean.length ? JSON.stringify(clean) : '';
+}
+
 // validates one incoming question and shapes it for storage
 function shapeQuestion(q) {
   requireFields({ prompt: q.prompt, answer: q.answer }, ['prompt', 'answer']);
@@ -59,6 +71,7 @@ function shapeQuestion(q) {
     }
     if (diagram.length > 8000) throw new ApiError(400, 'The diagram data is too large');
   }
+  const fromBook = q.from_book === true || q.from_book === 1 || q.from_book === '1' || q.from_book === 'true';
   return {
     prompt: String(q.prompt).trim(),
     answer,
@@ -66,6 +79,10 @@ function shapeQuestion(q) {
     type,
     points: q.points || 1,
     diagram,
+    from_book: fromBook ? 1 : 0,
+    book_ref: q.book_ref ? String(q.book_ref).trim().slice(0, 160) : null,
+    prompt_ar: q.prompt_ar ? String(q.prompt_ar).trim() : null,
+    options_ar: cleanOptionsAr(q.options_ar),
   };
 }
 
@@ -76,6 +93,11 @@ function withOptions(row) {
     try { row.options = JSON.parse(row.options); } catch { row.options = []; }
   } else if ('options' in row) {
     delete row.options; // short / true_false questions carry no options
+  }
+  if (row.options_ar) {
+    try { row.options_ar = JSON.parse(row.options_ar); } catch { row.options_ar = []; }
+  } else if ('options_ar' in row) {
+    delete row.options_ar;
   }
   return row;
 }
@@ -123,10 +145,11 @@ function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_R
       .prepare("INSERT INTO quizzes (course_id, teacher_id, title, kind, due_at, reward_points) VALUES (?, ?, ?, ?, ?, ?)")
       .run(course_id, teacher.id, title, kind, due_at, reward_points);
     const qIns = db.prepare(
-      'INSERT INTO quiz_questions (quiz_id, prompt, answer, options, type, points, diagram) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO quiz_questions (quiz_id, prompt, answer, options, type, points, diagram, from_book, book_ref, prompt_ar, options_ar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     for (const q of shaped) {
-      qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options, q.type, q.points, q.diagram ?? null);
+      qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options, q.type, q.points, q.diagram ?? null,
+        q.from_book, q.book_ref, q.prompt_ar, q.options_ar);
     }
     return info.lastInsertRowid;
   });
@@ -146,7 +169,7 @@ function get(id) {
 // For students: questions without the answer keys
 function questionsForStudent(quizId) {
   return db
-    .prepare('SELECT id, prompt, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
+    .prepare('SELECT id, prompt, type, options, points, diagram, from_book, book_ref, prompt_ar, options_ar FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
     .all(quizId)
     .map(withOptions);
 }
@@ -154,7 +177,7 @@ function questionsForStudent(quizId) {
 // For the quiz's author/admin: includes answer keys
 function questionsWithKeys(quizId) {
   return db
-    .prepare('SELECT id, prompt, answer, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
+    .prepare('SELECT id, prompt, answer, type, options, points, diagram, from_book, book_ref, prompt_ar, options_ar FROM quiz_questions WHERE quiz_id = ? ORDER BY id')
     .all(quizId)
     .map(withOptions);
 }

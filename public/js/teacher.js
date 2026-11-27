@@ -10,6 +10,9 @@
   const previews = document.getElementById('tz-previews');
   const work = document.getElementById('tz-work');
   const goBtn = document.getElementById('tz-go');
+  const pdfFileInput = document.getElementById('tz-pdf-file');
+  const pdfName = document.getElementById('tz-pdf-name');
+  const pdfAnalyzeBtn = document.getElementById('tz-pdf-analyze');
 
   const plusWeek = () => new Date(Date.now() + 7 * 864e5 - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
@@ -34,6 +37,7 @@
   // 2. photos — inside the Android app the native bridge picks them (the WebView
   // file chooser is unreliable on some devices); in browsers the input works as-is
   let files = [];
+  let pdfFile = null;
   const IS_APP = !!(window.AndroidPortal && window.AndroidPortal.pickPhotos);
   const refreshPreviews = () => {
     previews.innerHTML = files
@@ -44,6 +48,23 @@
   fileInput.addEventListener('change', () => {
     files = [...fileInput.files];
     refreshPreviews();
+  });
+
+  // a whole PDF book (up to 5,000 pages) can replace the photo flow
+  pdfFileInput.addEventListener('change', () => {
+    pdfFile = pdfFileInput.files[0] || null;
+    if (!pdfFile) {
+      pdfName.textContent = 'No PDF chosen';
+    } else {
+      const mb = pdfFile.size / (1024 * 1024);
+      pdfName.textContent = `${pdfFile.name} · ${mb.toFixed(1)} MB`;
+      if (mb > 100) {
+        pdfFile = null;
+        pdfName.textContent = 'That PDF is over 100 MB — split the book first';
+        API.toast('PDF is over 100 MB — split the book first', 'err');
+      }
+    }
+    pdfAnalyzeBtn.disabled = !pdfFile || !mySubjects.length;
   });
   if (IS_APP) {
     // the bridge returns data URLs — convert them into File objects for the same pipeline
@@ -118,6 +139,75 @@
     analyzeBtn.disabled = false;
   });
 
+  // PDF book → one named lesson. The server extracts only the requested pages,
+  // writes a full bilingual summary, and records what the AI built.
+  pdfAnalyzeBtn.addEventListener('click', async () => {
+    if (!pdfFile) return API.toast('Choose a PDF first', 'err');
+    if (!subjectSel.value) return API.toast('Ask the admin to assign you a subject first', 'err');
+    const unit = document.getElementById('tz-pdf-unit').value.trim();
+    const lesson = document.getElementById('tz-pdf-lesson').value.trim();
+    const fromRaw = document.getElementById('tz-pdf-from').value.trim();
+    const toRaw = document.getElementById('tz-pdf-to').value.trim();
+    if (!unit && !lesson && !fromRaw) {
+      return API.toast('Tell the AI which lesson — unit/lesson or a page range', 'err');
+    }
+    if (fromRaw && toRaw && Number(toRaw) < Number(fromRaw)) {
+      return API.toast('The page range is backwards — check from/to', 'err');
+    }
+
+    pdfAnalyzeBtn.disabled = true;
+    const progressBox = document.getElementById('tz-pdf-progress');
+    const bar = document.getElementById('tz-pdf-progress-bar');
+    const num = document.getElementById('tz-pdf-progress-num');
+    const label = document.getElementById('tz-pdf-progress-label');
+    progressBox.hidden = false;
+    let pct = 0;
+    let stage = 0;
+    const stages = [
+      [6, 'Uploading the PDF…'],
+      [18, 'Opening the book…'],
+      [34, 'Reading only the pages you named…'],
+      [55, 'Writing the full summary…'],
+      [74, 'Writing the Arabic summary…'],
+      [88, 'Drafting 30 questions…'],
+    ];
+    const tick = setInterval(() => {
+      pct = Math.min(95, pct + 1.5 + Math.random() * 2.5);
+      bar.style.width = pct + '%';
+      num.textContent = Math.round(pct) + '%';
+      if (stage < stages.length && pct >= stages[stage][0]) label.textContent = stages[stage++][1];
+    }, 400);
+
+    try {
+      const pdf = await fileToDataUrl(pdfFile);
+      const r = await API.post('/ai/materials/analyze-pdf', {
+        subject_id: Number(subjectSel.value),
+        pdf,
+        unit,
+        lesson,
+        page_from: fromRaw ? Number(fromRaw) : null,
+        page_to: toRaw ? Number(toRaw) : null,
+        instructions: document.getElementById('tz-pdf-notes').value.trim(),
+      });
+      clearInterval(tick);
+      bar.style.width = '100%';
+      num.textContent = '100%';
+      label.textContent = 'Done — summary and drafts are ready below.';
+      material = r.materialId;
+      editingId = null;
+      API.toast('PDF summarized — review and edit below', 'gold');
+      work.hidden = false;
+      await loadWork();
+      work.scrollIntoView({ behavior: 'smooth' });
+      setTimeout(() => { progressBox.hidden = true; }, 1800);
+    } catch (err) {
+      clearInterval(tick);
+      progressBox.hidden = true;
+      API.toast(err.message, 'err');
+    }
+    pdfAnalyzeBtn.disabled = false;
+  });
+
   // 3. review drafts: editable summary, editable questions, add-your-own form
   async function loadWork() {
     if (!material) return;
@@ -125,16 +215,47 @@
     let topics = [];
     try { topics = (JSON.parse(m.extracted || '{}').keyTopics || []).slice(0, 8); } catch { /* ignore */ }
 
+    const sourceLabel = m.source_kind === 'pdf'
+      ? `PDF · ${esc(m.lesson_scope || 'selected lesson')} · pages ${esc(m.source_pages || '—')}${m.page_count ? ` of ${Number(m.page_count).toLocaleString()}` : ''}`
+      : 'Built from photos';
     document.getElementById('tz-summary').innerHTML = `
       <div class="review-card">
-        <strong>Summary of the material</strong>
-        <textarea id="tz-summary-text" rows="5" style="margin-top:.4rem">${esc(m.summary || '')}</textarea>
-        <div class="review-actions" style="margin-top:.45rem">
-          <button class="btn btn-ghost btn-sm" id="tz-summary-save">Save summary</button>
+        <div class="review-actions" style="justify-content:space-between;align-items:baseline;gap:.6rem">
+          <strong>Lesson summary</strong>
+          <span class="muted" style="font-size:.76rem">${sourceLabel}</span>
+        </div>
+        ${m.ai_description ? `<p class="ai-note"><b>What the AI built:</b> ${esc(m.ai_description)}</p>` : ''}
+        <label style="margin-top:.5rem">English summary
+          <textarea id="tz-summary-text" rows="7" style="margin-top:.35rem">${esc(m.summary || '')}</textarea>
+        </label>
+        <label style="margin-top:.5rem">Arabic summary <span class="muted">(العربية)</span>
+          <textarea id="tz-summary-ar" rows="5" dir="rtl" style="margin-top:.35rem">${esc(m.summary_ar || '')}</textarea>
+        </label>
+        <div class="review-actions" style="margin-top:.5rem">
+          <button class="btn btn-ghost btn-sm" id="tz-summary-save">Save changes</button>
           <span class="muted" style="font-size:.8rem">Feeds the course Explanation panel students read.</span>
+        </div>
+        <div class="review-card" style="margin-top:.7rem;background:var(--surface-2)">
+          <strong style="font-size:.9rem">Change the summary with AI</strong>
+          <div class="review-actions" style="margin-top:.45rem;align-items:flex-end">
+            <label style="flex:1 1 12rem;margin-bottom:0">Instruction
+              <input id="tz-summary-ai-input" placeholder="e.g. Make it simpler and add a worked example" style="margin-top:.25rem" />
+            </label>
+            <label style="flex:0 0 7rem;margin-bottom:0">Language
+              <select id="tz-summary-ai-lang" style="margin-top:.25rem">
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </select>
+            </label>
+            <button class="btn btn-primary btn-sm" id="tz-summary-ai-go">Rewrite</button>
+          </div>
+          <p class="muted" style="font-size:.78rem;margin-top:.35rem">The AI rewrites only the summary. You can still edit every word by hand above and save.</p>
         </div>
         ${topics.length ? `<div class="review-actions" style="margin-top:.5rem">${topics.map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>` : ''}
       </div>`;
+
+    const titleInput = document.getElementById('tz-title');
+    if (m.title && !titleInput.value) titleInput.value = m.title;
 
     document.getElementById('tz-questions').innerHTML = m.questions
       .map((q) => (editingId === q.id ? questionEditor(q) : questionRow(m, q)))
@@ -211,17 +332,45 @@
 
   function wireSummary() {
     const save = document.getElementById('tz-summary-save');
-    if (!save) return;
-    save.addEventListener('click', async () => {
-      save.disabled = true;
-      try {
-        await API.patch(`/ai/materials/${material}`, { summary: document.getElementById('tz-summary-text').value });
-        API.toast('Summary saved', 'ok');
-      } catch (err) {
-        API.toast(err.message, 'err');
-      }
-      save.disabled = false;
-    });
+    if (save) {
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          await API.patch(`/ai/materials/${material}`, {
+            summary: document.getElementById('tz-summary-text').value,
+            summary_ar: document.getElementById('tz-summary-ar').value,
+          });
+          API.toast('Summary saved', 'ok');
+        } catch (err) {
+          API.toast(err.message, 'err');
+        }
+        save.disabled = false;
+      });
+    }
+
+    const aiGo = document.getElementById('tz-summary-ai-go');
+    if (aiGo) {
+      aiGo.addEventListener('click', async () => {
+        const input = document.getElementById('tz-summary-ai-input');
+        const instruction = input.value.trim();
+        if (!instruction) return API.toast('Tell the AI what to change', 'err');
+        const lang = document.getElementById('tz-summary-ai-lang').value;
+        aiGo.disabled = true;
+        const old = aiGo.textContent;
+        aiGo.textContent = 'Rewriting…';
+        try {
+          const r = await API.post(`/ai/materials/${material}/summary-ai`, { instruction, lang });
+          if (lang === 'ar') document.getElementById('tz-summary-ar').value = r.summary;
+          else document.getElementById('tz-summary-text').value = r.summary;
+          input.value = '';
+          API.toast('AI rewrote the summary — review and save', 'ok');
+        } catch (err) {
+          API.toast(err.message, 'err');
+        }
+        aiGo.disabled = false;
+        aiGo.textContent = old;
+      });
+    }
   }
 
   function wireQuestionRows() {

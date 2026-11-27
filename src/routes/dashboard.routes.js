@@ -5,7 +5,7 @@ const { authRequired, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
 
-router.get('/stats', authRequired, requireRole('teacher', 'admin'), (req, res, next) => {
+router.get('/stats', authRequired, requireRole('teacher', 'admin', 'hr'), (req, res, next) => {
   try {
     res.json(service.stats(req.user));
   } catch (err) {

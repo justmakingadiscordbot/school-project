@@ -2,6 +2,8 @@
    A premium, calm SaaS look: near-black navy rail, cool paper background,
    white surfaces with hairline borders, one confident indigo accent.
    (The previous green/gold theme is preserved in css/backup-old/) */
+@import url('motion.css');
+
 :root {
   --bg: #f4f5f8;             /* cool paper */
   --surface: #ffffff;

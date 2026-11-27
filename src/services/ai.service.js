@@ -6,6 +6,7 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const gemini = require('../utils/gemini');
 const { buildPdf } = require('../utils/pdf');
+const { readPdf } = require('../utils/pdf-text');
 const config = require('../config');
 const quizzes = require('./quizzes.service');
 const groups = require('./groups.service');
@@ -44,8 +45,8 @@ const EGYPTIAN_STYLE = `Format all questions in the Egyptian Secondary school st
 - Short-answer questions ask for specific facts or calculations`;
 
 const ANALYZE_SYSTEM =
-  'You are an expert curriculum analyst for AL Anwaar Schools. You read photos of curriculum ' +
-  'material (textbook pages, syllabi, worksheets) and extract its content precisely. ' +
+  'You are an expert curriculum analyst for AL Anwar Portal. You read curriculum ' +
+  'material (textbook pages, syllabi, worksheets, and PDF books) and extract its content precisely. ' +
   'You also author fair quiz questions whose answer keys are unambiguous and factual. ' +
   'You are exceptionally strong at mathematics and physics: you write real multi-step calculation ' +
   'questions (algebra, geometry, trigonometry, forces, motion, energy) with clean numeric keys, and you ' +
@@ -175,6 +176,191 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
   };
 }
 
+// 1b. Analyze a PDF (up to 5,000 pages) for one named lesson.
+// The teacher must say WHICH lesson/page range to summarize; we extract only
+// that slice, let Gemini write a full bilingual summary, and record a plain
+// description of what the AI built so the teacher can trust and edit it.
+async function analyzePdf(teacher, subjectId, {
+  pdf,
+  unit,
+  lesson,
+  page_from,
+  page_to,
+  instructions,
+} = {}) {
+  if (!pdf) throw new ApiError(400, 'Upload a PDF file first');
+  const match = /^data:application\/pdf;base64,(.+)$/i.exec(String(pdf));
+  if (!match) throw new ApiError(400, 'The file must be a PDF (application/pdf)');
+  const buffer = Buffer.from(match[1], 'base64');
+  if (buffer.length > 110 * 1024 * 1024) throw new ApiError(400, 'That PDF is too large — the limit is 110 MB');
+
+  const subject = subjects.assertSubjectAuthorized(teacher, subjectId);
+
+  const unitLabel = String(unit || '').trim();
+  const lessonLabel = String(lesson || '').trim();
+  const fromPage = Number(page_from) || null;
+  const toPage = Number(page_to) || null;
+  if (!unitLabel && !lessonLabel && !fromPage) {
+    throw new ApiError(400, 'Tell the AI exactly which lesson to summarize — a unit/lesson name or a page range');
+  }
+  const scopeLabel = [unitLabel && `Unit ${unitLabel}`, lessonLabel && `Lesson ${lessonLabel}`]
+    .filter(Boolean)
+    .join(' · ') || 'the selected pages';
+
+  const { pageCount, pageFrom, pageTo, text, truncated } = await readPdf(buffer, {
+    pageFrom: fromPage || 1,
+    pageTo: toPage || null,
+  });
+
+  const readable = text.replace(/\[Page \d+\]/g, '').replace(/\s+/g, ' ').trim();
+  if (readable.length < 60) {
+    throw new ApiError(422, 'This PDF has no readable text layer (it may be scanned images). Upload page photos instead.');
+  }
+
+  // persist the source PDF for audit / re-runs
+  const file = `pdf-${crypto.randomBytes(8).toString('hex')}.pdf`;
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  fs.writeFileSync(path.join(uploadsDir, file), buffer);
+
+  const teacherNotes = String(instructions || '').trim().slice(0, 2000);
+  const prompt =
+    `You are preparing ONE lesson for the subject "${subject.name}" at AL Anwar Portal.\n` +
+    `The teacher uploaded a PDF and named the exact lesson to summarize: ${scopeLabel} (pages ${pageFrom}-${pageTo}).\n` +
+    'Summarize ONLY that lesson — do not summarize the rest of the book.\n' +
+    (teacherNotes ? `Teacher instructions: ${teacherNotes}\n` : '') +
+    (truncated ? 'The selected text was very long and was trimmed at the end — mention this limit in "description".\n' : '') +
+    'Read every bit of the extracted text below. Return STRICT JSON with exactly this shape:\n' +
+    '{"title":"short lesson title",\n' +
+    ' "title_ar":"Arabic lesson title",\n' +
+    ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
+    ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
+    ' "summary_ar":"the same full summary in clear Modern Standard Arabic",\n' +
+    ' "keyTopics":["topic"],\n' +
+    ' "questions":[{"type":"short|true_false|multiple_choice|complete","prompt":"...","answer":"...","options":null,"points":1}]}\n' +
+    'Return exactly 30 questions, mixed across the four types:\n' +
+    '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
+    '- "true_false": "answer" is the word true or the word false; options null.\n' +
+    '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+    '- "short": a specific factual answer; use | between accepted alternatives.\n' +
+    'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.\n' +
+    '\n--- PDF TEXT ---\n' +
+    text;
+
+  const out = await gemini.generateJson([{ text: prompt }], { system: ANALYZE_SYSTEM });
+
+  const summary = String(out.summary || '').trim();
+  if (!summary) throw new ApiError(502, 'The AI did not return a summary — try a smaller page range');
+  const summaryAr = String(out.summary_ar || '').trim();
+  const title = String(out.title || '').trim() || scopeLabel;
+  const titleAr = String(out.title_ar || '').trim();
+  const description = String(out.description || '').trim()
+    || `I read ${scopeLabel} (pages ${pageFrom}-${pageTo}) and built a full summary with 30 draft questions.`;
+  const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.map((t) => String(t).trim()).filter(Boolean).slice(0, 12) : [];
+
+  const questions = (Array.isArray(out.questions) ? out.questions : [])
+    .filter((q) => q?.prompt && q?.answer)
+    .slice(0, 30)
+    .map((q) => {
+      const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
+      let type = ['short', 'true_false', 'multiple_choice', 'complete'].includes(q.type) ? q.type : 'short';
+      const answer = String(q.answer).trim();
+      if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
+      if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
+      return {
+        type,
+        prompt: String(q.prompt).trim(),
+        answer,
+        options: type === 'multiple_choice' ? opts : [],
+        points: Number(q.points) || 1,
+        diagram: null,
+      };
+    });
+
+  const extracted = { summary, summary_ar: summaryAr, description, keyTopics, questions, source: 'pdf', scope: scopeLabel, pages: `${pageFrom}-${pageTo}` };
+  const info = db
+    .prepare(
+      `INSERT INTO ai_materials
+         (subject_id, teacher_id, images, extracted, summary, summary_ar, title, title_ar,
+          ai_description, source_kind, lesson_scope, source_pages, page_count, pdf_file)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pdf', ?, ?, ?, ?)`
+    )
+    .run(
+      subject.id,
+      teacher.id,
+      JSON.stringify([{ pdf: file, page_from: pageFrom, page_to: pageTo, page_count: pageCount }]),
+      JSON.stringify(extracted),
+      summary,
+      summaryAr,
+      title,
+      titleAr,
+      description,
+      scopeLabel,
+      `${pageFrom}-${pageTo}`,
+      pageCount,
+      file
+    );
+
+  const qIns = db.prepare(
+    "INSERT INTO ai_questions (material_id, prompt, answer, options, type, points, diagram, status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)"
+  );
+  const qIds = questions.map((q) =>
+    qIns.run(info.lastInsertRowid, q.prompt, q.answer, q.options.length ? JSON.stringify(q.options) : '', q.type, q.points, q.diagram, teacher.id).lastInsertRowid
+  );
+
+  return {
+    materialId: info.lastInsertRowid,
+    summary,
+    summaryAr,
+    description,
+    title,
+    titleAr,
+    keyTopics,
+    pageCount,
+    pageFrom,
+    pageTo,
+    questions: questions.map((q, i) => ({ id: qIds[i], ...q, status: 'pending' })),
+  };
+}
+
+// 1c. Let the teacher rewrite a summary in natural language ("simpler", "add a
+// worked example", "focus on grammar"). The teacher can still edit every word
+// by hand afterwards — this never locks the text.
+async function reviseSummaryWithAi(user, materialId, { instruction, lang = 'en' } = {}) {
+  const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
+  if (!material) throw new ApiError(404, 'Material not found');
+  assertOwn(user, material);
+
+  const ask = String(instruction || '').trim();
+  if (!ask) throw new ApiError(400, 'Tell the AI what to change');
+  const isAr = lang === 'ar';
+  const current = String((isAr ? material.summary_ar : material.summary) || '').trim();
+  if (!current) throw new ApiError(400, `There is no ${isAr ? 'Arabic ' : ''}summary to revise yet`);
+
+  const prompt =
+    'You are revising a lesson summary for a teacher at AL Anwar Portal.\n' +
+    `Teacher instruction: ${ask}\n` +
+    'Rewrite the summary so it follows the instruction. Keep it accurate, well-structured and faithful to the source; ' +
+    'never invent facts. Return ONLY the revised summary text — no preamble, no markdown fences.\n\n' +
+    `--- CURRENT ${isAr ? 'ARABIC ' : ''}SUMMARY ---\n${current}`;
+
+  const revised = String(await gemini.generate([{ text: prompt }], {
+    system: 'You are an expert curriculum editor who writes clear, accurate lesson summaries for students.',
+  })).trim();
+  if (!revised) throw new ApiError(502, 'The AI returned an empty summary — try again');
+
+  if (isAr) {
+    db.prepare('UPDATE ai_materials SET summary_ar = ? WHERE id = ?').run(revised, materialId);
+  } else {
+    let extracted = {};
+    try { extracted = JSON.parse(material.extracted || '{}'); } catch { /* keep what parses */ }
+    extracted.summary = revised;
+    db.prepare('UPDATE ai_materials SET summary = ?, extracted = ? WHERE id = ?')
+      .run(revised, JSON.stringify(extracted), materialId);
+  }
+
+  return { updated: true, lang: isAr ? 'ar' : 'en', summary: revised, description: material.ai_description || '' };
+}
+
 // a diagram draft is usable when it parses and is a real figure spec, element
 // list, or legacy triangle data
 function validDiagram(d) {
@@ -228,21 +414,39 @@ function addQuestion(user, materialId, { prompt, answer, type = 'short', options
   };
 }
 
-// Teacher reshapes the material summary that feeds the course Explanation panel
-function updateSummary(user, materialId, { summary }) {
+// Teacher reshapes the material summary that feeds the course Explanation panel.
+// Every field is optional so the UI can save the English text, the Arabic text,
+// the lesson title or the AI's own note independently.
+function updateSummary(user, materialId, { summary, summary_ar, title, title_ar, ai_description } = {}) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
-  const clean = String(summary ?? '').trim();
-  if (!clean) throw new ApiError(400, 'The summary cannot be empty');
 
-  // keep the extracted JSON in sync (it is the fallback the pack pages read)
-  let extracted = {};
-  try { extracted = JSON.parse(material.extracted || '{}'); } catch { /* keep what parses */ }
-  extracted.summary = clean;
-  db.prepare('UPDATE ai_materials SET summary = ?, extracted = ? WHERE id = ?')
-    .run(clean, JSON.stringify(extracted), materialId);
-  return { updated: true, summary: clean };
+  const sets = [];
+  const values = [];
+  let nextSummary = null;
+
+  if (summary !== undefined) {
+    const clean = String(summary).trim();
+    if (!clean) throw new ApiError(400, 'The summary cannot be empty');
+    nextSummary = clean;
+    sets.push('summary = ?');
+    values.push(clean);
+    // keep the extracted JSON in sync (it is the fallback the pack pages read)
+    let extracted = {};
+    try { extracted = JSON.parse(material.extracted || '{}'); } catch { /* keep what parses */ }
+    extracted.summary = clean;
+    sets.push('extracted = ?');
+    values.push(JSON.stringify(extracted));
+  }
+  if (summary_ar !== undefined) { sets.push('summary_ar = ?'); values.push(String(summary_ar).trim()); }
+  if (title !== undefined) { sets.push('title = ?'); values.push(String(title).trim()); }
+  if (title_ar !== undefined) { sets.push('title_ar = ?'); values.push(String(title_ar).trim()); }
+  if (ai_description !== undefined) { sets.push('ai_description = ?'); values.push(String(ai_description).trim()); }
+
+  if (!sets.length) throw new ApiError(400, 'Nothing to update');
+  db.prepare(`UPDATE ai_materials SET ${sets.join(', ')} WHERE id = ?`).run(...values, materialId);
+  return { updated: true, summary: nextSummary ?? material.summary };
 }
 
 function approveQuestion(user, questionId) {
@@ -308,11 +512,11 @@ async function publishCourse(user, materialId, {
     if (Array.isArray(ids) && ids.length) {
       const uniq = [...new Set(ids.map(Number).filter(Number.isInteger))];
       list = uniq
-        .map((qe) => db.prepare('SELECT id, status, type, prompt, answer, options, points, diagram FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
+        .map((qe) => db.prepare('SELECT id, status, type, prompt, answer, options, points, diagram, from_book, book_ref, prompt_ar, options_ar FROM ai_questions WHERE material_id = ? AND id = ?').get(materialId, qe))
         .filter(Boolean);
     } else {
       list = db
-        .prepare("SELECT id, status, type, prompt, answer, options, points, diagram FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
+        .prepare("SELECT id, status, type, prompt, answer, options, points, diagram, from_book, book_ref, prompt_ar, options_ar FROM ai_questions WHERE material_id = ? AND status = 'approved' ORDER BY id")
         .all(materialId);
     }
     if (!list.length) throw new ApiError(400, `Assign at least one question to the ${label}`);
@@ -366,12 +570,27 @@ async function publishCourse(user, materialId, {
     }
     return a;
   };
-  const variantOf = (q, i) => ({
-    ...q,
-    points: q.points,
-    options: Array.isArray(q.options) && q.options.length > 1 ? shuffle(q.options) : q.options,
-    diagram: q.diagram, // the figure travels with the question into every variant
-  });
+  const variantOf = (q, i) => {
+    // keep the Arabic option list index-aligned with the English one, so the
+    // language toggle can never point at the wrong answer
+    let options = Array.isArray(q.options) && q.options.length > 1 ? shuffle(q.options) : q.options;
+    let optionsAr = q.options_ar;
+    if (Array.isArray(optionsAr) && Array.isArray(q.options) && optionsAr.length === q.options.length) {
+      const pairs = q.options.map((en, idx) => ({ en, ar: optionsAr[idx] }));
+      const order = shuffle(q.options.map((_, idx) => idx));
+      options = order.map((idx) => pairs[idx].en);
+      optionsAr = order.map((idx) => pairs[idx].ar);
+    } else if (optionsAr && Array.isArray(q.options) && optionsAr.length !== q.options.length) {
+      optionsAr = ''; // mismatched translation — hide it rather than mislabel
+    }
+    return {
+      ...q,
+      points: q.points,
+      options,
+      options_ar: optionsAr,
+      diagram: q.diagram, // the figure travels with the question into every variant
+    };
+  };
   const exQuizzes = ['A', 'B', 'C'].map((label) =>
     quizzes.create(user, {
       course_id: courseId,
@@ -596,12 +815,17 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
     if (!q) return null;
     const questions = keys
       ? questionsWithKeysLike(q.id)
-      : db.prepare('SELECT id, prompt, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
+      : db.prepare('SELECT id, prompt, type, options, options_ar, points, diagram, from_book, book_ref, prompt_ar FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(q.id);
     questions.forEach((one) => {
       if (one.options) {
         try { one.options = JSON.parse(one.options); } catch { one.options = []; }
       } else if ('options' in one) {
         delete one.options;
+      }
+      if (one.options_ar) {
+        try { one.options_ar = JSON.parse(one.options_ar); } catch { one.options_ar = []; }
+      } else if ('options_ar' in one) {
+        delete one.options_ar;
       }
     });
     return {
@@ -627,12 +851,17 @@ function packQuizzes(materialId, { keys = false, studentId = null } = {}) {
 }
 
 function questionsWithKeysLike(quizId) {
-  const rows = db.prepare('SELECT id, prompt, answer, type, options, points, diagram FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
+  const rows = db.prepare('SELECT id, prompt, answer, type, options, options_ar, points, diagram, from_book, book_ref, prompt_ar FROM quiz_questions WHERE quiz_id = ? ORDER BY id').all(quizId);
   return rows.map((row) => {
     if (row.options) {
       try { row.options = JSON.parse(row.options); } catch { row.options = []; }
     } else {
       delete row.options;
+    }
+    if (row.options_ar) {
+      try { row.options_ar = JSON.parse(row.options_ar); } catch { row.options_ar = []; }
+    } else {
+      delete row.options_ar;
     }
     return row;
   });
@@ -671,7 +900,7 @@ function listPacks(user) {
   const scope = packScopeWhere(user);
   const rows = db
     .prepare(
-      `SELECT m.id, m.title, m.summary, m.extracted, m.created_at, m.course_id, m.subject_id, m.teacher_id,
+      `SELECT m.id, m.title, m.title_ar, m.summary, m.summary_ar, m.extracted, m.created_at, m.course_id, m.subject_id, m.teacher_id,
               c.code AS course_code, c.title AS course_title,
               sub.name AS subject_name, u.name AS teacher_name
          FROM ai_materials m
@@ -823,6 +1052,8 @@ function coachReset(studentId) {
 
 module.exports = {
   analyzeCurriculum,
+  analyzePdf,
+  reviseSummaryWithAi,
   materialForTeacher,
   addQuestion,
   updateSummary,
@@ -845,7 +1076,7 @@ module.exports = {
 
 // ===== Admin AI assistant — natural language → school management actions =====
 
-const ADMIN_SYSTEM = `You are the AI admin assistant for AL Anwaar Schools. You help the school admin manage everything.
+const ADMIN_SYSTEM = `You are the AI admin assistant for AL Anwar Portal. You help the school admin manage everything.
 
 CRITICAL RULES:
 1. ALWAYS look at the CURRENT SCHOOL STATE below to find existing groups, classes, subjects and members by their EXACT names

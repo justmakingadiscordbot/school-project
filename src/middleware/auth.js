@@ -21,7 +21,7 @@ function authRequired(req, _res, next) {
   // load the account fresh: role changes and school joins apply immediately,
   // and every service scopes off req.user.school_id
   const user = db
-    .prepare('SELECT id, name, role, school_id, member_no FROM users WHERE id = ?')
+    .prepare('SELECT id, name, role, school_id, member_no, child_id FROM users WHERE id = ?')
     .get(payload.id);
   if (!user) return next(new ApiError(401, 'Account no longer exists — log in again'));
   req.user = user;
