@@ -132,16 +132,45 @@
       },
       done(message) {
         clearInterval(tick);
+        box.hidden = false;
+        bar.style.background = 'var(--accent)';
         bar.style.width = '100%';
         num.setAttribute('data-pct', '100%');
         label.textContent = message;
-        setTimeout(() => { box.hidden = true; }, 1600);
+        setTimeout(() => { box.hidden = true; }, 2600);
+      },
+      // the run ended but the pack is NOT complete — say so plainly instead of
+      // showing a green 100% over a disabled publish button
+      warn(message, tag) {
+        clearInterval(tick);
+        box.hidden = false;
+        bar.style.background = 'var(--danger, #c0392b)';
+        bar.style.width = '100%';
+        num.setAttribute('data-pct', tag || '!');
+        label.textContent = message;
       },
       stop() {
         clearInterval(tick);
         box.hidden = true;
       },
     };
+  }
+
+  // 30 drafts is what a publish needs (10 exam + 15 homework + 5 spare). Only
+  // claim success when the pack is really complete.
+  function reportDrafts(progress, questions) {
+    const count = Array.isArray(questions) ? questions.length : 0;
+    if (count >= 30) {
+      progress.done('All 30 drafts are ready — review and publish below.');
+      API.toast('30 drafts ready — review below', 'gold');
+      return true;
+    }
+    progress.warn(
+      `Only ${count} of 30 drafts came back. Run it once more — publish stays locked until all 30 exist.`,
+      `${count}/30`
+    );
+    API.toast(`Only ${count} of 30 drafts — run it once more`, 'err');
+    return false;
   }
 
   analyzeBtn.addEventListener('click', async () => {
@@ -176,12 +205,12 @@
       if (mb > 12) throw new Error(`Those photos are ${mb.toFixed(0)} MB together — remove a photo or take smaller ones`);
       progress.stage(`Uploading ${images.length} photo${images.length === 1 ? '' : 's'} (${mb.toFixed(1)} MB)…`);
       const r = await API.post('/ai/materials/analyze', { subject_id: Number(subjectSel.value), images });
-      progress.done('Done — drafts are ready below.');
       material = r.materialId;
       editingId = null;
-      API.toast('Drafts ready — review below', 'gold');
       work.hidden = false;
       await loadWork();
+      // finish only once the review panel is actually on screen
+      reportDrafts(progress, r.questions);
       work.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       progress.stop();
@@ -234,12 +263,11 @@
         page_to: toRaw ? Number(toRaw) : '',
         instructions: document.getElementById('tz-pdf-notes').value.trim(),
       });
-      progress.done('Done — summary and drafts are ready below.');
       material = r.materialId;
       editingId = null;
-      API.toast('PDF summarized — review and edit below', 'gold');
       work.hidden = false;
       await loadWork();
+      reportDrafts(progress, r.questions);
       work.scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       progress.stop();

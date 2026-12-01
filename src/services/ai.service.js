@@ -54,6 +54,44 @@ const ANALYZE_SYSTEM =
   'Format all questions in the Egyptian Secondary school style: numbered sequentially with ' +
   'four options labeled (a), (b), (c), (d) for multiple choice. Mix difficulty levels.';
 
+// Turn one raw model question into a checkable draft (or null when unusable).
+// A publish needs exactly 30 usable drafts, so every draft must be checkable for
+// the type it claims — a broken multiple choice or figure becomes a short answer
+// instead of a question with an impossible answer key.
+function sanitizeQuestion(q, { allowDiagram = false } = {}) {
+  if (!q || q.prompt === undefined || q.prompt === null) return null;
+  if (q.answer === undefined || q.answer === null) return null;
+  const prompt = String(q.prompt).trim();
+  const answer = String(q.answer).trim();
+  if (!prompt || !answer) return null;
+  const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
+  const allowed = allowDiagram
+    ? ['short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation']
+    : ['short', 'true_false', 'multiple_choice', 'complete'];
+  let type = allowed.includes(q.type) ? q.type : 'short';
+  if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
+  if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
+  if (type === 'diagram' && !validDiagram(q.diagram)) type = 'short';
+  if (type === 'equation' && !/\d/.test(answer)) type = 'short';
+  return {
+    type,
+    prompt,
+    answer,
+    options: type === 'multiple_choice' ? opts : [],
+    points: Number(q.points) || 1,
+    diagram: type === 'diagram' ? JSON.stringify(q.diagram) : null,
+  };
+}
+
+// compare prompts loosely so a top-up batch cannot repeat a question
+function promptKey(prompt) {
+  return String(prompt || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // 1. Analyze curriculum photos for a subject (the lesson's teaching material)
 async function analyzeCurriculum(teacher, subjectId, images = []) {
   if (!Array.isArray(images) || images.length === 0) {
@@ -171,25 +209,44 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
   const summary = String(out.summary || '').trim();
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.slice(0, 12) : [];
   const questions = (Array.isArray(out.questions) ? out.questions : [])
-    .filter((q) => q?.prompt && q?.answer)
-    .map((q) => {
-      const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
-      let type = ['short', 'true_false', 'multiple_choice', 'complete', 'diagram', 'equation'].includes(q.type) ? q.type : 'short';
-      const answer = String(q.answer).trim();
-      // a draft is only usable if its key is checkable for its claimed type
-      if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
-      if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
-      if (type === 'diagram' && !validDiagram(q.diagram)) type = 'short'; // broken drawing → plain short
-      if (type === 'equation' && !/\d/.test(answer)) type = 'short'; // an equation key must be numeric
-      return {
-        type,
-        prompt: String(q.prompt).trim(),
-        answer,
-        options: type === 'multiple_choice' ? opts : [],
-        points: q.points || 1,
-        diagram: type === 'diagram' ? JSON.stringify(q.diagram) : null,
-      };
-    });
+    .map((q) => sanitizeQuestion(q, { allowDiagram: true }))
+    .filter(Boolean);
+
+  // A publish needs exactly 30 drafts. When a batch comes back short (truncated
+  // or throttled answer) ask only for the missing ones instead of leaving the
+  // teacher unable to publish.
+  const seen = new Set(questions.map((q) => promptKey(q.prompt)));
+  let topUps = 0;
+  while (questions.length < 30 && topUps < 3) {
+    topUps += 1;
+    const need = 30 - questions.length;
+    const extra = await gemini.generateJson(
+      [{
+        text:
+          shared +
+          jsonShape +
+          `The lesson already has ${questions.length} questions. Return exactly ${need} NEW questions that are different from them.\n` +
+          'Mix at least three different types among: true_false, multiple_choice, complete, short, equation, diagram.\n' +
+          '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
+          '- "true_false": "answer" is the word true or the word false; options null.\n' +
+          '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+          '- "short": a specific factual answer; use | between accepted alternatives.\n' +
+          '- "equation": a worked calculation; the answer is a value with its unit.\n' +
+          'All answers must be unambiguous and strictly checkable.',
+      }, ...photos],
+      { system: ANALYZE_SYSTEM, maxOutputTokens: 4096 }
+    );
+    for (const raw of (Array.isArray(extra?.questions) ? extra.questions : [])) {
+      const clean = sanitizeQuestion(raw, { allowDiagram: true });
+      if (!clean) continue;
+      const key = promptKey(clean.prompt);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      questions.push(clean);
+      if (questions.length >= 30) break;
+    }
+  }
+  questions.splice(30);
 
   const info = db
     .prepare('INSERT INTO ai_materials (subject_id, teacher_id, images, extracted, summary) VALUES (?, ?, ?, ?, ?)')
@@ -372,23 +429,38 @@ async function analyzePdf(teacher, subjectId, {
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.map((t) => String(t).trim()).filter(Boolean).slice(0, 12) : [];
 
   const questions = (Array.isArray(out.questions) ? out.questions : [])
-    .filter((q) => q?.prompt && q?.answer)
-    .slice(0, 30)
-    .map((q) => {
-      const opts = Array.isArray(q.options) ? q.options.map((o) => String(o).trim()).filter(Boolean) : [];
-      let type = ['short', 'true_false', 'multiple_choice', 'complete'].includes(q.type) ? q.type : 'short';
-      const answer = String(q.answer).trim();
-      if (type === 'multiple_choice' && (opts.length < 2 || !opts.includes(answer))) type = 'short';
-      if (type === 'true_false' && !['true', 'false'].includes(answer.toLowerCase())) type = 'complete';
-      return {
-        type,
-        prompt: String(q.prompt).trim(),
-        answer,
-        options: type === 'multiple_choice' ? opts : [],
-        points: Number(q.points) || 1,
-        diagram: null,
-      };
-    });
+    .map((q) => sanitizeQuestion(q, { allowDiagram: false }))
+    .filter(Boolean);
+
+  // Same guarantee as photos: never hand the teacher 24 drafts and a dead
+  // publish button — ask for the missing ones.
+  const seen = new Set(questions.map((q) => promptKey(q.prompt)));
+  let topUps = 0;
+  while (questions.length < 30 && topUps < 3) {
+    topUps += 1;
+    const need = 30 - questions.length;
+    const extra = await ask(
+      `The lesson already has ${questions.length} questions. Return exactly ${need} NEW questions that are different from them.\n` +
+      'Return STRICT JSON with exactly this shape:\n' +
+      '{"questions":[{"type":"multiple_choice","prompt":"...","answer":"...","options":["..."],"points":1}]}\n' +
+      'Mix multiple_choice, true_false, complete and short questions.\n' +
+      '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
+      '- "true_false": "answer" is the word true or the word false; options null.\n' +
+      '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+      'All answers must be unambiguous and strictly checkable.',
+      4096
+    );
+    for (const raw of (Array.isArray(extra?.questions) ? extra.questions : [])) {
+      const clean = sanitizeQuestion(raw, { allowDiagram: false });
+      if (!clean) continue;
+      const key = promptKey(clean.prompt);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      questions.push(clean);
+      if (questions.length >= 30) break;
+    }
+  }
+  questions.splice(30);
 
   const extracted = {
     summary,
