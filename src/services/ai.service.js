@@ -229,10 +229,17 @@ async function analyzePdf(teacher, subjectId, {
   instructions,
 } = {}) {
   if (!pdf) throw new ApiError(400, 'Upload a PDF file first');
-  const match = /^data:application\/pdf;base64,(.+)$/i.exec(String(pdf));
-  if (!match) throw new ApiError(400, 'The file must be a PDF (application/pdf)');
-  const buffer = Buffer.from(match[1], 'base64');
-  if (buffer.length > 110 * 1024 * 1024) throw new ApiError(400, 'That PDF is too large — the limit is 110 MB');
+  // raw bytes come straight from express.raw; older clients still send a data URL
+  let buffer;
+  if (Buffer.isBuffer(pdf)) {
+    buffer = pdf;
+  } else {
+    const match = /^data:application\/pdf;base64,(.+)$/i.exec(String(pdf));
+    if (!match) throw new ApiError(400, 'The file must be a PDF (application/pdf)');
+    buffer = Buffer.from(match[1], 'base64');
+  }
+  if (!buffer.length) throw new ApiError(400, 'The PDF file is empty');
+  if (buffer.length > 110 * 1024 * 1024) throw new ApiError(400, 'That PDF is too large - the limit is 110 MB');
 
   const subject = subjects.assertSubjectAuthorized(teacher, subjectId);
 
@@ -250,6 +257,10 @@ async function analyzePdf(teacher, subjectId, {
   const { pageCount, pageFrom, pageTo, text, truncated, ocrUsed, ocrPages } = await readPdf(buffer, {
     pageFrom: fromPage || 1,
     pageTo: toPage || null,
+    // Cap what we send to Gemini. 160k characters is still a very long lesson,
+    // and it keeps the three prompts (and the host's upload) from ballooning to
+    // megabytes — that was stalling the server while the teacher waited.
+    maxChars: 160000,
   });
 
   const readable = text.replace(/\[Page \d+\]/g, '').replace(/\s+/g, ' ').trim();
@@ -280,10 +291,16 @@ async function analyzePdf(teacher, subjectId, {
     'Read every bit of the extracted text below.\n';
 
   // The summary and the two question halves run at the same time: the teacher waits
-  // for the biggest piece instead of for the sum of everything.
-  const ask = (instruction, maxOutputTokens) =>
+  // for the biggest piece instead of for the sum of everything. Each question batch
+  // reads its own half of the lesson, so the text travels twice instead of three
+  // times — same coverage, a third less CPU and upload.
+  const half = Math.floor(text.length / 2);
+  const boundary = text.indexOf('\n\n[Page ', half);
+  const firstHalf = boundary > 0 ? text.slice(0, boundary) : text.slice(0, half);
+  const secondHalf = boundary > 0 ? text.slice(boundary + 2) : text.slice(half);
+  const ask = (instruction, maxOutputTokens, body = text) =>
     gemini.generateJson(
-      [{ text: head + instruction + '\n\n--- PDF TEXT ---\n' + text }],
+      [{ text: head + instruction + '\n\n--- PDF TEXT ---\n' + body }],
       { system: ANALYZE_SYSTEM, maxOutputTokens }
     );
 
@@ -295,9 +312,9 @@ async function analyzePdf(teacher, subjectId, {
       ' "title_ar":"Arabic lesson title",\n' +
       ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
       ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
-      ' "summary_ar":"the same full summary in clear Modern Standard Arabic",\n' +
+      ' "summary_ar":"the same full summary in clear Modern Standard Arabic — REQUIRED, same length and detail as the English summary",\n' +
       ' "keyTopics":["topic"]}',
-      8192
+      12288
     ),
     ask(
       'Return STRICT JSON with exactly this shape:\n' +
@@ -306,7 +323,8 @@ async function analyzePdf(teacher, subjectId, {
       '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
       '- "true_false": "answer" is the word true or the word false; options null.\n' +
       'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.',
-      6144
+      6144,
+      firstHalf
     ),
     ask(
       'Return STRICT JSON with exactly this shape:\n' +
@@ -315,7 +333,8 @@ async function analyzePdf(teacher, subjectId, {
       '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
       '- "short": a specific factual answer; use | between accepted alternatives.\n' +
       'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.',
-      6144
+      6144,
+      secondHalf
     ),
   ]);
 

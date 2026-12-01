@@ -92,14 +92,6 @@
     });
   }
 
-  const fileToDataUrl = (f) =>
-    new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result);
-      r.onerror = reject;
-      r.readAsDataURL(f);
-    });
-
   let material = null;
   const slots = new Map(); // question id → 'homework' | 'test' | 'off'
   let editingId = null; // question currently open in the inline editor
@@ -229,14 +221,15 @@
     });
 
     try {
-      const pdf = await fileToDataUrl(pdfFile);
-      const r = await API.post('/ai/materials/analyze-pdf', {
+      progress.stage(`Uploading ${pdfFile.name} (${(pdfFile.size / (1024 * 1024)).toFixed(1)} MB)…`);
+      // raw bytes, not base64 — a big book no longer becomes a giant string in
+      // the browser tab (that was what froze the PC and crashed the page)
+      const r = await API.upload('/ai/materials/analyze-pdf', pdfFile, {
         subject_id: Number(subjectSel.value),
-        pdf,
         unit,
         lesson,
-        page_from: fromRaw ? Number(fromRaw) : null,
-        page_to: toRaw ? Number(toRaw) : null,
+        page_from: fromRaw ? Number(fromRaw) : '',
+        page_to: toRaw ? Number(toRaw) : '',
         instructions: document.getElementById('tz-pdf-notes').value.trim(),
       });
       progress.done('Done — summary and drafts are ready below.');

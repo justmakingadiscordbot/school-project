@@ -3,7 +3,7 @@
   // every signed-in page gets the shared animation layer
   if (!document.querySelector('script[data-motion]')) {
     const ms = document.createElement('script');
-    ms.src = 'js/motion.js';
+    ms.src = 'js/motion.js?v=2';
     ms.defer = true;
     ms.dataset.motion = '1';
     document.head.appendChild(ms);

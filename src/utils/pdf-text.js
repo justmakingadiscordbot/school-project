@@ -15,8 +15,9 @@ const ApiError = require('./ApiError');
 // A page with fewer than this many text-layer characters is treated as an
 // image-only (scanned) page.
 const MIN_TEXT_CHARS = 40;
-// OCR is slow, so cap how many scanned pages one request may read.
-const MAX_OCR_PAGES = 30;
+// OCR is slow and pins the CPU, so cap how many scanned pages one request may
+// read. One request must never make the host PC unusable for the whole school.
+const MAX_OCR_PAGES = 15;
 // Rendering scale for OCR (2x gives Tesseract enough resolution).
 const OCR_RENDER_SCALE = 2;
 // Never feed more than this much OCR text to the AI.
@@ -102,6 +103,12 @@ async function ocrPages(document, pageNumbers) {
       const { data } = await worker.recognize(image);
       const pageText = cleanText(data?.text);
       if (pageText) found.set(pageNumber, pageText);
+      // free the rendered raster before the next page (scans are big)
+      canvas.width = 1;
+      canvas.height = 1;
+      if (typeof page.cleanup === 'function') await page.cleanup();
+      // breathe between scanned pages so the site stays responsive
+      await new Promise((resolve) => setImmediate(resolve));
     }
   } finally {
     if (worker) await worker.terminate().catch(() => {});
@@ -154,6 +161,12 @@ async function readPdf(buffer, { pageFrom = 1, pageTo = null, maxChars = 420000,
       );
       extracted.set(p, pageText);
       if (pageText.length < MIN_TEXT_CHARS) scanned.push(p);
+      // release the page's parsed objects right away — a 60-page range otherwise
+      // keeps every page in memory at once
+      if (typeof page.cleanup === 'function') await page.cleanup();
+      // let the HTTP server answer other visitors between pages: pdfjs parsing is
+      // CPU-heavy and must never freeze the whole portal for a minute
+      if (p % 2 === 0) await new Promise((resolve) => setImmediate(resolve));
     }
 
     // Pass 2: OCR only the image-only pages, within the safety caps.

@@ -50,6 +50,31 @@ const API = (() => {
     return data;
   }
 
+  // Send a File (or Blob) as the raw request body. PDFs used to travel as a
+  // base64 data URL inside JSON, so a 60 MB book became an 80 MB JavaScript
+  // string twice over (one to encode, one to stringify) and crashed the tab.
+  async function upload(path, file, params = {}) {
+    const qs = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== '')
+    ).toString();
+    const res = await fetch(`/api${path}${qs ? `?${qs}` : ''}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        ...(token() ? { Authorization: `Bearer ${token()}` } : {}),
+      },
+      body: file,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && token()) {
+      clearSession();
+      location.href = 'login.html';
+      return;
+    }
+    if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+    return data;
+  }
+
   const get = (p) => request(p);
   const post = (p, body) => request(p, { method: 'POST', body });
   const patch = (p, body) => request(p, { method: 'PATCH', body });
@@ -85,7 +110,7 @@ const API = (() => {
     });
   }
 
-  return { get, post, patch, del, authedUrl, imageToDataUrl, user, token, saveSession, clearSession, requireLogin, ...UI() };
+  return { get, post, patch, del, upload, authedUrl, imageToDataUrl, user, token, saveSession, clearSession, requireLogin, ...UI() };
 })();
 
 

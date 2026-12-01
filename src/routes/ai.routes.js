@@ -15,9 +15,18 @@ router.post('/materials/analyze', ...staffOnly, (req, res, next) => {
 });
 
 // Large PDF → one named lesson: up to 5,000 pages, teacher must give the scope.
+// The file arrives as raw bytes (express.raw) and the scope rides in the query
+// string; an old client may still post a base64 data URL, which also works.
 router.post('/materials/analyze-pdf', ...staffOnly, (req, res, next) => {
+  let raw = req.body;
+  // older app builds still send JSON { pdf: "data:application/pdf;base64,…" }
+  if (Buffer.isBuffer(raw) && raw[0] === 0x7b) {
+    try { raw = JSON.parse(raw.toString('utf8')); } catch { /* keep the bytes */ }
+  }
+  const meta = Buffer.isBuffer(raw) ? req.query : { ...req.query, ...(raw || {}) };
+  const payload = { ...meta, pdf: Buffer.isBuffer(raw) ? raw : raw?.pdf };
   service
-    .analyzePdf(req.user, Number(req.body.subject_id), req.body)
+    .analyzePdf(req.user, Number(meta.subject_id), payload)
     .then((r) => res.status(201).json(r))
     .catch(next);
 });

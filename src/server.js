@@ -21,9 +21,10 @@ app.use((_req, res, next) => {
   res.setHeader('X-XSS-Protection', '0'); // modern browsers: rely on CSP-style discipline, not the legacy auditor
   next();
 });
-// a teacher may upload a very large PDF (up to 5,000 pages) as a base64 data URL;
-// this route needs a much larger body limit than the rest of the API
-app.use('/api/ai/materials/analyze-pdf', express.json({ limit: '150mb' }));
+// a teacher may upload a very large PDF (up to 5,000 pages). The browser sends
+// the file as RAW BYTES (application/pdf), never as a base64 data URL — that
+// alone used to double a 60 MB book into a 160 MB string and crash the tab.
+app.use('/api/ai/materials/analyze-pdf', express.raw({ type: () => true, limit: '110mb' }));
 // photo uploads arrive as base64 data URLs inside JSON — several phone photos
 // blow past the default 100kb body limit long before the handlers see them.
 // The teacher analyzer gets a tighter cap: the browser shrinks photos first, so

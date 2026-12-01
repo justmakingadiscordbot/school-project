@@ -149,6 +149,7 @@
     // The dashboard owns its counters through API.countUp. A second counter
     // here raced the first one and made the numbers flicker back through 0.
     if (document.body.classList.contains('dashboard-page')) return;
+    const running = new WeakMap();
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
@@ -175,6 +176,9 @@
     };
 
     function animate(el) {
+      // Progress readouts are live text, not statistics — animating them fights
+      // the code that writes them (that is what produced "-0%" and "45,965%").
+      if (el.closest('[data-no-count]') || el.closest('#tz-progress, #tz-pdf-progress')) return;
       const raw = String(el.textContent || '').trim();
       const m = raw.match(/^(-?[\d,]+(?:\.\d+)?)(.*)$/);
       if (!m) return;
@@ -182,6 +186,9 @@
       const suffix = m[2] || '';
       if (!Number.isFinite(target) || target === 0) return;
       const decimals = (m[1].split('.')[1] || '').length;
+      // never let two counters fight over the same element
+      const previous = running.get(el);
+      if (previous) cancelAnimationFrame(previous);
       const start = performance.now();
       const dur = 950;
       el.classList.add('m-counting');
@@ -190,10 +197,10 @@
         const eased = 1 - Math.pow(1 - t, 3);
         const val = target * eased;
         el.textContent = (decimals ? val.toFixed(decimals) : Math.round(val).toLocaleString()) + suffix;
-        if (t < 1) requestAnimationFrame(step);
-        else { el.textContent = m[1] + suffix; el.classList.remove('m-counting'); }
+        if (t < 1) running.set(el, requestAnimationFrame(step));
+        else { running.delete(el); el.textContent = m[1] + suffix; el.classList.remove('m-counting'); }
       };
-      requestAnimationFrame(step);
+      running.set(el, requestAnimationFrame(step));
     }
 
     register();
