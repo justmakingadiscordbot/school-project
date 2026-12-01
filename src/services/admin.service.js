@@ -69,7 +69,7 @@ async function createRoster(admin, { group_id, class_id, images, class_name }) {
         return { inline_data: { mime_type: m[1], data: m[2] } };
       }),
     ],
-    { system: 'You are a precise OCR reader for school rosters. Output only JSON.' }
+    { system: 'You are a precise OCR reader for school rosters. Output only JSON.', maxOutputTokens: 2400 }
   );
 
   const names = (Array.isArray(out.names) ? out.names : [])

@@ -94,46 +94,72 @@
   const slots = new Map(); // question id → 'homework' | 'test' | 'off'
   let editingId = null; // question currently open in the inline editor
 
+  // Smooth, honest progress: time-based, never random, never backwards, never
+  // negative — the bar eases towards 95% and snaps to 100% when the answer lands.
+  function startProgress({ box, bar, num, label, stages }) {
+    box.hidden = false;
+    const started = Date.now();
+    let shown = -1;
+    let stage = 0;
+    const paint = (value) => {
+      const pct = Math.max(0, Math.min(95, Math.round(value)));
+      if (pct === shown) return;
+      shown = pct;
+      bar.style.width = pct + '%';
+      num.textContent = pct + '%';
+    };
+    paint(0);
+    const tick = setInterval(() => {
+      const seconds = (Date.now() - started) / 1000;
+      const pct = 95 * (1 - Math.exp(-seconds / 13)); // quick start, calm crawl
+      paint(pct);
+      while (stage < stages.length && pct >= stages[stage][0]) {
+        label.textContent = stages[stage][1];
+        stage += 1;
+      }
+    }, 250);
+    return {
+      done(message) {
+        clearInterval(tick);
+        bar.style.width = '100%';
+        num.textContent = '100%';
+        label.textContent = message;
+        setTimeout(() => { box.hidden = true; }, 1600);
+      },
+      stop() {
+        clearInterval(tick);
+        box.hidden = true;
+      },
+    };
+  }
+
   analyzeBtn.addEventListener('click', async () => {
     analyzeBtn.disabled = true;
-    // progress UI: staged bar while the AI reads the photos and writes drafts
-    const progressBox = document.getElementById('tz-progress');
-    const bar = document.getElementById('tz-progress-bar');
-    const num = document.getElementById('tz-progress-num');
-    const label = document.getElementById('tz-progress-label');
-    progressBox.hidden = false;
-    let pct = 0;
-    let stage = 0;
-    const stages = [
-      [8, 'Uploading your photos…'],
-      [22, 'AI is reading your photos…'],
-      [45, 'Understanding the material…'],
-      [68, 'Writing 20 draft questions…'],
-      [88, 'Almost there — checking the drafts…'],
-    ];
-    const tick = setInterval(() => {
-      pct = Math.min(95, pct + 2 + Math.random() * 3);
-      bar.style.width = pct + '%';
-      num.textContent = Math.round(pct) + '%';
-      if (stage < stages.length && pct >= stages[stage][0]) label.textContent = stages[stage++][1];
-    }, 350);
+    const progress = startProgress({
+      box: document.getElementById('tz-progress'),
+      bar: document.getElementById('tz-progress-bar'),
+      num: document.getElementById('tz-progress-num'),
+      label: document.getElementById('tz-progress-label'),
+      stages: [
+        [10, 'Uploading your photos…'],
+        [28, 'AI is reading your photos…'],
+        [46, 'Understanding the material…'],
+        [64, 'Writing 30 draft questions…'],
+        [84, 'Almost there — checking the drafts…'],
+      ],
+    });
     try {
       const images = await Promise.all(files.map(fileToDataUrl));
       const r = await API.post('/ai/materials/analyze', { subject_id: Number(subjectSel.value), images });
-      clearInterval(tick);
-      bar.style.width = '100%';
-      num.textContent = '100%';
-      label.textContent = 'Done — drafts are ready below.';
+      progress.done('Done — drafts are ready below.');
       material = r.materialId;
       editingId = null;
       API.toast('Drafts ready — review below', 'gold');
       work.hidden = false;
       await loadWork();
       work.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => { progressBox.hidden = true; }, 1500);
     } catch (err) {
-      clearInterval(tick);
-      progressBox.hidden = true;
+      progress.stop();
       API.toast(err.message, 'err');
     }
     analyzeBtn.disabled = false;
@@ -156,27 +182,20 @@
     }
 
     pdfAnalyzeBtn.disabled = true;
-    const progressBox = document.getElementById('tz-pdf-progress');
-    const bar = document.getElementById('tz-pdf-progress-bar');
-    const num = document.getElementById('tz-pdf-progress-num');
-    const label = document.getElementById('tz-pdf-progress-label');
-    progressBox.hidden = false;
-    let pct = 0;
-    let stage = 0;
-    const stages = [
-      [6, 'Uploading the PDF…'],
-      [18, 'Opening the book…'],
-      [34, 'Reading only the pages you named…'],
-      [55, 'Writing the full summary…'],
-      [74, 'Writing the Arabic summary…'],
-      [88, 'Drafting 30 questions…'],
-    ];
-    const tick = setInterval(() => {
-      pct = Math.min(95, pct + 1.5 + Math.random() * 2.5);
-      bar.style.width = pct + '%';
-      num.textContent = Math.round(pct) + '%';
-      if (stage < stages.length && pct >= stages[stage][0]) label.textContent = stages[stage++][1];
-    }, 400);
+    const progress = startProgress({
+      box: document.getElementById('tz-pdf-progress'),
+      bar: document.getElementById('tz-pdf-progress-bar'),
+      num: document.getElementById('tz-pdf-progress-num'),
+      label: document.getElementById('tz-pdf-progress-label'),
+      stages: [
+        [8, 'Uploading the PDF…'],
+        [20, 'Opening the book…'],
+        [34, 'Reading only the pages you named…'],
+        [52, 'Writing the full summary…'],
+        [70, 'Writing the Arabic summary…'],
+        [86, 'Drafting 30 questions…'],
+      ],
+    });
 
     try {
       const pdf = await fileToDataUrl(pdfFile);
@@ -189,20 +208,15 @@
         page_to: toRaw ? Number(toRaw) : null,
         instructions: document.getElementById('tz-pdf-notes').value.trim(),
       });
-      clearInterval(tick);
-      bar.style.width = '100%';
-      num.textContent = '100%';
-      label.textContent = 'Done — summary and drafts are ready below.';
+      progress.done('Done — summary and drafts are ready below.');
       material = r.materialId;
       editingId = null;
       API.toast('PDF summarized — review and edit below', 'gold');
       work.hidden = false;
       await loadWork();
       work.scrollIntoView({ behavior: 'smooth' });
-      setTimeout(() => { progressBox.hidden = true; }, 1800);
     } catch (err) {
-      clearInterval(tick);
-      progressBox.hidden = true;
+      progress.stop();
       API.toast(err.message, 'err');
     }
     pdfAnalyzeBtn.disabled = false;
@@ -548,7 +562,7 @@
     btn.disabled = true;
     API.toast('Writing the explainer PDF…', 'info');
     try {
-      const r = await API.post(`/ai/materials/${material}/pdf`);
+      const r = await API.post(`/ai/materials/${material}/pdf`, { force: true });
       API.toast('PDF ready!', 'gold');
       window.open(API.authedUrl(r.download), '_blank');
       await loadWork();

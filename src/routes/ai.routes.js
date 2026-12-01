@@ -74,7 +74,8 @@ router.post('/materials/:id/publish-course', ...staffOnly, (req, res, next) => {
 
 // Regenerate the explainer PDF on demand
 router.post('/materials/:id/pdf', ...staffOnly, (req, res, next) => {
-  service.generateExplainerPdf(req.user, Number(req.params.id)).then((r) => res.json(r)).catch(next);
+  service.generateExplainerPdf(req.user, Number(req.params.id), { force: req.body?.force === true })
+    .then((r) => res.json(r)).catch(next);
 });
 
 // Course packs the signed-in user may open

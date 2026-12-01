@@ -74,59 +74,98 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     return { mime: match[1], data: match[2], file };
   });
 
-  const prompt =
+  const photos = parsed.map((p) => ({ inline_data: { mime_type: p.mime, data: p.data } }));
+  const shared =
     `This material will become one lesson inside the subject "${subject.name}".\n` +
-    'These are photos of the teaching material. Read every bit of text. ' +
+    'These are photos of the teaching material. Read every bit of text.\n';
+  const jsonShape =
     'Return STRICT JSON with exactly this shape:\n' +
-    '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
-    ' "keyTopics": ["topic"],\n' +
-    ' "questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n' +
-    'Return exactly 30 questions — 5 of EACH type:\n' +
-    '- "true_false": answer is the word true or the word false, options null.\n' +
-    '- "multiple_choice": options is an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence.\n' +
-    '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
-    '- "short": short factual answer key; use | for accepted alternatives.\n' +
-    '- "equation": a real calculation question the student must WORK OUT (algebra, arithmetic, geometry measurement, ' +
-    'trigonometry, physics forces/motion/energy/electricity, chemistry quantities, percentages, ratios…). ' +
-    'Put all needed numbers and formulas in the prompt (define any non-standard symbol). ' +
-    'The answer is a number/value with its unit, using | for equivalent forms (e.g. "5 cm|5|x = 5"). ' +
-    'Make the calculation multi-step where the material allows (2-4 steps), not one-step trivia.\n' +
-    '- "diagram": a geometry/physics figure question. Include a "diagram" field that DECLARES the figure semantically — ' +
-    'never pixel coordinates. The portal\'s geometry engine draws it exactly (true angles, sides to scale, right-angle marks). ' +
-    'Pick one "figure" type and give the real measurements as numbers; put "?" in labels for unknowns:\n' +
-    '  {"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"},"angleLabels":{"C":"?"}}\n' +
-    '  {"figure":"rectangle","width":9,"height":4,"labels":{"width":"9 cm","height":"4 cm"}}\n' +
-    '  {"figure":"circle","radius":7,"labels":{"radius":"r = 7 cm"},"diameter":true}\n' +
-    '  {"figure":"forces","block":[2.4,1.4],"forces":[{"angle":0,"size":12,"label":"F = 12 N"},{"angle":180,"size":4,"label":"f = 4 N","color":"#c62828"}]}\n' +
-    '  {"figure":"angle","angle":65,"label":"65°"}\n' +
-    '  {"figure":"axes","xRange":[-2,6],"yRange":[-2,10],"line":{"slope":2,"intercept":0},"points":[[2,4]]}\n' +
-    '  {"figure":"polygon","sides":5,"side":4,"labels":{"side":"4 cm"}}\n' +
-    '  {"figure":"trapezium","bottom":8,"top":4,"height":3,"heightLine":true,"labels":{"bottom":"8 cm","top":"4 cm","height":"h"}}\n' +
-    '  {"figure":"parallelogram","base":6,"side":3,"angle":60,"diagonal":true,"labels":{"base":"6 cm","side":"3 cm","diagonal":"? cm"}} (rhombus: base == side)\n' +
-    '  {"figure":"kite","width":3,"top":3.5,"bottom":4.5,"labels":{"top":"3.5 cm","bottom":"4.5 cm","width":"? cm"}}\n' +
-    '  {"figure":"lshape","width":8,"height":6,"notchWidth":4,"notchHeight":3,"labels":{"bottom":"8 cm","left":"6 cm","notchBottom":"4 cm","notchLeft":"3 cm"}}\n' +
-    '  {"figure":"elevation","angle":32,"distance":8,"labels":{"angle":"32°","distance":"50 m","height":"? m","sight":"line of sight"}}\n' +
-    '  {"figure":"incline","angle":30,"labels":{"weight":"W","normal":"N","friction":"f","base":"5 m"}}\n' +
-    '  {"figure":"bearing","rays":[{"bearing":40,"label":"N 40° E"},{"bearing":130,"label":"130°","color":"#1565c0"}]}\n' +
-    '  {"figure":"sector","radius":5,"angle":72,"labels":{"radius":"5 cm","arc":"? cm","angle":"72°"}}\n' +
-    '  {"figure":"graph","xRange":[-4,4],"functions":[{"type":"parabola","a":1,"b":0,"c":-4,"label":"y = x² − 4"}],"points":[[-2,0,"(−2, 0)"]]}\n' +
-    '  {"figure":"graph","xRange":[-1,5],"functions":[{"slope":2,"intercept":1,"label":"y = 2x + 1"},{"slope":-1,"intercept":7,"label":"y = −x + 7","color":"#1565c0"}],"intersections":true}\n' +
-    '  {"figure":"graph","xRange":[0,3],"functions":[{"slope":1,"intercept":0,"label":"y = x"}],"shade":[0,2]}\n' +
-    '  graph curves: type "line" (slope, intercept), "parabola" (a, b, c), or "abs" (b, c). Use "intersections":true to mark where two lines meet, and "shade":[x1,x2] to fill the area under the first curve — perfect for algebra and statistics questions.\n' +
-    '  Triangles also accept "cevian":{"from":"A","type":"altitude"|"median"|"bisector","label":"H"} to draw a construction line inside the triangle. ' +
-    'For a custom shape none of these cover, fall back to {"elements":[…]} blocks (polygon/line/ray/circle/rect/angle/label/point) — the portal draws them as declared.\n' +
-    '  Triangle keys: sides may be given as any two of AB/BC/CA (order-insensitive) plus an included angle or rightAngle: "A"|"B"|"C". ' +
-    'Label every given side with its value and unit ("8 cm"); mark unknown sides/angles with "?" in the label text. ' +
-    'For physics use "forces" with angles in degrees (0 = right). ' +
-    'If the material has no figures at all, replace the 5 diagram questions with 5 extra "short" questions.\n' +
-    'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
-    'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
-    'Make questions clear and concise, testing real understanding of the material.';
+    '{"questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n';
 
-  const out = await gemini.generateJson(
-    [{ text: prompt }, ...parsed.map((p) => ({ inline_data: { mime_type: p.mime, data: p.data } }))],
-    { system: ANALYZE_SYSTEM }
-  );
+  // Three calls run at the same time instead of one long 30-question answer, so
+  // the teacher waits for the slowest part (~15 questions), not for everything.
+  const [outline, knowledge, skill] = await Promise.all([
+    gemini.generateJson(
+      [{
+        text:
+          shared +
+          'Return STRICT JSON with exactly this shape:\n' +
+          '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
+          ' "keyTopics": ["topic"]}',
+      }, ...photos],
+      { system: ANALYZE_SYSTEM, maxOutputTokens: 3200 }
+    ),
+    gemini.generateJson(
+      [{
+        text:
+          shared +
+          jsonShape +
+          'Return exactly 15 questions — 5 of EACH of these three types:\n' +
+          '- "true_false": answer is the word true or the word false, options null.\n' +
+          '- "multiple_choice": options is an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence.\n' +
+          '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+          'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
+          'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
+          'Make questions clear and concise, testing real understanding of the material.',
+      }, ...photos],
+      { system: ANALYZE_SYSTEM, maxOutputTokens: 6144 }
+    ),
+    gemini.generateJson(
+      [{
+        text:
+          shared +
+          jsonShape +
+          'Return exactly 15 questions — 5 of EACH of these three types:\n' +
+          '- "short": short factual answer key; use | for accepted alternatives.\n' +
+          '- "equation": a real calculation question the student must WORK OUT (algebra, arithmetic, geometry measurement, ' +
+          'trigonometry, physics forces/motion/energy/electricity, chemistry quantities, percentages, ratios…). ' +
+          'Put all needed numbers and formulas in the prompt (define any non-standard symbol). ' +
+          'The answer is a number/value with its unit, using | for equivalent forms (e.g. "5 cm|5|x = 5"). ' +
+          'Make the calculation multi-step where the material allows (2-4 steps), not one-step trivia.\n' +
+          '- "diagram": a geometry/physics figure question. Include a "diagram" field that DECLARES the figure semantically — ' +
+          'never pixel coordinates. The portal\'s geometry engine draws it exactly (true angles, sides to scale, right-angle marks). ' +
+          'Pick one "figure" type and give the real measurements as numbers; put "?" in labels for unknowns:\n' +
+          '  {"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"},"angleLabels":{"C":"?"}}\n' +
+          '  {"figure":"rectangle","width":9,"height":4,"labels":{"width":"9 cm","height":"4 cm"}}\n' +
+          '  {"figure":"circle","radius":7,"labels":{"radius":"r = 7 cm"},"diameter":true}\n' +
+          '  {"figure":"forces","block":[2.4,1.4],"forces":[{"angle":0,"size":12,"label":"F = 12 N"},{"angle":180,"size":4,"label":"f = 4 N","color":"#c62828"}]}\n' +
+          '  {"figure":"angle","angle":65,"label":"65°"}\n' +
+          '  {"figure":"axes","xRange":[-2,6],"yRange":[-2,10],"line":{"slope":2,"intercept":0},"points":[[2,4]]}\n' +
+          '  {"figure":"polygon","sides":5,"side":4,"labels":{"side":"4 cm"}}\n' +
+          '  {"figure":"trapezium","bottom":8,"top":4,"height":3,"heightLine":true,"labels":{"bottom":"8 cm","top":"4 cm","height":"h"}}\n' +
+          '  {"figure":"parallelogram","base":6,"side":3,"angle":60,"diagonal":true,"labels":{"base":"6 cm","side":"3 cm","diagonal":"? cm"}} (rhombus: base == side)\n' +
+          '  {"figure":"kite","width":3,"top":3.5,"bottom":4.5,"labels":{"top":"3.5 cm","bottom":"4.5 cm","width":"? cm"}}\n' +
+          '  {"figure":"lshape","width":8,"height":6,"notchWidth":4,"notchHeight":3,"labels":{"bottom":"8 cm","left":"6 cm","notchBottom":"4 cm","notchLeft":"3 cm"}}\n' +
+          '  {"figure":"elevation","angle":32,"distance":8,"labels":{"angle":"32°","distance":"50 m","height":"? m","sight":"line of sight"}}\n' +
+          '  {"figure":"incline","angle":30,"labels":{"weight":"W","normal":"N","friction":"f","base":"5 m"}}\n' +
+          '  {"figure":"bearing","rays":[{"bearing":40,"label":"N 40° E"},{"bearing":130,"label":"130°","color":"#1565c0"}]}\n' +
+          '  {"figure":"sector","radius":5,"angle":72,"labels":{"radius":"5 cm","arc":"? cm","angle":"72°"}}\n' +
+          '  {"figure":"graph","xRange":[-4,4],"functions":[{"type":"parabola","a":1,"b":0,"c":-4,"label":"y = x² − 4"}],"points":[[-2,0,"(−2, 0)"]]}\n' +
+          '  {"figure":"graph","xRange":[-1,5],"functions":[{"slope":2,"intercept":1,"label":"y = 2x + 1"},{"slope":-1,"intercept":7,"label":"y = −x + 7","color":"#1565c0"}],"intersections":true}\n' +
+          '  {"figure":"graph","xRange":[0,3],"functions":[{"slope":1,"intercept":0,"label":"y = x"}],"shade":[0,2]}\n' +
+          '  graph curves: type "line" (slope, intercept), "parabola" (a, b, c), or "abs" (b, c). Use "intersections":true to mark where two lines meet, and "shade":[x1,x2] to fill the area under the first curve — perfect for algebra and statistics questions.\n' +
+          '  Triangles also accept "cevian":{"from":"A","type":"altitude"|"median"|"bisector","label":"H"} to draw a construction line inside the triangle. ' +
+          'For a custom shape none of these cover, fall back to {"elements":[…]} blocks (polygon/line/ray/circle/rect/angle/label/point) — the portal draws them as declared.\n' +
+          '  Triangle keys: sides may be given as any two of AB/BC/CA (order-insensitive) plus an included angle or rightAngle: "A"|"B"|"C". ' +
+          'Label every given side with its value and unit ("8 cm"); mark unknown sides/angles with "?" in the label text. ' +
+          'For physics use "forces" with angles in degrees (0 = right). ' +
+          'If the material has no figures at all, replace the 5 diagram questions with 5 extra "short" questions.\n' +
+          'All answers must be unambiguous, short and strictly checkable; mix difficulty across the set. ' +
+          'Make questions clear and concise, testing real understanding of the material.',
+      }, ...photos],
+      { system: ANALYZE_SYSTEM, maxOutputTokens: 10000 }
+    ),
+  ]);
+
+  // interleave the two batches, so the default 10-question exam already mixes types
+  const kq = Array.isArray(knowledge?.questions) ? knowledge.questions : [];
+  const sq = Array.isArray(skill?.questions) ? skill.questions : [];
+  const merged = [];
+  for (let i = 0; i < Math.max(kq.length, sq.length); i++) {
+    if (kq[i]) merged.push(kq[i]);
+    if (sq[i]) merged.push(sq[i]);
+  }
+  const out = { summary: outline?.summary, keyTopics: outline?.keyTopics, questions: merged };
 
   const summary = String(out.summary || '').trim();
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.slice(0, 12) : [];
@@ -227,7 +266,7 @@ async function analyzePdf(teacher, subjectId, {
   fs.writeFileSync(path.join(uploadsDir, file), buffer);
 
   const teacherNotes = String(instructions || '').trim().slice(0, 2000);
-  const prompt =
+  const head =
     `You are preparing ONE lesson for the subject "${subject.name}" at AL Anwar Portal.\n` +
     `The teacher uploaded a PDF and named the exact lesson to summarize: ${scopeLabel} (pages ${pageFrom}-${pageTo}).\n` +
     'Summarize ONLY that lesson — do not summarize the rest of the book.\n' +
@@ -237,24 +276,64 @@ async function analyzePdf(teacher, subjectId, {
         'The text may contain small OCR slips — repair obvious spelling errors and mention in "description" that these pages were scanned.\n'
       : '') +
     (truncated ? 'The selected text was very long and was trimmed at the end — mention this limit in "description".\n' : '') +
-    'Read every bit of the extracted text below. Return STRICT JSON with exactly this shape:\n' +
-    '{"title":"short lesson title",\n' +
-    ' "title_ar":"Arabic lesson title",\n' +
-    ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
-    ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
-    ' "summary_ar":"the same full summary in clear Modern Standard Arabic",\n' +
-    ' "keyTopics":["topic"],\n' +
-    ' "questions":[{"type":"short|true_false|multiple_choice|complete","prompt":"...","answer":"...","options":null,"points":1}]}\n' +
-    'Return exactly 30 questions, mixed across the four types:\n' +
-    '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
-    '- "true_false": "answer" is the word true or the word false; options null.\n' +
-    '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
-    '- "short": a specific factual answer; use | between accepted alternatives.\n' +
-    'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.\n' +
-    '\n--- PDF TEXT ---\n' +
-    text;
+    'Read every bit of the extracted text below.\n';
 
-  const out = await gemini.generateJson([{ text: prompt }], { system: ANALYZE_SYSTEM });
+  // The summary and the two question halves run at the same time: the teacher waits
+  // for the biggest piece instead of for the sum of everything.
+  const ask = (instruction, maxOutputTokens) =>
+    gemini.generateJson(
+      [{ text: head + instruction + '\n\n--- PDF TEXT ---\n' + text }],
+      { system: ANALYZE_SYSTEM, maxOutputTokens }
+    );
+
+  const [outline, knowledge, skill] = await Promise.all([
+    ask(
+      'You are also writing 30 draft questions in parallel — mention that count in "description".\n' +
+      'Return STRICT JSON with exactly this shape:\n' +
+      '{"title":"short lesson title",\n' +
+      ' "title_ar":"Arabic lesson title",\n' +
+      ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
+      ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
+      ' "summary_ar":"the same full summary in clear Modern Standard Arabic",\n' +
+      ' "keyTopics":["topic"]}',
+      8192
+    ),
+    ask(
+      'Return STRICT JSON with exactly this shape:\n' +
+      '{"questions":[{"type":"multiple_choice","prompt":"...","answer":"...","options":["..."],"points":1}]}\n' +
+      'Return exactly 15 questions: 8 of type "multiple_choice" and 7 of type "true_false", in mixed order.\n' +
+      '- "multiple_choice": options is an array of 4 distinct answer texts; "answer" is exactly one of them.\n' +
+      '- "true_false": "answer" is the word true or the word false; options null.\n' +
+      'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.',
+      6144
+    ),
+    ask(
+      'Return STRICT JSON with exactly this shape:\n' +
+      '{"questions":[{"type":"complete","prompt":"...","answer":"...","options":null,"points":1}]}\n' +
+      'Return exactly 15 questions: 8 of type "complete" and 7 of type "short", in mixed order.\n' +
+      '- "complete": a sentence with a ______ blank; "answer" is the missing word or phrase.\n' +
+      '- "short": a specific factual answer; use | between accepted alternatives.\n' +
+      'Keep every answer unambiguous and strictly checkable, mix difficulty, and use Egyptian Secondary school style.',
+      6144
+    ),
+  ]);
+
+  const kq = Array.isArray(knowledge?.questions) ? knowledge.questions : [];
+  const sq = Array.isArray(skill?.questions) ? skill.questions : [];
+  const merged = [];
+  for (let i = 0; i < Math.max(kq.length, sq.length); i++) {
+    if (kq[i]) merged.push(kq[i]);
+    if (sq[i]) merged.push(sq[i]);
+  }
+  const out = {
+    title: outline?.title,
+    title_ar: outline?.title_ar,
+    description: outline?.description,
+    summary: outline?.summary,
+    summary_ar: outline?.summary_ar,
+    keyTopics: outline?.keyTopics,
+    questions: merged,
+  };
 
   const summary = String(out.summary || '').trim();
   if (!summary) throw new ApiError(502, 'The AI did not return a summary — try a smaller page range');
@@ -367,6 +446,7 @@ async function reviseSummaryWithAi(user, materialId, { instruction, lang = 'en' 
 
   const revised = String(await gemini.generate([{ text: prompt }], {
     system: 'You are an expert curriculum editor who writes clear, accurate lesson summaries for students.',
+    maxOutputTokens: 4000,
   })).trim();
   if (!revised) throw new ApiError(502, 'The AI returned an empty summary — try again');
 
@@ -548,7 +628,7 @@ async function publishCourse(user, materialId, {
     return list;
   };
 
-  // fixed paper sizes: homework 15 questions, exam 5 questions
+  // fixed paper sizes: homework 15 questions, exam 10 questions
   const homework = chosenFor(homework_question_ids, 'homework');
   const exam = chosenFor(exam_question_ids, 'exam');
   const dup = homework.filter((h) => exam.some((e) => e.id === h.id));
@@ -651,11 +731,27 @@ async function publishCourse(user, materialId, {
 }
 
 // 3. PDF explainer
-async function generateExplainerPdf(user, materialId) {
+async function generateExplainerPdf(user, materialId, { force = false } = {}) {
   const material = db.prepare('SELECT * FROM ai_materials WHERE id = ?').get(materialId);
   if (!material) throw new ApiError(404, 'Material not found');
   assertOwn(user, material);
   const subject = material.subject_id ? db.prepare('SELECT name FROM subjects WHERE id = ?').get(material.subject_id) : null;
+
+  // already written for this material → reuse it (publishing twice must not cost
+  // another AI call, and a slow second generation is pure waiting for the teacher)
+  if (!force) {
+    const existing = db
+      .prepare("SELECT id, file FROM ai_docs WHERE material_id = ? AND kind = 'curriculum_explainer' ORDER BY id DESC LIMIT 1")
+      .get(materialId);
+    if (existing && fs.existsSync(path.join(uploadsDir, existing.file))) {
+      return {
+        docId: existing.id,
+        download: `/api/ai/docs/${existing.id}/download`,
+        file: existing.file,
+        cached: true,
+      };
+    }
+  }
 
   const doc = await gemini.generateJson(
     [
@@ -677,7 +773,7 @@ async function generateExplainerPdf(user, materialId) {
           'give the student things to DO (read, write, try) where it helps. Everything must come from the material itself.',
       },
     ],
-    { system: 'You write school study handouts: clear, thorough, exam-oriented, friendly, printable. Output must be plain text (no markdown symbols, no asterisks).' }
+    { system: 'You write school study handouts: clear, thorough, exam-oriented, friendly, printable. Output must be plain text (no markdown symbols, no asterisks).', maxOutputTokens: 10000 }
   );
 
   const result = await buildPdf(
@@ -764,6 +860,30 @@ function weakSpotsProfile(studentId, schoolId) {
   return { wrong, scores };
 }
 
+// repeated identical questions (students re-ask the same doubt a lot) reuse the
+// last answer for a few minutes — instant reply, zero extra AI time
+const CHAT_CACHE_MS = 10 * 60_000;
+const CHAT_CACHE_MAX = 300;
+const chatCache = new Map();
+
+function chatLookup(key) {
+  const hit = chatCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CHAT_CACHE_MS) {
+    chatCache.delete(key);
+    return null;
+  }
+  return hit.answer;
+}
+
+function chatRemember(key, answer) {
+  chatCache.set(key, { at: Date.now(), answer });
+  if (chatCache.size > CHAT_CACHE_MAX) {
+    const oldest = chatCache.keys().next().value;
+    if (oldest) chatCache.delete(oldest);
+  }
+}
+
 async function tutorAsk(student, materialId, question, lang = 'en', image = null) {
   if ((!question || !String(question).trim()) && !image) throw new ApiError(400, 'Ask something first!');
 
@@ -803,7 +923,14 @@ async function tutorAsk(student, materialId, question, lang = 'en', image = null
     });
   }
 
-  const answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + LANG_LINE });
+  const chatKey = img
+    ? null
+    : `tutor|${student.id}|${materialId}|${lang}|${String(question || '').trim().toLowerCase()}`;
+  let answer = chatKey ? chatLookup(chatKey) : null;
+  if (!answer) {
+    answer = await gemini.generate(parts, { system: TUTOR_SYSTEM + ' ' + LANG_LINE, maxOutputTokens: 1500 });
+    if (chatKey) chatRemember(chatKey, answer);
+  }
 
   const ins = db.prepare('INSERT INTO ai_tutor (material_id, student_id, role, text) VALUES (?, ?, ?, ?)');
   ins.run(materialId, student.id, 'student', String(question || '[sent a photo of a lesson page]').slice(0, 2000));
@@ -1052,7 +1179,14 @@ async function coachAsk(student, question, lang = 'en', image = null) {
     });
   }
 
-  const answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + LANG_LINE });
+  const chatKey = img
+    ? null
+    : `coach|${student.id}|${lang}|${String(question || '').trim().toLowerCase()}`;
+  let answer = chatKey ? chatLookup(chatKey) : null;
+  if (!answer) {
+    answer = await gemini.generate(parts, { system: COACH_SYSTEM + ' ' + LANG_LINE, maxOutputTokens: 1500 });
+    if (chatKey) chatRemember(chatKey, answer);
+  }
 
   const ins = db.prepare('INSERT INTO ai_coach (student_id, role, text) VALUES (?, ?, ?)');
   ins.run(student.id, 'student', String(question || '[sent a photo of a page]').slice(0, 2000));
@@ -1168,7 +1302,7 @@ function adminAssistant(admin, { message, history = [], image = null }) {
 
   return gemini.generateJson(
     parts,
-    { system: ADMIN_SYSTEM + '\n\nAlways reply in the same language the admin wrote in.', json: true }
+    { system: ADMIN_SYSTEM + '\n\nAlways reply in the same language the admin wrote in.', json: true, maxOutputTokens: 1800 }
   );
 }
 

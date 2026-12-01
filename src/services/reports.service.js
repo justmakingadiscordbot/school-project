@@ -115,7 +115,7 @@ async function triage(reportId) {
             `Message:\n${report.body}`,
         },
       ],
-      { system: TRIAGE_SYSTEM }
+      { system: TRIAGE_SYSTEM, fast: true, maxOutputTokens: 800 }
     );
     result = {
       category: CATEGORIES.includes(out.category) ? out.category : 'other',

@@ -125,7 +125,7 @@ function create(teacher, { course_id, title, reward_points = FULL_MARK_STUDENT_R
   if (!Array.isArray(questions) || questions.length === 0) {
     throw new ApiError(400, 'Add at least one question with its answer key');
   }
-  // fixed paper sizes: exams are 5 questions, homework is 15
+  // fixed paper sizes: exams are 10 questions, homework is 15
   if (kind === 'exam' && questions.length !== EXAM_QUESTION_COUNT) {
     throw new ApiError(400, `An exam has exactly ${EXAM_QUESTION_COUNT} questions (got ${questions.length})`);
   }
@@ -238,7 +238,7 @@ async function take(student, quizId, answers) {
               'Return STRICT JSON: {"verdicts": [{"index": <given index>, "equivalent": true|false}]}\n' +
               `[${listing}]`,
           }],
-          { system: 'You are a fair, mathematically sharp exam grader. You accept every correct form of the right answer and nothing else. Output only JSON.' }
+          { system: 'You are a fair, mathematically sharp exam grader. You accept every correct form of the right answer and nothing else. Output only JSON.', maxOutputTokens: 1600 }
         );
         for (const v of verdicts?.verdicts || []) {
           const hit = misses.find((m) => m.i === v.index);
@@ -372,7 +372,7 @@ async function checkAnswer(student, quizId, questionIndex, answer) {
             'If the student answer is wrong, also give ONE short sentence on what went wrong and how to solve it correctly. ' +
             'Return STRICT JSON: {"equivalent": true|false, "explanation": "short sentence or empty"}',
         }],
-        { system: 'You are a fair, mathematically sharp exam grader. Output only JSON.' }
+        { system: 'You are a fair, mathematically sharp exam grader. Output only JSON.', maxOutputTokens: 900 }
       );
       if (verdict?.equivalent === true) correct = true;
       const explanation = String(verdict?.explanation || '').trim();
@@ -415,7 +415,7 @@ async function checkAnswerPhoto(student, quizId, questionIndex, image) {
         },
         { inline_data: { mime_type: match[1], data: match[2] } },
       ],
-      { system: 'You are an expert at reading messy handwritten schoolwork and a fair, mathematically sharp grader. Output only JSON.' }
+      { system: 'You are an expert at reading messy handwritten schoolwork and a fair, mathematically sharp grader. Output only JSON.', maxOutputTokens: 900 }
     );
     return {
       correct: out?.correct === true,
@@ -463,7 +463,7 @@ async function analyzeAttempt(student, attemptId) {
           `Wrong answers: ${JSON.stringify(items)}\n` +
           'Return STRICT JSON: {"items": [{"index": <given index>, "why": "...", "steps": "..."}]}',
       }],
-      { system: 'You are a skilled school tutor for math, physics and every other subject. Output only JSON.' }
+      { system: 'You are a skilled school tutor for math, physics and every other subject. Output only JSON.', maxOutputTokens: 6000 }
     );
     analysis = (Array.isArray(out?.items) ? out.items : [])
       .filter((it) => items.some((w) => w.index === it.index))
@@ -514,6 +514,7 @@ async function rethinkAnswer(student, attemptId, index, { note = '', image = nul
 
   const verdict = await gemini.generateJson(parts, {
     system: 'You are a fair, mathematically sharp examiner doing a second look at a disputed school answer. Output only JSON.',
+    maxOutputTokens: 500,
   });
   const overturned = verdict?.overturn === true;
   const explanation = String(verdict?.explanation || '').trim();
