@@ -851,36 +851,85 @@ async function generateExplainerPdf(user, materialId, { force = false } = {}) {
     }
   }
 
-  const doc = await gemini.generateJson(
+  // A rich book is a long answer. If the model truncates it (malformed JSON),
+  // ask again for a shorter book instead of failing the whole publish.
+  const writeBook = (compact) => gemini.generateJson(
     [
       {
         text:
           `Material title: "${material.title || 'Lesson material'}" (for ${subject ? `subject ${subject.name}` : 'the school'}). \n` +
           'Here is the analyzed curriculum material:\n' +
           (material.extracted || '') + '\n\n' +
-          'Format all questions in the Egyptian Secondary school style: numbered sequentially, multiple choice has exactly four options labeled (a), (b), (c), (d). Include a mix of difficulty levels.\n\n' +
-          'Write a complete, student-friendly STUDY HANDOUT that teaches EVERY part of this material. ' +
-          'It will be printed as an A4 worksheet that students study from, missing nothing. Return STRICT JSON:\n' +
-          '{"title": "short document title",\n' +
-          ' "intro": "one friendly sentence telling the student what they will be able to do after studying this handout",\n' +
-          ' "sections": [{"heading": "...", "paragraphs": ["..."], "bullets": ["..."], "example": "a short worked example for this section, spelled out step by step", "recap": "two-sentence recap of the section"}],\n' +
-          ' "keyTerms": [{"term": "...", "definition": "clear one-sentence definition"}]}\n' +
-          'Rules: 4-6 sections with number-free headings; explain every term in plain words a school student understands; ' +
-          'use short sentences; include a worked "example" for every section where one is possible; ' +
-          "every section needs a two-sentence \"recap\"; give 5-8 keyTerms covering the words a student must remember; " +
-          'give the student things to DO (read, write, try) where it helps. Everything must come from the material itself.',
+          'Write a complete, detailed STUDY BOOK that teaches EVERY part of this material. ' +
+          'It is printed as an A4 book that students study from — a cover, numbered chapters, drawn figures, worked examples, practice questions, answers and a glossary. ' +
+          'Return STRICT JSON:\n' +
+          '{"title":"book title", "subtitle":"one short line for the cover", ' +
+          '"intro":"2-3 sentences telling the student what they will be able to do after the book", ' +
+          '"howToUse":"2 sentences on how to study with this book", ' +
+          '"sections":[{"heading":"short number-free heading","lead":"one-sentence opening that previews the chapter", ' +
+          '"paragraphs":["full paragraph"],"bullets":["key point"], ' +
+          '"rules":["one clear rule of this chapter, written in one short sentence"], ' +
+          '"figure":<figure object or null>,"figureCaption":"Figure 1 — what it shows", ' +
+          '"example":"a full example solved step by step","recap":"one or two sentences", ' +
+          '"questions":["a question that checks this chapter"]}], ' +
+          '"questionBank":[' +
+          '{"type":"true_false","prompt":"statement to judge","answer":"True"},' +
+          '{"type":"complete","prompt":"a sentence with ______ in the place of the missing words","answer":"the missing words"},' +
+          '{"type":"multiple_choice","prompt":"question","options":["first choice","second choice","third choice","fourth choice"],"answer":"the exact text of the right choice"},' +
+          '{"type":"short","prompt":"short-answer question","answer":"model answer"},' +
+          '{"type":"essay","prompt":"long-answer question","answer":"model answer in 2-3 sentences"}], ' +
+          '"keyTerms":[{"term":"...","definition":"clear one-sentence definition"}]}\n' +
+          'RULES: ' + (compact ? '5-6' : '7-10') + ' chapters; every chapter has ' + (compact ? '2-3' : '3-5') + ' full paragraphs of 60-110 words, 3-6 bullets, 4-6 "rules", one example, one recap and 2-3 questions; ' +
+          'explain every term in plain words a secondary-school student understands; short sentences; everything must come from the material itself; ' +
+          (compact ? '18-20' : '24-30') + ' questions in "questionBank" — at least 6 true_false, 6 complete, 6 multiple_choice (exactly four options each, answer is the text of one of them) and 6 short or essay; every question has an answer; ' +
+          (compact ? '8-10' : '12-18') + ' keyTerms; no markdown symbols, no asterisks.\n' +
+          'FIGURES: when the material describes a shape, a graph, forces, an angle, a bearing or a logic circuit, put a "figure" in that chapter and write a "figureCaption". ' +
+          'Draw ONLY these semantic declarations (never pixel coordinates):\n' +
+          '  {"figure":"triangle","sides":{"AB":8,"AC":6},"rightAngle":"A","labels":{"AB":"8 cm","AC":"6 cm","BC":"? cm"},"angleLabels":{"A":"60°"}}\n' +
+          '  {"figure":"rectangle","width":8,"height":5,"labels":{"width":"8 cm","height":"5 cm"}}\n' +
+          '  {"figure":"square","side":6}\n' +
+          '  {"figure":"circle","radius":5,"diameter":true,"chord":true,"chordAngle":40,"labels":{"diameter":"d = 10 cm"}}\n' +
+          '  {"figure":"angle","angle":60,"label":"60°"}\n' +
+          '  {"figure":"polygon","sides":5,"side":4}\n' +
+          '  {"figure":"trapezium","bottom":8,"top":4,"height":3,"heightLine":true}\n' +
+          '  {"figure":"parallelogram","base":6,"side":4,"angle":60,"diagonal":true}\n' +
+          '  {"figure":"kite","width":4,"top":3,"bottom":5}\n' +
+          '  {"figure":"lshape","width":8,"height":6,"notchWidth":4,"notchHeight":3}\n' +
+          '  {"figure":"graph","xRange":[-4,4],"yRange":[-2,6],"functions":[{"type":"parabola","a":1,"b":0,"c":-4,"label":"y = x² - 4"}],"points":[[2,0,"(2, 0)"]]}\n' +
+          '  {"figure":"forces","block":[2,1],"forces":[{"label":"F = 20 N","angle":0,"size":3},{"label":"W","angle":-90,"size":2}]}\n' +
+          '  {"figure":"incline","angle":30,"labels":{"weight":"W","normal":"N"}}\n' +
+          '  {"figure":"bearing","rays":[{"bearing":40,"label":"N 40° E"},{"bearing":130,"label":"130°"}]}\n' +
+          '  {"figure":"sector","radius":5,"angle":72,"labels":{"radius":"5 cm"}}\n' +
+          '  {"figure":"elevation","angle":32,"distance":8,"labels":{"distance":"50 m","height":"? m"}}\n' +
+          '  LOGIC GATES: {"figure":"logic","gate":"AND","inputs":["A","B"],"output":"Y"} where gate is AND, OR, NOT, NAND, NOR, XOR or XNOR; ' +
+          'for a full circuit use {"figure":"circuit","gates":[{"gate":"AND","inputs":["A","B"],"out":"X"},{"gate":"OR","inputs":["X","C"],"out":"Y"}]} ' +
+          'and add the matching {"figure":"truth","headers":["A","B","Y"],"rows":[[0,0,0],[0,1,0],[1,0,0],[1,1,1]]} as its own chapter figure when the material teaches gates. ' +
+          'If no figure fits a chapter, set "figure": null — never invent another kind.',
       },
     ],
-    { system: 'You write school study handouts: clear, thorough, exam-oriented, friendly, printable. Output must be plain text (no markdown symbols, no asterisks).', maxOutputTokens: 10000 }
+    { system: 'You write school study books: clear, thorough, exam-oriented, friendly, printable. Output must be plain text (no markdown symbols, no asterisks).', maxOutputTokens: compact ? 11000 : 22000 }
   );
+
+  let doc;
+  try {
+    doc = await writeBook(false);
+  } catch {
+    doc = await writeBook(true); // shorter ask → smaller answer, still a real book
+  }
+  if (!doc || !Array.isArray(doc.sections) || !doc.sections.length) {
+    throw new ApiError(502, 'The AI could not write the study book this time - try again');
+  }
 
   const result = await buildPdf(
     {
       title: doc.title || material.title || 'Course explainer',
+      subtitle: doc.subtitle || null,
       sections: Array.isArray(doc.sections) ? doc.sections : [],
+      practice: Array.isArray(doc.questionBank) ? doc.questionBank : Array.isArray(doc.practice) ? doc.practice : [],
       meta: {
         subject: subject?.name || null,
         intro: doc.intro || null,
+        howToUse: doc.howToUse || null,
         course: material.title || null,
         keyTerms: Array.isArray(doc.keyTerms) ? doc.keyTerms : [],
       },
