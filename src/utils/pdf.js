@@ -84,6 +84,22 @@ function parseFigure(raw) {
   return fig;
 }
 
+// A rule card only carries a drawing when the drawing is the rule itself
+// (a gate, a shape with real numbers, a graph, a force diagram). A plain
+// rectangle next to "plants need sunlight" is decoration, so it is dropped.
+const DRAWABLE_TEXT = /\b(angle|triangle|circle|radius|diameter|side|sides|area|perimeter|graph|axis|axes|slope|gradient|force|forces|weight|vector|gate|gates|circuit|bearing|polygon|rectangle|square|parallelogram|trapezium|kite|sector|chord|incline|rate|diagram|figure|equation|truth table|logic)\b/i;
+
+function ruleFigureWorthKeeping(fig, text) {
+  if (!fig) return null;
+  const labelled = (fig.labels && Object.keys(fig.labels).length)
+    || (fig.angleLabels && Object.keys(fig.angleLabels).length)
+    || fig.functions || fig.forces || fig.points || fig.gate || fig.gates
+    || fig.headers || fig.rows || fig.diameter || fig.chord
+    || fig.heightLine || fig.diagonal || fig.block;
+  if (labelled) return fig;
+  return DRAWABLE_TEXT.test(String(text || '')) ? fig : null;
+}
+
 function normalizeBook(input) {
   const meta = input?.meta || {};
   const sections = (Array.isArray(input?.sections) ? input.sections : [])
@@ -96,7 +112,23 @@ function normalizeBook(input) {
       bullets: asArray(s.bullets).map((b) => clean(b, 400)).filter(Boolean).slice(0, 8),
       figure: parseFigure(s.figure),
       figureCaption: clean(s.figureCaption, 300),
-      rules: asArray(s.rules).map((r) => clean(r, 400)).filter(Boolean).slice(0, 8),
+      // every rule is its own little teaching unit: the rule itself, an
+      // explanation of it, and (when it can be drawn) its own figure
+      rules: asArray(s.rules).map((r) => {
+        if (r && typeof r === 'object') {
+          const rule = clean(r.rule || r.text || r.title, 400);
+          // a drawing only earns its place when it IS the rule — never as
+          // decoration next to a sentence about something else
+          const figure = parseFigure(r.figure);
+          return {
+            rule,
+            explain: clean(r.explain || r.explanation || r.why || r.detail, 900),
+            figure: ruleFigureWorthKeeping(figure, rule) ? figure : null,
+            figureCaption: clean(r.figureCaption, 220),
+          };
+        }
+        return { rule: clean(r, 400), explain: '', figure: null, figureCaption: '' };
+      }).filter((r) => r.rule).slice(0, 6),
       example: clean(s.example, 1200),
       recap: clean(s.recap, 600),
       checkYourself: asArray(s.checkYourself || s.questions).map((q) => clean(q, 400)).filter(Boolean).slice(0, 5),
@@ -510,6 +542,112 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
       }
     }
 
+    // ---- rule cards ---------------------------------------------------------
+    // A rule is not a bullet: it gets a card of its own, with its own drawing
+    // (gate, shape, graph, force diagram) and its own explanation of why it
+    // works. Add a new rule → you get a new card, automatically.
+    function ruleCardHeight(item) {
+      const textW = contentW - 40;
+      const ruleH = textHeight(item.rule, textW, { size: 11.5, lineGap: 3.5 });
+      const explH = item.explain ? textHeight(item.explain, textW, { size: 9.8, lineGap: 3.2 }) : 0;
+      const fig = item.figure && isSupportedFigure(item.figure) ? item.figure : null;
+      const figH = fig ? Math.min(FIG_SLOT[figureKey(fig)] || 150, 128) : 0;
+      const capH = fig && item.figureCaption ? textHeight(item.figureCaption, contentW - 140, { size: 8, lineGap: 2.5 }) + 4 : 0;
+      if (!fig && !explH) {
+        const slimH = textHeight(item.rule, contentW - 92, { size: 11, lineGap: 3 });
+        return Math.max(32, slimH + 20) + 10;
+      }
+      return 26 + ruleH + (figH ? figH + capH + 8 : 0) + (explH ? explH + 10 : 0) + 16;
+    }
+
+    function drawRuleBlock(item, number) {
+      const ruleText = item.rule;
+      const ar = hasArabic(ruleText);
+      const textW = contentW - 40;
+      const ruleH = textHeight(ruleText, textW, { size: 11.5, lineGap: 3.5 });
+      const explH = item.explain ? textHeight(item.explain, textW, { size: 9.8, lineGap: 3.2 }) : 0;
+
+      let fig = item.figure && isSupportedFigure(item.figure) ? item.figure : null;
+      let cap = fig ? item.figureCaption : '';
+      let figH = fig ? Math.min(FIG_SLOT[figureKey(fig)] || 150, 128) : 0;
+      let capH = cap ? textHeight(cap, contentW - 140, { size: 8, lineGap: 2.5 }) + 4 : 0;
+
+      // a rule with nothing but one sentence is a slim strip, not a tall card
+      if (!fig && !item.explain) {
+        const slimW = contentW - 92;
+        const slimH = textHeight(ruleText, slimW, { size: 11, lineGap: 3 });
+        const slim = Math.max(32, slimH + 20);
+        ensure(slim + 10);
+        const top2 = y;
+        doc.save();
+        doc.rect(MARGIN, top2, contentW, slim).fill(WASH);
+        doc.rect(MARGIN, top2, contentW, slim).lineWidth(0.7).strokeColor(RULE).stroke();
+        doc.rect(ar ? MARGIN + contentW - 3 : MARGIN, top2, 3, slim).fill(GOLD);
+        doc.restore();
+        label(`RULE ${number}`, MARGIN + 16, top2 + 12, { size: 6.8, color: GOLD, spacing: 2.2 });
+        if (ar) {
+          drawText(ruleText, MARGIN + 16, top2 + 10, { width: contentW - 100, size: 11, lineGap: 3, color: INK, align: 'right' });
+        } else {
+          doc.fillColor(INK).font(FONTS.serifBold).fontSize(11)
+            .text(ruleText, MARGIN + 74, top2 + 10, { width: contentW - 92, lineGap: 3 });
+        }
+        y = top2 + slim + 10;
+        return;
+      }
+
+      const outer = () => 26 + ruleH + (fig ? figH + capH + 8 : 0) + (explH ? explH + 10 : 0) + 16;
+
+      // never let one card swallow a whole page: drop its drawing first,
+      // then let it flow without the box if the text alone is still huge
+      const room = bottomLimit - TOP;
+      if (outer() > room - 16) { fig = null; cap = ''; figH = 0; capH = 0; }
+      const boxed = outer() <= room - 16;
+      const height = boxed ? outer() : Math.min(outer(), room - 16);
+
+      ensure(height + 14);
+      const top = y;
+      if (boxed) {
+        doc.save();
+        doc.rect(MARGIN, top, contentW, height).fill(WASH);
+        doc.rect(MARGIN, top, contentW, height).lineWidth(0.7).strokeColor(RULE).stroke();
+        doc.rect(ar ? MARGIN + contentW - 3 : MARGIN, top, 3, height).fill(GOLD);
+        doc.restore();
+      }
+
+      let cy = top + 12;
+      label(`RULE ${number}`, MARGIN + 16, cy, { size: 6.8, color: GOLD, spacing: 2.2 });
+      cy += 14;
+      if (ar) {
+        cy = drawText(ruleText, MARGIN + 16, cy, { width: textW, size: 11.5, lineGap: 3.5, color: INK, align: 'right' });
+      } else {
+        doc.fillColor(INK).font(FONTS.serifBold).fontSize(11.5)
+          .text(ruleText, MARGIN + 16, cy, { width: textW, lineGap: 3.5 });
+        cy = doc.y;
+      }
+      cy += 8;
+      if (fig) {
+        // a little air above the drawing: axis letters and arrow labels are
+        // drawn just outside the figure box
+        drawFigure(doc, fig, { x: MARGIN + 30, y: cy + 12, w: contentW - 60, h: figH });
+        cy += figH + 16;
+        if (cap) {
+          doc.fillColor(MUTED).font(FONTS.serifItalic).fontSize(8)
+            .text(cap, MARGIN + 40, cy, { width: contentW - 80, align: 'center', lineGap: 2.5 });
+          cy = doc.y + 4;
+        }
+      }
+      if (item.explain) {
+        if (hasArabic(item.explain)) {
+          cy = drawText(item.explain, MARGIN + 16, cy, { width: textW, size: 9.8, lineGap: 3.2, color: MUTED, align: 'right' });
+        } else {
+          doc.fillColor(MUTED).font(FONTS.serif).fontSize(9.8)
+            .text(item.explain, MARGIN + 16, cy, { width: textW, lineGap: 3.2 });
+          cy = doc.y;
+        }
+      }
+      y = top + height + 10;
+    }
+
     let chaptersStarted = 0;
     function drawSection(sec, index, figNo) {
       // A chapter opens on a fresh page when there is room for a proper
@@ -560,30 +698,18 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
         y += 4;
       }
 
-      // the rules of the lesson, one short line each — the part students memorise
+      // every rule gets its own card: the rule, its own drawing when the rule
+      // can be drawn, and the explanation of why it works
       if (sec.rules.length) {
         y += 8;
-        ensure(44);
+        // the "THE RULES" heading must not be left alone at the bottom of a
+        // page while every card moves to the next one
+        ensure(45 + Math.min(ruleCardHeight(sec.rules[0]), bottomLimit - TOP - 60) + 12);
         label('THE RULES', MARGIN, y, { size: 7, color: GOLD, spacing: 2.4 });
         y += 15;
         rule(MARGIN, y, MARGIN + 60, { color: GOLD, width: 1.1 });
-        y += 10;
-        sec.rules.forEach((r, i) => {
-          const h = textHeight(r, contentW - 34, { size: 10.5, lineGap: 3.5 });
-          ensure(h + 12);
-          if (hasArabic(r)) {
-            // number on the right for RTL, text right-aligned beside it
-            doc.fillColor(GOLD).font(FONTS.sansBold).fontSize(9)
-              .text(`${i + 1}.`, pageW - MARGIN - 14, y, { width: 14, align: 'right', lineBreak: false });
-            y = drawText(r, MARGIN, y, { width: contentW - 22, size: 10.5, lineGap: 3.5, color: INK, align: 'right' }) + 6;
-          } else {
-            doc.fillColor(GOLD).font(FONTS.sansBold).fontSize(9)
-              .text(`${i + 1}.`, MARGIN, y, { width: 18, lineBreak: false });
-            doc.fillColor(INK).font(FONTS.serif).fontSize(10.5)
-              .text(r, MARGIN + 22, y, { width: contentW - 24, lineGap: 3.5 });
-            y = doc.y + 6;
-          }
-        });
+        y += 12;
+        sec.rules.forEach((r, i) => drawRuleBlock(r, i + 1));
         y += 2;
       }
 
