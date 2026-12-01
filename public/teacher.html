@@ -9,7 +9,7 @@
   <link rel="apple-touch-icon" href="assets/icon-180.png" />
   <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="css/main.css" />
-  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/app.css?v=2" />
 </head>
 <body>
   <div class="aurora"><span></span><span></span><span></span></div>
@@ -39,7 +39,7 @@
       <div id="tz-progress" class="card" hidden style="margin-top:.8rem;padding:.9rem 1rem">
         <div class="review-actions" style="justify-content:space-between;align-items:baseline">
           <strong id="tz-progress-label">Reading your photos…</strong>
-          <span class="stat-val" id="tz-progress-num" data-no-count style="font-size:1.1rem;font-weight:700">0%</span>
+          <span class="stat-val" id="tz-progress-num" data-no-count data-pct="0%"></span>
         </div>
         <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:.5rem;border:1.5px solid var(--border-strong)">
           <div id="tz-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .4s ease"></div>
@@ -78,7 +78,7 @@
       <div id="tz-pdf-progress" class="card" hidden style="margin-top:.8rem;padding:.9rem 1rem">
         <div class="review-actions" style="justify-content:space-between;align-items:baseline">
           <strong id="tz-pdf-progress-label">Reading the PDF…</strong>
-          <span class="stat-val" id="tz-pdf-progress-num" data-no-count style="font-size:1.1rem;font-weight:700">0%</span>
+          <span class="stat-val" id="tz-pdf-progress-num" data-no-count data-pct="0%"></span>
         </div>
         <div style="height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;margin-top:.5rem;border:1.5px solid var(--border-strong)">
           <div id="tz-pdf-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:999px;transition:width .4s ease"></div>
@@ -153,6 +153,6 @@
 
   <script src="js/api.js?v=2"></script>
   <script src="js/nav.js"></script>
-  <script src="js/teacher.js?v=6"></script>
+  <script src="js/teacher.js?v=7"></script>
 </body>
 </html>

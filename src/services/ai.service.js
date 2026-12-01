@@ -304,18 +304,18 @@ async function analyzePdf(teacher, subjectId, {
       { system: ANALYZE_SYSTEM, maxOutputTokens }
     );
 
-  const [outline, knowledge, skill] = await Promise.all([
-    ask(
-      'You are also writing 30 draft questions in parallel — mention that count in "description".\n' +
-      'Return STRICT JSON with exactly this shape:\n' +
-      '{"title":"short lesson title",\n' +
-      ' "title_ar":"Arabic lesson title",\n' +
-      ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
-      ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
-      ' "summary_ar":"the same full summary in clear Modern Standard Arabic — REQUIRED, same length and detail as the English summary",\n' +
-      ' "keyTopics":["topic"]}',
-      12288
-    ),
+  const summaryPrompt =
+    'You are also writing 30 draft questions in parallel — mention that count in "description".\n' +
+    'Return STRICT JSON with exactly this shape:\n' +
+    '{"title":"short lesson title",\n' +
+    ' "title_ar":"Arabic lesson title",\n' +
+    ' "description":"2-4 sentences in plain language telling the teacher exactly what you read and built — mention the unit/lesson, the pages, how many questions, and any limit",\n' +
+    ' "summary":"a FULL, well-structured explanation of the whole lesson (6-12 clear paragraphs or labelled sections, student-friendly, with examples where useful)",\n' +
+    ' "summary_ar":"the same full summary in clear Modern Standard Arabic — REQUIRED, same length and detail as the English summary",\n' +
+    ' "keyTopics":["topic"]}';
+
+  const [firstOutline, knowledge, skill] = await Promise.all([
+    ask(summaryPrompt, 12288),
     ask(
       'Return STRICT JSON with exactly this shape:\n' +
       '{"questions":[{"type":"multiple_choice","prompt":"...","answer":"...","options":["..."],"points":1}]}\n' +
@@ -345,6 +345,12 @@ async function analyzePdf(teacher, subjectId, {
     if (kq[i]) merged.push(kq[i]);
     if (sq[i]) merged.push(sq[i]);
   }
+
+  // A truncated or empty answer from the model must not fail the whole upload:
+  // ask once more before telling the teacher to try a different page range.
+  let outline = firstOutline;
+  if (!String(outline?.summary || '').trim()) outline = await ask(summaryPrompt, 12288);
+
   const out = {
     title: outline?.title,
     title_ar: outline?.title_ar,

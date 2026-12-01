@@ -106,10 +106,12 @@
     let holdUntil = 0;
     const paint = (value) => {
       const pct = Math.max(0, Math.min(95, Math.round(value)));
-      if (pct === shown) return;
+      if (!Number.isFinite(pct) || pct === shown) return;
       shown = pct;
       bar.style.width = pct + '%';
-      num.textContent = pct + '%';
+      // the visible percentage comes from this attribute via CSS (::after), so
+      // no other script can ever flash a wrong number into the readout
+      num.setAttribute('data-pct', pct + '%');
     };
     paint(0);
     const tick = setInterval(() => {
@@ -131,7 +133,7 @@
       done(message) {
         clearInterval(tick);
         bar.style.width = '100%';
-        num.textContent = '100%';
+        num.setAttribute('data-pct', '100%');
         label.textContent = message;
         setTimeout(() => { box.hidden = true; }, 1600);
       },

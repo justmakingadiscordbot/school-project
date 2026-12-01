@@ -301,3 +301,20 @@ details > summary { cursor: pointer; }
 }
 .ai-note b { color: #5a4409; }
 [dir="rtl"] .ai-note { border-left: 0; border-right: 3px solid var(--accent); text-align: right; }
+
+/* Progress readouts render their value from data-pct, never from text content:
+   whatever a stray script writes into the span is invisible (font-size 0), so a
+   percentage can never flash a wrong or negative number again. */
+#tz-progress-num,
+#tz-pdf-progress-num {
+  font-size: 0 !important;
+  line-height: 1;
+}
+#tz-progress-num::after,
+#tz-pdf-progress-num::after {
+  content: attr(data-pct);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
