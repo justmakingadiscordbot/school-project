@@ -546,10 +546,12 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
         for (const b of sec.bullets) {
           const h = textHeight(b, contentW - 26, { size: 10.5, lineGap: 3.5 });
           ensure(h + 8);
-          doc.save().fillColor(GOLD).rect(MARGIN + 3, y + 3.5, 3.4, 3.4).fill().restore();
           if (hasArabic(b)) {
-            y = drawText(b, MARGIN + 16, y, { width: contentW - 22, size: 10.5, lineGap: 3.5, color: INK, align: 'right' }) + 5;
+            // right-to-left: the marker sits after the text, not before it
+            doc.save().fillColor(GOLD).rect(pageW - MARGIN - 6.4, y + 4, 3.4, 3.4).fill().restore();
+            y = drawText(b, MARGIN, y, { width: contentW - 18, size: 10.5, lineGap: 3.5, color: INK, align: 'right' }) + 5;
           } else {
+            doc.save().fillColor(GOLD).rect(MARGIN + 3, y + 3.5, 3.4, 3.4).fill().restore();
             doc.fillColor(INK).font(FONTS.serif).fontSize(10.5)
               .text(b, MARGIN + 16, y, { width: contentW - 22, lineGap: 3.5 });
             y = doc.y + 5;
@@ -569,11 +571,14 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
         sec.rules.forEach((r, i) => {
           const h = textHeight(r, contentW - 34, { size: 10.5, lineGap: 3.5 });
           ensure(h + 12);
-          doc.fillColor(GOLD).font(FONTS.sansBold).fontSize(9)
-            .text(`${i + 1}.`, MARGIN, y, { width: 18, lineBreak: false });
           if (hasArabic(r)) {
-            y = drawText(r, MARGIN + 22, y, { width: contentW - 24, size: 10.5, lineGap: 3.5, color: INK, align: 'right' }) + 6;
+            // number on the right for RTL, text right-aligned beside it
+            doc.fillColor(GOLD).font(FONTS.sansBold).fontSize(9)
+              .text(`${i + 1}.`, pageW - MARGIN - 14, y, { width: 14, align: 'right', lineBreak: false });
+            y = drawText(r, MARGIN, y, { width: contentW - 22, size: 10.5, lineGap: 3.5, color: INK, align: 'right' }) + 6;
           } else {
+            doc.fillColor(GOLD).font(FONTS.sansBold).fontSize(9)
+              .text(`${i + 1}.`, MARGIN, y, { width: 18, lineBreak: false });
             doc.fillColor(INK).font(FONTS.serif).fontSize(10.5)
               .text(r, MARGIN + 22, y, { width: contentW - 24, lineGap: 3.5 });
             y = doc.y + 6;
@@ -626,18 +631,21 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
         sec.checkYourself.forEach((q, i) => {
           const h = textHeight(q, contentW - 26, { size: 10, lineGap: 3.5 });
           ensure(h + 34);
-          doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9)
-            .text(`${i + 1}.`, MARGIN, y, { width: 18, lineBreak: false });
-          if (hasArabic(q)) {
-            y = drawText(q, MARGIN + 22, y, { width: contentW - 24, size: 10, lineGap: 3.5, color: INK, align: 'right' });
+          const ar = hasArabic(q);
+          if (ar) {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9)
+              .text(`${i + 1}.`, pageW - MARGIN - 14, y, { width: 14, align: 'right', lineBreak: false });
+            y = drawText(q, MARGIN, y, { width: contentW - 22, size: 10, lineGap: 3.5, color: INK, align: 'right' });
           } else {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9)
+              .text(`${i + 1}.`, MARGIN, y, { width: 18, lineBreak: false });
             doc.fillColor(INK).font(FONTS.serif).fontSize(10)
               .text(q, MARGIN + 22, y, { width: contentW - 24, lineGap: 3.5 });
             y = doc.y;
           }
           y += 8;
           doc.save().dash(1, { space: 3.2 }).lineWidth(0.6).strokeColor(RULE)
-            .moveTo(MARGIN + 22, y).lineTo(pageW - MARGIN, y).stroke().undash().restore();
+            .moveTo(ar ? MARGIN : MARGIN + 22, y).lineTo(pageW - MARGIN, y).stroke().undash().restore();
           y += 14;
         });
       }
@@ -700,11 +708,14 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
             ? textHeight(item.options.map((o, i) => `(${String.fromCharCode(97 + i)}) ${o}`).join('    '), qW, { size: 10, lineGap: 3 }) + 6
             : 0;
           ensure(h + optionH + 14 + group.lines * 16);
-          doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9.5)
-            .text(`${n}.`, MARGIN, y, { width: 22, lineBreak: false });
-          if (hasArabic(prompt)) {
-            y = drawText(prompt, MARGIN + 24, y, { width: qW, size: 10.5, lineGap: 3.5, color: INK, align: 'right' });
+          const ar = hasArabic(prompt);
+          if (ar) {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9.5)
+              .text(`${n}.`, pageW - MARGIN - 14, y, { width: 14, align: 'right', lineBreak: false });
+            y = drawText(prompt, MARGIN, y, { width: contentW - 22, size: 10.5, lineGap: 3.5, color: INK, align: 'right' });
           } else {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(9.5)
+              .text(`${n}.`, MARGIN, y, { width: 22, lineBreak: false });
             doc.fillColor(INK).font(FONTS.serif).fontSize(10.5)
               .text(prompt, MARGIN + 24, y, { width: qW, lineGap: 3.5 });
             y = doc.y;
@@ -712,13 +723,13 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
           if (optionH) {
             const opts = item.options.map((o, i) => `(${String.fromCharCode(97 + i)}) ${o}`).join('    ');
             doc.fillColor(INK).font(FONTS.serif).fontSize(10)
-              .text(opts, MARGIN + 24, y + 3, { width: qW, lineGap: 3 });
+              .text(opts, ar ? MARGIN : MARGIN + 24, y + 3, { width: ar ? contentW - 22 : qW, align: ar ? 'right' : 'left', lineGap: 3 });
             y = doc.y + 4;
           }
           y += 6;
           for (let l = 0; l < group.lines; l++) {
             doc.save().dash(1, { space: 3.2 }).lineWidth(0.6).strokeColor(RULE)
-              .moveTo(MARGIN + 24, y).lineTo(pageW - MARGIN, y).stroke().undash().restore();
+              .moveTo(ar ? MARGIN : MARGIN + 24, y).lineTo(pageW - MARGIN, y).stroke().undash().restore();
             y += 16;
           }
           y += 8;
@@ -758,11 +769,14 @@ function renderBook(model, { outPath = null, toc = null } = {}) {
           }
           const h = textHeight(answer, aW, { size: 10, lineGap: 3 });
           ensure(h + 12);
-          doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(8.8)
-            .text(`${n}.`, MARGIN, y, { width: 22, lineBreak: false });
-          if (hasArabic(answer)) {
-            y = drawText(answer, MARGIN + 24, y, { width: aW, size: 10, lineGap: 3, color: INK, align: 'right' }) + 5;
+          const ar = hasArabic(answer);
+          if (ar) {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(8.8)
+              .text(`${n}.`, pageW - MARGIN - 14, y, { width: 14, align: 'right', lineBreak: false });
+            y = drawText(answer, MARGIN, y, { width: contentW - 22, size: 10, lineGap: 3, color: INK, align: 'right' }) + 5;
           } else {
+            doc.fillColor(ACCENT).font(FONTS.sansBold).fontSize(8.8)
+              .text(`${n}.`, MARGIN, y, { width: 22, lineBreak: false });
             doc.fillColor(INK).font(FONTS.serif).fontSize(10)
               .text(answer, MARGIN + 24, y, { width: aW, lineGap: 3 });
             y = doc.y + 5;
