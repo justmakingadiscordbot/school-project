@@ -260,12 +260,8 @@
     let pct = 10;
     const tick = setInterval(() => { pct = Math.min(90, pct + 3); bar.style.width = pct + '%'; }, 400);
     try {
-      const images = await Promise.all(rosterFiles.map((f) => new Promise((res, rej) => {
-        const r = new FileReader();
-        r.onload = () => res(r.result);
-        r.onerror = rej;
-        r.readAsDataURL(f);
-      })));
+      const images = [];
+      for (const f of rosterFiles) images.push(await API.imageToDataUrl(f, 1200));
       const r = await API.post('/ai/roster', {
         group_id: Number(document.getElementById('roster-group').value) || null,
         class_id: Number(document.getElementById('roster-class').value) || null,

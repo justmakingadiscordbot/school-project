@@ -39,10 +39,20 @@
   let files = [];
   let pdfFile = null;
   const IS_APP = !!(window.AndroidPortal && window.AndroidPortal.pickPhotos);
-  const refreshPreviews = () => {
-    previews.innerHTML = files
-      .map((f) => `<img src="${URL.createObjectURL(f)}" alt="" style="width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)" />`)
-      .join('');
+  let previewRun = 0;
+  const refreshPreviews = async () => {
+    const run = ++previewRun;
+    previews.innerHTML = '';
+    analyzeBtn.disabled = true;
+    for (const file of files) {
+      // tiny thumbnails — never decode eight full-resolution phone photos at once
+      const img = document.createElement('img');
+      img.alt = '';
+      img.style.cssText = 'width:74px;height:74px;object-fit:cover;border-radius:10px;border:1px solid var(--border)';
+      previews.appendChild(img);
+      try { img.src = await API.imageToDataUrl(file, 160); } catch { /* preview only */ }
+      if (run !== previewRun) return;
+    }
     analyzeBtn.disabled = !files.length || !mySubjects.length;
   };
   fileInput.addEventListener('change', () => {
@@ -58,10 +68,10 @@
     } else {
       const mb = pdfFile.size / (1024 * 1024);
       pdfName.textContent = `${pdfFile.name} · ${mb.toFixed(1)} MB`;
-      if (mb > 100) {
+      if (mb > 60) {
         pdfFile = null;
-        pdfName.textContent = 'That PDF is over 100 MB — split the book first';
-        API.toast('PDF is over 100 MB — split the book first', 'err');
+        pdfName.textContent = 'That PDF is over 60 MB — upload just the lesson\'s pages instead';
+        API.toast('PDF is over 60 MB — upload just the lesson\'s pages instead', 'err');
       }
     }
     pdfAnalyzeBtn.disabled = !pdfFile || !mySubjects.length;
@@ -101,6 +111,7 @@
     const started = Date.now();
     let shown = -1;
     let stage = 0;
+    let holdUntil = 0;
     const paint = (value) => {
       const pct = Math.max(0, Math.min(95, Math.round(value)));
       if (pct === shown) return;
@@ -113,12 +124,18 @@
       const seconds = (Date.now() - started) / 1000;
       const pct = 95 * (1 - Math.exp(-seconds / 13)); // quick start, calm crawl
       paint(pct);
+      if (Date.now() < holdUntil) return; // a manual stage message is showing
       while (stage < stages.length && pct >= stages[stage][0]) {
         label.textContent = stages[stage][1];
         stage += 1;
       }
     }, 250);
     return {
+      // show our own message for a moment (photo prep, upload size, …)
+      stage(message, holdMs = 2500) {
+        label.textContent = message;
+        holdUntil = Date.now() + holdMs;
+      },
       done(message) {
         clearInterval(tick);
         bar.style.width = '100%';
@@ -149,7 +166,21 @@
       ],
     });
     try {
-      const images = await Promise.all(files.map(fileToDataUrl));
+      // Compress on the device, ONE photo at a time. Full-resolution phone
+      // photos used to arrive as a 40-60 MB upload that froze the PC and the
+      // server; 1400 px JPEG brings the whole set down to a couple of MB.
+      const images = [];
+      for (let i = 0; i < files.length; i++) {
+        progress.stage(`Preparing photo ${i + 1} of ${files.length}…`);
+        try {
+          images.push(await API.imageToDataUrl(files[i], 1400));
+        } catch {
+          throw new Error(`Photo ${i + 1} could not be read — use a JPEG or PNG photo`);
+        }
+      }
+      const mb = images.reduce((n, src) => n + src.length, 0) / (1024 * 1024);
+      if (mb > 12) throw new Error(`Those photos are ${mb.toFixed(0)} MB together — remove a photo or take smaller ones`);
+      progress.stage(`Uploading ${images.length} photo${images.length === 1 ? '' : 's'} (${mb.toFixed(1)} MB)…`);
       const r = await API.post('/ai/materials/analyze', { subject_id: Number(subjectSel.value), images });
       progress.done('Done — drafts are ready below.');
       material = r.materialId;

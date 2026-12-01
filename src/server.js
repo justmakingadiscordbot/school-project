@@ -25,7 +25,10 @@ app.use((_req, res, next) => {
 // this route needs a much larger body limit than the rest of the API
 app.use('/api/ai/materials/analyze-pdf', express.json({ limit: '150mb' }));
 // photo uploads arrive as base64 data URLs inside JSON — several phone photos
-// blow past the default 100kb body limit long before the handlers see them
+// blow past the default 100kb body limit long before the handlers see them.
+// The teacher analyzer gets a tighter cap: the browser shrinks photos first, so
+// anything over this is a mistake and must not be buffered into RAM.
+app.use('/api/ai/materials/analyze', express.json({ limit: '14mb' }));
 app.use(express.json({ limit: '25mb' }));
 app.use(logger);
 // slow down credential stuffing on the auth endpoints
@@ -61,4 +64,13 @@ app.listen(config.port, () => {
   console.log(`   Website: http://localhost:${config.port}`);
   console.log(`   API:     http://localhost:${config.port}/api`);
   console.log(`   Admin login: admin / admin123\n`);
+});
+
+// A stray rejection from one AI request must never take the whole portal down
+// for every class — log it and keep serving.
+process.on('unhandledRejection', (err) => {
+  console.error('[unhandledRejection]', err && err.message ? err.message : err);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[uncaughtException]', err && err.stack ? err.stack : err);
 });

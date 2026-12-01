@@ -61,6 +61,13 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
   }
   if (images.length > 8) throw new ApiError(400, 'Up to 8 photos per analysis — split big curricula');
 
+  // the browser shrinks photos before sending them; this is the last line of
+  // defence so a full-resolution set can never be buffered into the host's RAM
+  const totalBytes = images.reduce((n, img) => n + String(img || '').length, 0);
+  if (totalBytes > 14 * 1024 * 1024) {
+    throw new ApiError(413, 'That photo set is too large — use up to 8 photos, or retake them at a smaller size');
+  }
+
   const subject = subjects.assertSubjectAuthorized(teacher, subjectId);
 
   // Decode + persist each photo ONCE, collect inline parts for Gemini
@@ -82,24 +89,18 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     'Return STRICT JSON with exactly this shape:\n' +
     '{"questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n';
 
-  // Three calls run at the same time instead of one long 30-question answer, so
-  // the teacher waits for the slowest part (~15 questions), not for everything.
-  const [outline, knowledge, skill] = await Promise.all([
+  // Two calls run at the same time instead of one long 30-question answer: the
+  // teacher waits for the slower half, and the photos travel twice, not three
+  // times (less CPU, memory and upload strain on the host PC).
+  const [knowledge, skill] = await Promise.all([
     gemini.generateJson(
       [{
         text:
           shared +
           'Return STRICT JSON with exactly this shape:\n' +
           '{"summary": "a clear 2-4 paragraph explanation of the whole material for teachers",\n' +
-          ' "keyTopics": ["topic"]}',
-      }, ...photos],
-      { system: ANALYZE_SYSTEM, maxOutputTokens: 3200 }
-    ),
-    gemini.generateJson(
-      [{
-        text:
-          shared +
-          jsonShape +
+          ' "keyTopics": ["topic"],\n' +
+          ' "questions": [{"type": "short", "prompt": "...", "answer": "...", "options": null, "points": 1}]}\n' +
           'Return exactly 15 questions — 5 of EACH of these three types:\n' +
           '- "true_false": answer is the word true or the word false, options null.\n' +
           '- "multiple_choice": options is an array of 4 distinct answer texts, "answer" is one of those texts, phrased as a full sentence.\n' +
@@ -108,7 +109,7 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
           'Format multiple-choice questions in the Egyptian school style: question text followed by four options labeled (a), (b), (c), (d). ' +
           'Make questions clear and concise, testing real understanding of the material.',
       }, ...photos],
-      { system: ANALYZE_SYSTEM, maxOutputTokens: 6144 }
+      { system: ANALYZE_SYSTEM, maxOutputTokens: 9000 }
     ),
     gemini.generateJson(
       [{
@@ -165,7 +166,7 @@ async function analyzeCurriculum(teacher, subjectId, images = []) {
     if (kq[i]) merged.push(kq[i]);
     if (sq[i]) merged.push(sq[i]);
   }
-  const out = { summary: outline?.summary, keyTopics: outline?.keyTopics, questions: merged };
+  const out = { summary: knowledge?.summary, keyTopics: knowledge?.keyTopics, questions: merged };
 
   const summary = String(out.summary || '').trim();
   const keyTopics = Array.isArray(out.keyTopics) ? out.keyTopics.slice(0, 12) : [];
