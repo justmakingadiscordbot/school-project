@@ -879,7 +879,7 @@ async function generateExplainerPdf(user, materialId, { force = false } = {}) {
           '{"type":"short","prompt":"short-answer question","answer":"model answer"},' +
           '{"type":"essay","prompt":"long-answer question","answer":"model answer in 2-3 sentences"}], ' +
           '"keyTerms":[{"term":"...","definition":"clear one-sentence definition"}]}\n' +
-          'RULES: ' + (compact ? '5-6' : '7-10') + ' chapters; every chapter has ' + (compact ? '2-3' : '3-5') + ' full paragraphs of 60-110 words, 3-6 bullets, 4-6 "rules", one example, one recap and 2-3 questions; ' +
+          'RULES: ' + (compact ? '5-6' : '7-10') + ' chapters; every chapter has ' + (compact ? '2-3' : '3-5') + ' full paragraphs of 60-110 words, 3-6 bullets, 4-6 "rules", one example, one recap and ' + (compact ? '3' : '3-5') + ' questions; ' +
           'explain every term in plain words a secondary-school student understands; short sentences; everything must come from the material itself; ' +
           (compact ? '18-20' : '24-30') + ' questions in "questionBank" — at least 6 true_false, 6 complete, 6 multiple_choice (exactly four options each, answer is the text of one of them) and 6 short or essay; every question has an answer; ' +
           (compact ? '8-10' : '12-18') + ' keyTerms; no markdown symbols, no asterisks.\n' +
