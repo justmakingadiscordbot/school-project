@@ -1,4 +1,6 @@
-// students.js — staff-only directory: school tree placement + per-student learning notes.
+// students.js — staff-only directory. Admins see every account with its login
+// and handout password; teachers see only the students of the groups they
+// teach, by name and placement (no logins, no passwords, no staff accounts).
 (async () => {
   const me = API.requireLogin();
   const esc = API.esc;
@@ -7,12 +9,37 @@
     return;
   }
 
+  const isAdmin = me.role === 'admin';
+  const table = document.getElementById('students-table');
+  const headRow = table.querySelector('thead tr');
+  const sub = document.querySelector('.page-head p');
+
+  if (!isAdmin) {
+    // a teacher has no business with other people's logins: names and placement only
+    if (sub) sub.textContent = 'The students in the groups you teach — name, group and class. Logins and passwords stay with the school office.';
+    headRow.innerHTML = '<th>Name</th><th>Group</th><th>Class</th>';
+  }
+
   try {
     const students = await API.get('/students');
-    const tbody = document.querySelector('#students-table tbody');
+    const tbody = table.querySelector('tbody');
+    if (!students.length) {
+      tbody.innerHTML = `<tr><td colspan="${isAdmin ? 8 : 3}" class="muted">${
+        isAdmin ? 'No members yet.' : 'No students in your groups yet — ask an admin to place them.'
+      }</td></tr>`;
+      return;
+    }
+
     tbody.innerHTML = students
-      .map(
-        (s) => `<tr>
+      .map((s) => {
+        if (!isAdmin) {
+          return `<tr>
+            <td data-label="Name"><strong>${esc(s.name)}</strong></td>
+            <td data-label="Group">${s.group_name ?? '<span class="muted">unassigned</span>'}</td>
+            <td data-label="Class">${s.class_name ?? '<span class="muted">—</span>'}</td>
+          </tr>`;
+        }
+        return `<tr>
           <td data-label="Id"><code>${s.member_no ?? '-'}</code></td>
           <td data-label="Name">${esc(s.name)}</td>
           <td data-label="Role"><span class="tag ${s.role === 'admin' ? 'blue' : ''}">${esc(s.role)}</span></td>
@@ -21,8 +48,8 @@
           <td data-label="Group">${s.role === 'student' ? (s.group_name ?? '<span class="muted">unassigned</span>') : '<span class="muted">—</span>'}</td>
           <td data-label="Class">${s.role === 'student' ? (s.class_name ?? '<span class="muted">-</span>') : '<span class="muted">—</span>'}</td>
           <td data-label="Joined">${s.created_at?.slice(0, 10) ?? ''}</td>
-        </tr>`
-      )
+        </tr>`;
+      })
       .join('');
   } catch (err) {
     console.error(err);

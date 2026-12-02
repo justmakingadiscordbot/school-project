@@ -3,8 +3,34 @@ const db = require('../db');
 const ApiError = require('../utils/ApiError');
 const { requireFields } = require('../utils/validators');
 
-// the full member directory: students, teachers and admins with their roles
-function list(schoolId) {
+// The member directory. Admins get every account with its login and the
+// handout password; teachers get ONLY the students placed in the groups they
+// teach (granted groups + their subjects), and nothing but names and placement
+// — never a login ID, a password or a staff account.
+function list(viewer) {
+  const schoolId = typeof viewer === 'object' ? viewer.school_id : viewer;
+  const role = typeof viewer === 'object' ? viewer.role : 'admin';
+
+  if (role !== 'admin') {
+    return db
+      .prepare(
+        `SELECT u.id, u.name,
+                g.name  AS group_name,
+                cl.name AS class_name
+           FROM users u
+           LEFT JOIN groups  g  ON g.id  = u.group_id
+           LEFT JOIN classes cl ON cl.id = u.class_id
+          WHERE u.school_id = ? AND u.role = 'student'
+            AND u.group_id IN (
+              SELECT group_id FROM teacher_groups WHERE teacher_id = ?
+              UNION
+              SELECT group_id FROM subjects WHERE teacher_id = ? AND group_id IS NOT NULL
+            )
+          ORDER BY g.name, cl.name, u.name`
+      )
+      .all(schoolId, viewer.id, viewer.id);
+  }
+
   return db
     .prepare(
       `SELECT u.id, u.member_no, u.login_id, u.name, u.role, u.initial_password, u.created_at,

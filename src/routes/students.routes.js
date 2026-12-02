@@ -7,7 +7,7 @@ const router = express.Router();
 const staffOnly = [authRequired, requireRole('admin', 'teacher')];
 
 router.get('/', ...staffOnly, (req, res) => {
-  const rows = service.list(req.user.school_id);
+  const rows = service.list(req.user);
   // passwords are for the admin's eyes only (they hand them out)
   if (req.user.role !== 'admin') rows.forEach((r) => delete r.initial_password);
   res.json(rows);
@@ -16,7 +16,13 @@ router.get('/', ...staffOnly, (req, res) => {
 router.get('/:id', ...staffOnly, (req, res) => {
   const student = service.get(req.user, req.params.id);
   // Privacy rule: teachers get class averages only — strip individual grades
-  if (req.user.role === 'teacher') delete student.grades;
+  // and every credential; a teacher needs a name and a place, nothing else
+  if (req.user.role === 'teacher') {
+    delete student.grades;
+    delete student.login_id;
+    delete student.member_no;
+    delete student.initial_password;
+  }
   if (req.user.role !== 'admin') delete student.initial_password;
   res.json(student);
 });
