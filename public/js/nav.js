@@ -155,7 +155,7 @@
   });
   if (!document.querySelector('script[data-sp-tour]')) {
     const s = document.createElement('script');
-    s.src = 'js/tour.js';
+    s.src = 'js/tour.js?v=2';
     s.dataset.spTour = '1';
     document.body.appendChild(s);
   }
