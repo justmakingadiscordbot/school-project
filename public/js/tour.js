@@ -538,7 +538,7 @@
     if (document.querySelector('link[data-sp-tour]')) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = 'css/tour.css';
+    link.href = 'css/tour.css?v=4';
     link.dataset.spTour = '1';
     document.head.appendChild(link);
   }
@@ -798,7 +798,19 @@
       if (scrimEl) scrimEl.classList.toggle('show', insideRail);
     }
     if (activeTarget) {
-      activeTarget.scrollIntoView({ block: 'center', inline: 'nearest' });
+      if (isPhone()) {
+        // the card is a bottom sheet, so keep the highlighted element in the
+        // upper part of the screen — never underneath the sheet
+        const inRail = !!(activeTarget.closest && activeTarget.closest('.rail'));
+        if (!inRail) {
+          const r = activeTarget.getBoundingClientRect();
+          const want = Math.max(14, Math.round(window.innerHeight * 0.12));
+          const delta = Math.round(r.top - want);
+          if (Math.abs(delta) > 8) window.scrollBy({ top: delta, behavior: 'smooth' });
+        }
+      } else {
+        activeTarget.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
       requestAnimationFrame(() => requestAnimationFrame(place));
     } else {
       place();

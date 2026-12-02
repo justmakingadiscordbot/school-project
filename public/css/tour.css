@@ -169,23 +169,62 @@
 .tour-action { width: 100%; margin-bottom: 0.5rem; }
 
 @media (max-width: 640px) {
+  /* phone: the card is a bottom sheet. It flexes so the long step text
+     scrolls inside it while Back / Next / Skip stay reachable with a thumb. */
   .tour-tip {
     left: 0.7rem !important;
     right: 0.7rem !important;
     top: auto !important;
-    bottom: 0.7rem !important;
+    bottom: calc(0.7rem + env(safe-area-inset-bottom, 0px)) !important;
     width: auto !important;
     max-width: none !important;
     max-height: 66vh;
+    max-height: min(66vh, 66dvh);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .tour-tip p {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
   .tour-tip h3 { font-size: 0.98rem; }
   .tour-guide { width: 2.85rem; height: 2.85rem; }
+  .tour-guides { flex: 0 0 auto; }
+  .tour-kicker,
+  .tour-tip h3,
+  .tour-dots,
+  .tour-actions { flex: 0 0 auto; }
+  .tour-actions .btn { min-height: 44px; }
+  .tour-hint { min-height: 36px; }
 }
 
 @media (max-width: 380px) {
   .tour-guide { width: 2.55rem; height: 2.55rem; }
   .tour-bubble { font-size: 0.72rem; padding: 0.38rem 0.45rem 0.42rem; }
+  .tour-tip { padding: 0.8rem 0.8rem 0.75rem; }
+  .tour-dots { gap: 0.22rem; }
+  .tour-dot { width: 6px; height: 6px; }
+}
+
+/* short landscape phones: the sheet scrolls as a whole so the step text is
+   never squeezed to nothing while the buttons stay reachable */
+@media (max-width: 960px) and (max-height: 520px) {
+  .tour-tip {
+    max-height: 80vh;
+    max-height: 80dvh;
+    display: block;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .tour-tip p { overflow: visible; }
+  .tour-bubble { display: none; }
+  .tour-tip h3 { font-size: 0.94rem; margin-bottom: 0.25rem; }
+  .tour-tip p { margin-bottom: 0.55rem; font-size: 0.84rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
